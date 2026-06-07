@@ -1,0 +1,12 @@
+[package]
+name = "common"
+version = "0.1.0"
+edition = "2024"
+description = "Definitions commonly used across the workspace"
+
+[features]
+scraper = ["async-trait", "url"]
+
+[dependencies]
+async-trait = { version = "0.1.89", optional = true }
+url = { version = "2.5.8", optional = true }

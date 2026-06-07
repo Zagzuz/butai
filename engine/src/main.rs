@@ -2,17 +2,18 @@ use clap::Parser;
 
 use crate::{engine::Engine, opts::Opts};
 
+mod browser;
+mod config;
 mod consts;
 mod engine;
 mod error;
+mod limiter;
+mod log;
 mod opts;
-mod utils;
 mod scraper;
 mod site;
-mod limiter;
-mod config;
-mod log;
-mod browser;
+mod utils;
+mod macros;
 
 fn main() {
     let opts = Opts::parse();

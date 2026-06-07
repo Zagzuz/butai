@@ -1,22 +1,24 @@
 use std::{sync::Arc, time::Duration};
 
-use chromiumoxide::Browser;
-use common::scraper::{ScrapeResult, SharedBrowser};
+use butai_protocol::protos::scout::butai_scout_client::ButaiScoutClient;
+use common::scraper::ScrapeResult;
 use futures::{StreamExt, stream::FuturesUnordered};
 use humantime::format_duration;
+use scraper::context::ScraperContext;
 use tokio::{
     select,
     time::{MissedTickBehavior, interval},
 };
+use tonic::transport::Channel;
 use tracing::{debug, error, info, warn};
 
 use crate::{
-    browser::BrowserHandle,
+    browser::{BrowserHandle, BrowserResult},
     config::{Config, SiteKey},
     consts::VERSION,
     error::Error,
     opts::Opts,
-    scraper::{self, ScraperMap},
+    scraper::ScraperMap,
     site::ScraperKind,
     utils,
 };
@@ -41,10 +43,14 @@ impl Engine {
         );
         info!("Configuration loaded, {} websites in total", config.sites.len());
 
-        let scrapers = Arc::new(scraper::build_scrapers());
         let mut browser_handle = BrowserHandle::new(opts.browser).await?;
+        let browser = browser_handle.browser();
+        let scout = ButaiScoutClient::new(Channel::builder(opts.scout_uri).connect_lazy());
+        let scrapers = Arc::new(crate::scraper::build_scrapers(&ScraperContext { browser, scout }));
 
         // TODO: serve metrics
+
+        let worker = Worker { config, scrapers };
 
         'l: {
             info!("Butai Engine started");
@@ -55,18 +61,14 @@ impl Engine {
                     info!("Engine got a shutdown signal");
                     break 'l;
                 }
-                ret = Self::analyze(
-                    opts.interval,
-                    config.clone(),
-                    scrapers.clone(),
-                    browser_handle.browser()
-                ) => {
+                ret = Self::analyze(opts.interval, worker) => {
                     error!(?ret, "Engine analyzer finished unexpectedly");
                     break 'l;
                 }
                 ret = browser_handle.watch() => {
                     match ret {
-                        Ok(()) => error!("Browser event task finished unexpectedly"),
+                        Ok(BrowserResult::Cancelled) => {},
+                        Ok(BrowserResult::Exhausted) => error!("Browser event stream exhausted!"),
                         Err(err) => error!(?err, "Browser event task failed"),
                     }
                     // TODO: recovery + backoff
@@ -75,17 +77,16 @@ impl Engine {
             }
         }
 
+        info!("Stopping browser task...");
         browser_handle.cancel().await;
+        info!("Browser finished");
+
+        info!("Butai finished!");
 
         Ok(())
     }
 
-    async fn analyze(
-        scrape_interval: Duration,
-        config: Arc<Config>,
-        scrapers: Arc<ScraperMap>,
-        browser: SharedBrowser,
-    ) {
+    async fn analyze(scrape_interval: Duration, worker: Worker) {
         let mut i = interval(scrape_interval);
         i.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
@@ -93,18 +94,11 @@ impl Engine {
             i.tick().await;
             info!("Scraping initiated");
 
-            let mut workers = config
+            let mut workers = worker
+                .config
                 .sites
                 .keys()
-                .map(|token| {
-                    Worker {
-                        key: token,
-                        config: config.clone(),
-                        scrapers: scrapers.clone(),
-                        browser: browser.clone(),
-                    }
-                    .run()
-                })
+                .map(|key| worker.clone().run(key))
                 .collect::<FuturesUnordered<_>>();
 
             while let Some(()) = workers.next().await {}
@@ -117,31 +111,30 @@ impl Engine {
     }
 }
 
+#[derive(Clone)]
 struct Worker {
-    key: SiteKey,
     config: Arc<Config>,
     scrapers: Arc<ScraperMap>,
-    browser: Arc<Browser>,
 }
 
 impl Worker {
-    async fn run(self) {
+    async fn run(self, key: SiteKey) {
         // TODO: Deescalate after 1000 stable scrapes
 
-        let url = &self.config.sites[self.key];
+        let url = &self.config.sites[key];
         let Some(scraper) = self.scrapers.get(url) else {
             // TODO: Universal scraper fallback
             warn!(%url, "Unsupported website, skipping...");
             return;
         };
-        let mut hints = self.config.hints.read().await[self.key];
+        let mut hints = self.config.hints.read().await[key];
         let mut kind = hints.scraper.unwrap_or(ScraperKind::Ghost);
 
         loop {
             debug!(%url, ?kind, ?hints, "Attempting scraping...");
             let scrape_result = match kind {
                 ScraperKind::Ghost => scraper.scrape_api(url).await,
-                ScraperKind::Script => scraper.scrape_html(url, self.browser.clone()).await,
+                ScraperKind::Script => scraper.scrape_html(url).await,
                 ScraperKind::Scout => scraper.scrape_js(url).await,
             };
 
@@ -172,11 +165,19 @@ impl Worker {
             }
         }
 
-        self.config.hints.write().await.insert(self.key, hints);
-        if let Err(err) =
-            tokio::fs::write(CONFIG_PATH, self.config.snapshot().await.to_string()).await
-        {
-            error!(?err, "Config update failed!");
-        }
+        self.config.hints.write().await.insert(key, hints);
+        self.persist_config().await;
+    }
+
+    #[inline]
+    async fn persist_config(&self) {
+        match toml::to_string(&self.config.snapshot().await) {
+            Ok(config) => {
+                if let Err(err) = tokio::fs::write(CONFIG_PATH, config).await {
+                    error!(%err, "Config write failed");
+                }
+            }
+            Err(err) => error!(%err, "Config serialization failed"),
+        };
     }
 }

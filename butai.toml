@@ -1,2 +1,7 @@
 [[sites]]
 url = "https://orixtheater.jp/"
+scraper = "script"
+stable_count = 1
+
+[[sites]]
+url = "https://hanjotei.jp/"

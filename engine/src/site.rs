@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Copy, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -22,9 +22,26 @@ impl ScraperKind {
 
 #[derive(Debug, Default, Copy, Clone, Deserialize, Serialize)]
 pub struct SiteHints {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub scraper: Option<ScraperKind>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub stable_count: u32,
+}
+
+pub fn de_hints<'de, D>(deserializer: D) -> Result<SiteHints, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let mut hints = SiteHints::deserialize(deserializer)?;
+    if hints.scraper.is_none() {
+        hints.stable_count = 0;
+    }
+    Ok(hints)
+}
+
+#[inline(always)]
+fn is_zero(v: &u32) -> bool {
+    *v == 0
 }
 
 #[cfg(test)]

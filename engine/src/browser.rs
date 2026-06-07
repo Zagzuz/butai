@@ -2,7 +2,6 @@ use std::{path::PathBuf, sync::Arc};
 
 use chromiumoxide::{Browser, BrowserConfig, error::CdpError};
 use clap::Parser;
-use common::scraper::SharedBrowser;
 use futures::StreamExt;
 use thiserror::Error;
 use tokio::{
@@ -11,6 +10,8 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 use tracing::error;
+
+pub type SharedBrowser = Arc<Browser>;
 
 #[derive(Parser, Clone, Debug)]
 pub struct BrowserOpts {
@@ -24,7 +25,7 @@ pub struct BrowserOpts {
 pub struct BrowserHandle {
     token: CancellationToken,
     browser: SharedBrowser,
-    handle: JoinHandle<()>,
+    handle: JoinHandle<BrowserResult>,
 }
 
 impl BrowserHandle {
@@ -46,15 +47,12 @@ impl BrowserHandle {
                 select! {
                     biased;
                     _ = t.cancelled() => {
-                        break;
+                        return BrowserResult::Cancelled;
                     }
                     result = handler.next() => {
                         match result {
                             Some(_event) => {},
-                            None => {
-                                error!("Browser event stream is exhausted!");
-                                break;
-                            }
+                            None => return BrowserResult::Exhausted,
                         }
                     }
                 }
@@ -73,7 +71,7 @@ impl BrowserHandle {
         self.browser.clone()
     }
 
-    pub async fn watch(&mut self) -> Result<(), JoinError> {
+    pub async fn watch(&mut self) -> Result<BrowserResult, JoinError> {
         (&mut self.handle).await
     }
 
@@ -97,6 +95,11 @@ impl BrowserHandle {
             }
         }
     }
+}
+
+pub enum BrowserResult {
+    Cancelled,
+    Exhausted,
 }
 
 ////////////////////////////////////////////////////////////////////////////////

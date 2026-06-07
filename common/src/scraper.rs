@@ -1,9 +1,4 @@
-use std::sync::Arc;
-
 use async_trait::async_trait;
-use chromiumoxide::Browser;
-
-pub type SharedBrowser = Arc<Browser>;
 
 #[derive(Debug, Copy, Clone)]
 pub enum ScrapeResult {
@@ -18,9 +13,15 @@ impl ScrapeResult {
     }
 }
 
+pub trait Scraper {
+    type Context;
+
+    fn new(context: &Self::Context) -> Self;
+}
+
 #[async_trait]
 pub trait HtmlScraper {
-    async fn scrape_html(&self, _: SharedBrowser) -> ScrapeResult {
+    async fn scrape_html(&self) -> ScrapeResult {
         ScrapeResult::unsupported()
     }
 }

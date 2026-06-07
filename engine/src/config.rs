@@ -1,9 +1,11 @@
+use std::collections::HashMap;
+
 use serde::{Deserialize, Deserializer, Serialize};
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 use tokio::sync::RwLock;
 use url::Url;
 
-use crate::site::SiteHints;
+use crate::site::{SiteHints, de_hints};
 
 new_key_type! {
     pub struct SiteKey;
@@ -15,29 +17,25 @@ pub struct Config {
 }
 
 #[derive(Deserialize, Serialize)]
-struct RawSite {
+pub struct RawSite {
     url: Url,
-    #[serde(default)]
+    #[serde(default, flatten, deserialize_with = "de_hints")]
     hints: SiteHints,
 }
 
 impl Config {
-    pub async fn snapshot(&self) -> toml::Table {
+    pub async fn snapshot(&self) -> HashMap<String, Vec<RawSite>> {
         let hints = self.hints.read().await;
-        let sites: toml::Value = self
+        let sites = self
             .sites
             .iter()
-            .map(|(key, url)| {
-                toml::Value::try_from(RawSite {
-                    url: url.clone(),
-                    hints: hints[key],
-                })
-                .unwrap()
+            .map(|(key, url)| RawSite {
+                url: url.clone(),
+                hints: hints[key],
             })
-            .collect::<Vec<_>>()
-            .into();
+            .collect::<Vec<_>>();
 
-        toml::map::Map::from_iter([("sites".to_string(), sites)])
+        HashMap::from_iter([("sites".into(), sites)])
     }
 }
 

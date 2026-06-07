@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+import "google/protobuf/empty.proto";
+package scout;
+
+service ButaiScout {
+  rpc Scraping(ScrapeRequest) returns (ScrapeResult);
+}
+
+message ScrapeRequest {
+  string url = 1;
+}
+
+message ScrapeResult {
+  oneof kind {
+    google.protobuf.Empty unsupported = 1;
+    ScrapeError error = 2;
+    ScrapeInfo success = 3;
+  }
+}
+
+enum ScrapeError {
+  ParseFailure = 0;
+  NotFound = 1;
+}
+
+message ScrapeInfo {}

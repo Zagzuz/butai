@@ -1,6 +1,7 @@
 use std::{num::NonZeroUsize, time::Duration};
 
 use clap::Parser;
+use tonic::transport::Uri;
 
 use crate::{browser::BrowserOpts, log::LogOpts};
 
@@ -13,6 +14,13 @@ pub(super) struct Opts {
     #[clap(flatten)]
     pub(super) browser: BrowserOpts,
 
+    /// Scout service address
+    #[arg(
+        long,
+        env = "BUTAI_SCOUT_URI",
+        default_value = "http://localhost:50051"
+    )]
+    pub scout_uri: Uri,
     /// Number of workers
     #[arg(short, long, env = "BUTAI_ENGINE_WORKERS")]
     pub(super) workers: Option<NonZeroUsize>,
