@@ -1,0 +1,22 @@
+{
+  "name": "scout",
+  "module": "server.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest",
+    "ts-proto": "^2.11.8"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "nice-grpc": "^2.1.16",
+    "nice-grpc-common": "^2.0.3",
+    "playwright": "^1.60.0"
+  },
+  "scripts": {
+    "generate": "mkdir -p compiled_proto && protoc --plugin=./node_modules/.bin/protoc-gen-ts_proto --ts_proto_out=compiled_proto --ts_proto_opt=outputServices=nice-grpc,outputServices=generic-definitions,esModuleInterop=true,outputClientImpl=false -I ../protocol/protobufs ../protocol/protobufs/scout.proto",
+    "start": "bun server.ts"
+  }
+}

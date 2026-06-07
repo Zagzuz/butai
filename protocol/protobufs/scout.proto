@@ -4,14 +4,18 @@ import "google/protobuf/empty.proto";
 package scout;
 
 service ButaiScout {
-  rpc Scraping(ScrapeRequest) returns (ScrapeResult);
+  rpc Scraping(ScrapeRequest) returns (ScrapeResponse);
+}
+
+enum Site {
+  Hanjotei = 0;
 }
 
 message ScrapeRequest {
-  string url = 1;
+  Site site = 1;
 }
 
-message ScrapeResult {
+message ScrapeResponse {
   oneof kind {
     google.protobuf.Empty unsupported = 1;
     ScrapeError error = 2;
