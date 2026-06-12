@@ -1,5 +1,6 @@
+import {Site} from '../compiled_proto/scout';
 import * as hanjotei from './hanjotei.ts';
 
-export const sites: Record<string, { scrape: () => Promise<unknown> }> = {
-    'https://hanjotei.co.jp/': hanjotei,
+export const sites: Partial<Record<Site, { scrape: () => Promise<unknown> }>> = {
+    [Site.Hanjotei]: hanjotei,
 };
