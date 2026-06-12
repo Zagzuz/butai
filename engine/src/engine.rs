@@ -103,6 +103,15 @@ impl Engine {
 
             while let Some(()) = workers.next().await {}
 
+            match toml::to_string(&worker.config.snapshot().await) {
+                Ok(config) => {
+                    if let Err(err) = tokio::fs::write(CONFIG_PATH, config).await {
+                        error!(%err, "Config write failed");
+                    }
+                }
+                Err(err) => error!(%err, "Config serialization failed"),
+            };
+
             info!(
                 "Scraping finished, sleeping for {}...",
                 format_duration(scrape_interval)
@@ -157,7 +166,7 @@ impl Worker {
                     error!(%url, ?kind, "Scraper failed");
                     hints.stable_count = 0;
                     if !kind.elevate() {
-                        error!(%url, "All scrapers failed, skipping...");
+                        error!(%url, "Every implemented scraper failed, skipping...");
                         // TODO: Universal scraper fallback
                         break;
                     }
@@ -166,18 +175,5 @@ impl Worker {
         }
 
         self.config.hints.write().await.insert(key, hints);
-        self.persist_config().await;
-    }
-
-    #[inline]
-    async fn persist_config(&self) {
-        match toml::to_string(&self.config.snapshot().await) {
-            Ok(config) => {
-                if let Err(err) = tokio::fs::write(CONFIG_PATH, config).await {
-                    error!(%err, "Config write failed");
-                }
-            }
-            Err(err) => error!(%err, "Config serialization failed"),
-        };
     }
 }
