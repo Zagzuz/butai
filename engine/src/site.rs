@@ -56,18 +56,19 @@ mod tests {
     #[test]
     fn ser_de_config() {
         let url = Url::parse("https://google.com").unwrap().to_string();
+        let url2 = Url::parse("https://apple.com").unwrap().to_string();
         let table = toml! {
             [[sites]]
             url = url
-            hints.scraper = "ghost"
-            hints.stable_count = 1
+            scraper = "ghost"
+            stable_count = 1
+
+            [[sites]]
+            url = url2
         };
         let deserializer = table.clone().into_deserializer();
         let config = Config::deserialize(deserializer).unwrap();
-        assert_eq!(
-            block_on(config.snapshot()),
-            table,
-            "deserialized config snapshot != toml table"
-        );
+        let snapshot = toml::Value::try_from(block_on(config.snapshot())).unwrap();
+        assert_eq!(snapshot, table.into());
     }
 }

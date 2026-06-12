@@ -16,7 +16,7 @@ pub struct Config {
     pub hints: RwLock<SecondaryMap<SiteKey, SiteHints>>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct RawSite {
     url: Url,
     #[serde(default, flatten, deserialize_with = "de_hints")]
@@ -49,7 +49,7 @@ impl<'de> Deserialize<'de> for Config {
         #[derive(Deserialize)]
         struct RawSite {
             url: Url,
-            #[serde(default)]
+            #[serde(default, flatten, deserialize_with = "de_hints")]
             hints: SiteHints,
         }
 
