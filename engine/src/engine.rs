@@ -43,9 +43,10 @@ impl Engine {
         );
         info!("Configuration loaded, {} websites in total", config.sites.len());
 
+        let scout_uri = opts.scout_uri();
         let mut browser_handle = BrowserHandle::new(opts.browser).await?;
         let browser = browser_handle.browser();
-        let scout = ButaiScoutClient::new(Channel::builder(opts.scout_uri).connect_lazy());
+        let scout = ButaiScoutClient::new(Channel::builder(scout_uri).connect_lazy());
         let scrapers = Arc::new(crate::scraper::build_scrapers(&ScraperContext { browser, scout }));
 
         // TODO: serve metrics

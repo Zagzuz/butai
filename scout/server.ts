@@ -2,6 +2,8 @@ import {createServer, type Server} from 'nice-grpc';
 import {type ButaiScoutServiceImplementation, ButaiScoutDefinition, ScrapeError, ScrapeRequest, ScrapeResponse} from './compiled_proto/scout';
 import {sites} from './sites';
 
+const scoutPort = process.env.BUTAI_SCOUT_PORT ?? '50051';
+
 const impl: ButaiScoutServiceImplementation = {
     async scraping(request: ScrapeRequest): Promise<ScrapeResponse> {
         const handler = sites[request.site];
@@ -37,6 +39,6 @@ async function waitForShutdown(server: Server) {
     await server.shutdown();
 }
 
-await server.listen('0.0.0.0:50051');
-console.log('Server is listening on 50051');
+await server.listen(`0.0.0.0:${scoutPort}`);
+console.log(`Server is listening on ${scoutPort}`);
 await waitForShutdown(server);
