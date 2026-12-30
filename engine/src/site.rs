@@ -58,10 +58,53 @@ mod tests {
         let config: Config = toml::from_str(CONFIG).unwrap();
         let snapshot = toml::Value::try_from(block_on(config.snapshot())).unwrap();
         assert_eq!(snapshot, CONFIG.parse::<toml::Table>().unwrap().into());
-        let venues: Vec<_> = config.sites.values().collect();
-        assert_eq!(venues.len(), 2);
-        assert_eq!(venues[0].id, "orix-theater");
-        assert_eq!(venues[1].schedule_url.as_str(), "https://www.hanjotei.jp/");
+        let venues: std::collections::HashMap<_, _> = config
+            .sites
+            .values()
+            .map(|venue| (venue.id.as_str(), venue))
+            .collect();
+        let groups: &[(Category, &[&str])] = &[
+            (Category::Yose, &["hanjotei", "dorakutei", "kirakukan", "waratei"]),
+            (
+                Category::Comedy,
+                &[
+                    "ngk",
+                    "manzai-gekijyo",
+                    "morinomiya-manzai",
+                    "morinomiya-owarai",
+                ],
+            ),
+            (
+                Category::Cinema,
+                &[
+                    "cine-nouveau",
+                    "nanagei",
+                    "theater-seven",
+                    "planet-plus-one",
+                    "demachiza",
+                    "kyoto-cinema",
+                    "uplink-kyoto",
+                    "motoei",
+                    "cine-libre-kobe",
+                    "cinema-kobe",
+                    "palcinema",
+                ],
+            ),
+        ];
+        assert_eq!(venues.len(), groups.iter().map(|(_, ids)| ids.len()).sum::<usize>());
+        for &(category, ids) in groups {
+            for &id in ids {
+                let venue = venues[id];
+                assert_eq!(venue.category, category, "{id}");
+                let coverage = match id {
+                    "cine-nouveau" | "cinema-kobe" | "palcinema" => Coverage::LinkOnly,
+                    _ => Coverage::Partial,
+                };
+                assert_eq!(venue.coverage, coverage, "{id}");
+                assert!(!venue.fetch_enabled, "{id}");
+            }
+        }
+        assert_eq!(venues["waratei"].schedule_url.as_str(), "https://x.com/yu_luo80998");
     }
 
     #[test]
@@ -73,23 +116,23 @@ mod tests {
             ("link_only", Coverage::LinkOnly, false, notice),
         ] {
             let input = CONFIG
-                .replace("full", coverage)
-                .replace("\"theater\"", "\"cinema\"");
+                .replace("partial", coverage)
+                .replace("fetch_enabled = false", "");
             let config: Config = toml::from_str(&input).unwrap();
             let venue = config.sites.values().next().unwrap();
-            assert_eq!(venue.category, Category::Cinema);
+            assert!(!venue.allows_fetch());
             assert_eq!(venue.coverage, expected);
             assert_eq!(venue.coverage.allows_fetch(), can_fetch);
             assert_eq!(venue.coverage.notice(), message);
         }
         for (field, invalid) in [
-            ("orix-theater", "hanjotei"),
-            ("orix-theater", " "),
+            ("dorakutei", "hanjotei"),
+            ("dorakutei", " "),
             ("大阪市", ""),
-            ("34.6785", "91.0"),
-            ("135.4938", "nan"),
+            ("34.69653", "91.0"),
+            ("135.51261", "nan"),
             ("https:", "file:"),
-            ("full", "unknown"),
+            ("partial", "unknown"),
         ] {
             assert!(
                 toml::from_str::<Config>(&CONFIG.replace(field, invalid)).is_err(),

@@ -19,6 +19,7 @@ pub(crate) fn venue(url: &str) -> Venue {
         official_url: Url::parse(url).unwrap(),
         schedule_url: Url::parse(url).unwrap(),
         coverage: Coverage::Partial,
+        fetch_enabled: true,
     }
 }
 

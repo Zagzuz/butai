@@ -126,17 +126,12 @@ mod tests {
     use tokio::net::TcpListener;
 
     use super::*;
-    use crate::{config::Config, consts::USER_AGENT};
+    use crate::{consts::USER_AGENT, test_http::venue};
 
     #[tokio::test]
     #[ignore = "requires a local Chromium executable"]
     async fn orix_renders_offline_with_engine_identity() {
-        let config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
-        let venue = config
-            .sites
-            .values()
-            .find(|site| site.id == "orix-theater")
-            .unwrap();
+        let venue = venue("https://sample.invalid/shows");
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let document = Document {
             url: "https://sample.invalid/shows".parse().unwrap(),
@@ -156,7 +151,7 @@ mod tests {
         let result = OrixTheater {
             browser: handle.browser(),
         }
-        .scrape_html(venue, &document)
+        .scrape_html(&venue, &document)
         .await;
         handle.cancel().await;
         let ScrapeResult::Ok(schedule) = result else {

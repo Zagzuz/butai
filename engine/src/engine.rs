@@ -130,7 +130,7 @@ impl Worker {
         // TODO: Deescalate after 1000 stable scrapes
 
         let venue = &self.config.sites[key];
-        if !venue.coverage.allows_fetch() {
+        if !venue.allows_fetch() {
             return;
         }
         let url = &venue.schedule_url;
@@ -213,6 +213,7 @@ mod tests {
             .unwrap();
         venue.official_url = site.official_url;
         venue.schedule_url = site.schedule_url;
+        venue.fetch_enabled = true;
         config.hints.get_mut()[key].scraper = Some(ScraperKind::Script);
         config.hints.get_mut()[key].stable_count = 42;
         let scout = ButaiScoutClient::new(

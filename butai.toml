@@ -1,27 +1,270 @@
-[[sites]]
-id = "orix-theater"
-name_ja = "オリックス劇場"
-name_en = "Orix Theater"
-category = "theater"
-city = "大阪市"
-address = "大阪府大阪市西区新町1-14-15"
-lat = 34.6785
-lon = 135.4938
-official_url = "https://www.orixtheater.jp/"
-schedule_url = "https://www.orixtheater.jp/event/"
-coverage = "full"
-scraper = "script"
-stable_count = 1
-
+# Collection is opt-in. Coverage describes what the map can show.
 [[sites]]
 id = "hanjotei"
 name_ja = "天満天神繁昌亭"
 name_en = "Tenma Tenjin Hanjotei"
 category = "yose"
 city = "大阪市"
-address = "大阪府大阪市北区天神橋2-1-34"
-lat = 34.6964
-lon = 135.512
+address = "〒530-0041 大阪市北区天神橋2-1-34"
+lat = 34.69653
+lon = 135.51261
 official_url = "https://www.hanjotei.jp/"
-schedule_url = "https://www.hanjotei.jp/"
+schedule_url = "https://www.hanjotei.jp/performances/"
 coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "dorakutei"
+name_ja = "動楽亭"
+name_en = "Dorakutei"
+category = "yose"
+city = "大阪市"
+address = "大阪市西成区山王1-17-6"
+lat = 34.6487
+lon = 135.50579
+official_url = "https://www.beicho.co.jp/dourakutei/"
+schedule_url = "https://www.beicho.co.jp/dourakutei/"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "kirakukan"
+name_ja = "神戸新開地・喜楽館"
+name_en = "Kobe Shinkaichi Kirakukan"
+category = "yose"
+city = "神戸市"
+address = "〒652-0811 神戸市兵庫区新開地2-4-13"
+lat = 34.67747
+lon = 135.16964
+official_url = "https://kobe-kirakukan.jp/"
+schedule_url = "https://kobe-kirakukan.jp/performances/"
+coverage = "partial"
+fetch_enabled = false
+
+# Four Yoshimoto halls pending permission review and public-page Scout support.
+[[sites]]
+id = "ngk"
+name_ja = "なんばグランド花月"
+name_en = "Namba Grand Kagetsu (NGK)"
+category = "comedy"
+city = "大阪市"
+address = "〒542-0075 大阪市中央区難波千日前11-6"
+lat = 34.66494
+lon = 135.50372
+official_url = "https://ngk.yoshimoto.co.jp/"
+schedule_url = "https://ngk.yoshimoto.co.jp/schedule/"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "manzai-gekijyo"
+name_ja = "よしもと漫才劇場"
+name_en = "Yoshimoto Manzai Theater"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区難波千日前 YES-NAMBAビル5F"
+lat = 34.66461
+lon = 135.50306
+official_url = "https://manzaigekijyo.yoshimoto.co.jp/"
+schedule_url = "https://manzaigekijyo.yoshimoto.co.jp/schedule/"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "morinomiya-manzai"
+name_ja = "森ノ宮よしもと漫才劇場"
+name_en = "Morinomiya Yoshimoto Manzai Theater"
+category = "comedy"
+city = "大阪市"
+address = "〒540-0002 大阪市中央区大阪城3-6 クールジャパンパーク大阪 SSホール"
+lat = 34.68533
+lon = 135.53361
+official_url = "https://morinomiya-manzaigekijyo.yoshimoto.co.jp/"
+schedule_url = "https://morinomiya-manzaigekijyo.yoshimoto.co.jp/schedule/"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "morinomiya-owarai"
+name_ja = "よしもとお笑い森ノ宮劇場"
+name_en = "Yoshimoto Owarai Morinomiya Theater"
+category = "comedy"
+city = "大阪市"
+address = "〒540-0002 大阪市中央区大阪城3-6 クールジャパンパーク大阪 TTホール"
+lat = 34.68533
+lon = 135.53361
+official_url = "https://owaraigekijyo.yoshimoto.co.jp/"
+schedule_url = "https://owaraigekijyo.yoshimoto.co.jp/schedule/"
+coverage = "partial"
+fetch_enabled = false
+
+# Pending site availability and a text schedule.
+[[sites]]
+id = "cine-nouveau"
+name_ja = "シネ・ヌーヴォ"
+name_en = "Cine Nouveau"
+category = "cinema"
+city = "大阪市"
+address = "〒550-0027 大阪市西区九条1-20-24"
+lat = 34.67431
+lon = 135.47544
+official_url = "https://www.cinenouveau.com/"
+schedule_url = "https://www.cinenouveau.com/schedule/schedule1.html"
+coverage = "link_only"
+fetch_enabled = false
+
+[[sites]]
+id = "nanagei"
+name_ja = "第七藝術劇場"
+name_en = "Seventh Art Theater (Nanagei)"
+category = "cinema"
+city = "大阪市"
+address = "〒532-0024 大阪市淀川区十三本町1-7-27 サンポードシティ6F"
+lat = 34.71889
+lon = 135.48061
+official_url = "https://www.nanagei.com/"
+schedule_url = "https://www.nanagei.com/"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "theater-seven"
+name_ja = "シアターセブン"
+name_en = "Theater Seven"
+category = "cinema"
+city = "大阪市"
+address = "〒532-0024 大阪市淀川区十三本町1-7-27 サンポードシティ5F"
+lat = 34.71889
+lon = 135.48061
+official_url = "https://www.theater-seven.com/"
+schedule_url = "https://www.theater-seven.com/itiran.html"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "planet-plus-one"
+name_ja = "プラネットプラスワン"
+name_en = "Planet Plus One"
+category = "cinema"
+city = "大阪市"
+address = "〒530-0016 大阪市北区中崎2-3-12 パイロットビル2F"
+lat = 34.70853
+lon = 135.50583
+official_url = "https://planetplusone.studio.site/"
+schedule_url = "https://planetplusone.studio.site/thismonth"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "demachiza"
+name_ja = "出町座"
+name_en = "Demachiza"
+category = "cinema"
+city = "京都市"
+address = "〒602-0823 京都市上京区三芳町133"
+lat = 35.0302
+lon = 135.76903
+official_url = "https://demachiza.com/"
+schedule_url = "https://demachiza.com/schedule"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "kyoto-cinema"
+name_ja = "京都シネマ"
+name_en = "Kyoto Cinema"
+category = "cinema"
+city = "京都市"
+address = "京都市下京区烏丸通四条下ル水銀屋町620 COCON烏丸3F"
+lat = 35.00306
+lon = 135.75889
+official_url = "https://www.kyotocinema.jp/"
+schedule_url = "https://www.kyotocinema.jp/"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "uplink-kyoto"
+name_ja = "アップリンク京都"
+name_en = "Uplink Kyoto"
+category = "cinema"
+city = "京都市"
+address = "〒604-8172 京都市中京区烏丸通姉小路下ル場之町586-2 新風館 B1F"
+lat = 35.00938
+lon = 135.76002
+official_url = "https://kyoto.uplink.co.jp/"
+schedule_url = "https://kyoto.uplink.co.jp/schedule"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "motoei"
+name_ja = "元町映画館"
+name_en = "Motomachi Eigakan"
+category = "cinema"
+city = "神戸市"
+address = "〒650-0022 神戸市中央区元町通4-1-12"
+lat = 34.68664
+lon = 135.18398
+official_url = "https://www.motoei.com/"
+schedule_url = "https://www.motoei.com/post_schedule"
+coverage = "partial"
+fetch_enabled = false
+
+[[sites]]
+id = "cine-libre-kobe"
+name_ja = "シネ・リーブル神戸"
+name_en = "Cine Libre Kobe"
+category = "cinema"
+city = "神戸市"
+address = "〒650-0035 神戸市中央区浪花町59 神戸朝日ビル B1F"
+lat = 34.68942
+lon = 135.19028
+official_url = "https://ttcg.jp/cinelibre_kobe/"
+schedule_url = "https://ttcg.jp/week/?cinelibre_kobe=1"
+coverage = "partial"
+fetch_enabled = false
+
+# Image schedules. Cinema Kobe also requests a five-second crawl delay.
+[[sites]]
+id = "cinema-kobe"
+name_ja = "シネマ神戸"
+name_en = "Cinema Kobe"
+category = "cinema"
+city = "神戸市"
+address = "〒652-0811 神戸市兵庫区新開地6-2-20 リフレ神戸101"
+lat = 34.67592
+lon = 135.17472
+official_url = "https://cinemakobe.jimdofree.com/"
+schedule_url = "https://cinemakobe.jimdofree.com/"
+coverage = "link_only"
+fetch_enabled = false
+
+[[sites]]
+id = "palcinema"
+name_ja = "パルシネマしんこうえん"
+name_en = "Pal Cinema Shinkoen"
+category = "cinema"
+city = "神戸市"
+address = "〒652-0811 神戸市兵庫区新開地1-4-3"
+lat = 34.67914
+lon = 135.16819
+official_url = "https://www.palcinema.net/"
+schedule_url = "https://www.palcinema.net/program"
+coverage = "link_only"
+fetch_enabled = false
+
+# Manual weekly listings only. Never request X, including robots.txt.
+[[sites]]
+id = "waratei"
+name_ja = "落語場 京都伏見・笑亭"
+name_en = "Rakugoba Kyoto Fushimi Waratei"
+category = "yose"
+city = "京都市"
+address = "〒612-8212 京都市伏見区西柳町546-8"
+lat = 34.92832
+lon = 135.76003
+official_url = "https://x.com/yu_luo80998"
+schedule_url = "https://x.com/yu_luo80998"
+coverage = "partial"
+fetch_enabled = false

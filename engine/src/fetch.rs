@@ -51,12 +51,14 @@ fn hostname(url: &Url) -> &str {
 }
 
 fn excluded(host: &str) -> bool {
-    ["x.com", "twitter.com", "t.co"].iter().any(|domain| {
-        host == *domain
-            || host
-                .strip_suffix(domain)
-                .is_some_and(|prefix| prefix.ends_with('.'))
-    })
+    ["x.com", "twitter.com", "t.co", "sboticket.net"]
+        .iter()
+        .any(|domain| {
+            host == *domain
+                || host
+                    .strip_suffix(domain)
+                    .is_some_and(|prefix| prefix.ends_with('.'))
+        })
 }
 
 impl Fetcher {
@@ -73,10 +75,10 @@ impl Fetcher {
         let mut link_only = HashSet::new();
         for venue in venues {
             for url in [&venue.official_url, &venue.schedule_url] {
-                if venue.coverage.allows_fetch() && !excluded(hostname(url)) {
-                    hosts.entry(hostname(url).to_owned()).or_default();
-                } else {
+                if !venue.coverage.allows_fetch() || excluded(hostname(url)) {
                     link_only.insert(url.origin());
+                } else if venue.fetch_enabled {
+                    hosts.entry(hostname(url).to_owned()).or_default();
                 }
             }
         }
@@ -89,7 +91,7 @@ impl Fetcher {
 
     fn host(&self, venue: &Venue, url: &Url) -> Result<&Mutex<Host>, Stop> {
         let origin = url.origin();
-        if !venue.coverage.allows_fetch()
+        if !venue.allows_fetch()
             || !url.username().is_empty()
             || url.password().is_some()
             || self.link_only.contains(&origin)
@@ -416,11 +418,16 @@ mod tests {
         assert!(fetcher.host(&linked, &linked.schedule_url).is_err());
         assert!(fetcher.host(&site, &site.official_url).is_err());
         assert!(fetcher.host(&site, &other.schedule_url).is_err());
+        let mut paused = site.clone();
+        paused.fetch_enabled = false;
+        assert!(fetcher.host(&paused, &paused.schedule_url).is_err());
         for url in [
             "https://x.com/",
             "https://WWW.X.COM./",
             "https://twitter.com/",
             "https://t.co/",
+            "https://sboticket.net/",
+            "https://tickets.sub.SBOTICKET.net./",
         ] {
             let blocked = venue(url);
             let fetcher = Fetcher::new([&blocked].into_iter()).unwrap();

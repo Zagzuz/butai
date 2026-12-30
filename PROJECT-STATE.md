@@ -2,17 +2,14 @@
 
 Tasks 1 and 2 are complete locally on `dev`. The supervisor handles pushes
 and hosted CI. Read [the collection and validation rules](RULES-AND-VALIDATION.md)
-before adding a venue. **Next up is task 3**, once the supervisor supplies
-the agreed draft list.
+before adding a venue. The venue list is in place for task 3.
 
 ## What works now
 
-- `butai.toml` still has just Orix Theater and 天満天神繁昌亭
-  ([Hanjotei](https://www.hanjotei.jp/)). Each entry has a stable ID,
-  Japanese and English names, category, city, address, fixed coordinates,
-  official and schedule URLs, and coverage. Check the coordinates and
-  coverage against the draft before using them on a map.
-- Orix uses the current Tokyo month. Each event belongs to one
+- `butai.toml` lists 19 venues (four yose, four comedy halls and eleven
+  cinemas). The 18 agreed draft locations retain the supplied coordinates.
+  Orix is out of the catalog. Its offline renderer and tests remain.
+  Each event belongs to one
   Asia/Tokyo date and represents one showtime. Unknown times stay empty.
   Listings carry the venue ID, performers, program items (演目, or film
   and screening information), and a venue source separate from any
@@ -21,6 +18,31 @@ the agreed draft list.
   reports navigation errors but remains a stub. Successful navigation
   returns no events. Runtime hints stay in memory. There is no schedule
   persistence or display yet.
+
+## Collection status
+
+Collection requires `fetch_enabled = true`, a registered parser and coverage
+other than `link_only`. Omitted flags default to off. Keep coverage
+`partial` until completeness is established. All sites start disabled.
+
+- The four Yoshimoto halls (NGK, よしもと漫才劇場, 森ノ宮よしもと漫才劇場
+  and よしもとお笑い森ノ宮劇場) are disabled pending terms and permission
+  review. A later Scout task will open their public pages in the browser
+  under the engine's request policy. Never extract or reuse API keys.
+- シネマ神戸 and パルシネマしんこうえん are link-only because their
+  timetables are images. Respect Cinema Kobe's five-second delay if that
+  changes. シネ・ヌーヴォ is provisionally link-only. Its site failed to
+  respond during draft research and its schedule appears image-based.
+- 動楽亭, プラネットプラスワン and シネ・リーブル神戸 need JS review.
+  第七藝術劇場, シアターセブン, 京都シネマ, アップリンク京都 and 元町映画館
+  await venue-page parsers. Recheck terms and robots before activation.
+- 落語場 京都伏見・笑亭 (`waratei`) is partial and manual. Its
+  [local profile](https://fushimi-kyoto.mypl.net/shop/00000374917/)
+  lists 京都市伏見区西柳町546-8 and @yu_luo80998. The pin (34.92832,
+  135.76003) comes from that profile's geographic metadata, within 10 m
+  of the [Ekiten map link](https://www.ekiten.jp/shop_45170696/info/2312010/).
+  The supervisor will supply weekly facts from public X posts in a local
+  file. Keep off-site 別席 events off this pin.
 
 ## Fetch policy
 
@@ -31,9 +53,9 @@ document offline. Fallback reuses it. A refused or failed fetch ends the
 attempt for that venue. External scripts, images and other subresources
 cannot load. Pages requiring additional requests need a separate review.
 
-- Skip `link_only` venues and their configured origins before any request,
-  including robots.txt. Exclude X and its subdomains even for partial
-  venues. Accept up to five page redirects within the venue's configured
+- Skip disabled venues and block `link_only` origins before any request,
+  including robots.txt. Exclude X, Twitter, t.co, sboticket.net and all
+  their subdomains. Accept up to five page redirects within the venue's configured
   origins. Check each target's path and query against its own robots
   policy. Reject loops, HTTPS downgrades and unrelated origins.
 - Cache robots.txt by scheme, host and port for one hour in memory.
@@ -58,17 +80,7 @@ cannot load. Pages requiring additional requests need a separate review.
 1. **Done locally.** Record the rules, June review, project state and CI.
 2. **Done locally.** Define venue and occurrence data, enforce responsible
    fetching and correct Hanjotei navigation and error handling.
-3. **Next.** The first Kansai venues are agreed. Wait for the draft list,
-   verify fixed locations, sources, coverage and terms, then start with
-   plain HTML for two or three venues. Keep Orix configured for development
-   now and drop it from the final venue list.
-   - For the four Yoshimoto Osaka halls, open their public pages in the
-     Scout browser. Never extract or reuse API keys. Review terms and
-     permission first. Keep all requests subject to the engine policy.
-   - List 笑亭 (Kyoto) as `partial` with a link to its X account. The
-     supervisor will separately collect weekly event facts from public X
-     posts in a local static data file. butai must never fetch X because
-     x.com robots.txt disallows generic bots.
+3. **In progress.** Add the venues, then enable the first plain HTML parsers.
 4. Run daily, merge the supervisor's local file and write static JSON.
 5. Build one MapLibre page with free tiles, “tonight” and “this weekend”
    filters and venue source links. Show “情報が不完全な場合があります”

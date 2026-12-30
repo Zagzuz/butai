@@ -15,9 +15,16 @@ pub struct Venue {
     pub official_url: Url,
     pub schedule_url: Url,
     pub coverage: Coverage,
+    /// Collection requires explicit opt-in, even for partial or full coverage.
+    #[serde(default)]
+    pub fetch_enabled: bool,
 }
 
 impl Venue {
+    pub fn allows_fetch(&self) -> bool {
+        self.fetch_enabled && self.coverage.allows_fetch()
+    }
+
     pub fn validate(&self) -> Result<(), &'static str> {
         if [
             &self.id,
@@ -51,6 +58,7 @@ impl Venue {
 #[serde(rename_all = "snake_case")]
 pub enum Category {
     Yose,
+    Comedy,
     Cinema,
     Theater,
 }
