@@ -1,8 +1,8 @@
 # butai project state
 
-Tasks 1–4 are complete locally on `dev`. The supervisor handles pushes
+Tasks 1–5 are complete locally on `dev`. The supervisor handles pushes
 and hosted CI. Read [the collection and validation rules](RULES-AND-VALIDATION.md)
-before adding a venue. **Next up is task 5**, the map and filters.
+before adding a venue. **Next up is task 6**, a private test.
 
 ## What works now
 
@@ -18,7 +18,44 @@ before adding a venue. **Next up is task 5**, the map and filters.
   start Chromium. The three active parsers read the checked HTML directly
   and never navigate or fall back to
   [Scout](scout/README.md). Its loopback Hanjotei handler is still a stub.
-  Runtime hints stay in memory. There is no display yet.
+  Runtime hints stay in memory. The static site reads the exported snapshot.
+
+## Static map
+
+After the daily export, run these commands from the root. Rebuilding or
+previewing the site does not require another export.
+
+```sh
+cd site
+bun install --frozen-lockfile
+bun run build
+python -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
+Open [the local preview](http://127.0.0.1:8000/). The last command is an
+optional loopback preview with Python 3. Use HTTP so the browser can load
+`schedule.json`. The ignored `site/dist/` folder includes the snapshot,
+HTML, styles, JavaScript, MapLibre GL JS and its license. Keep `noindex`
+until public opening. It does not restrict access.
+
+- The map loads [GSI pale tiles](https://maps.gsi.go.jp/development/ichiran.html)
+  live with linked attribution. No key is needed. The site makes no requests
+  for venue pages. Source links open only on user action.
+- Select a numbered pin to choose among nearby venues. Both 森ノ宮 halls
+  and both 十三 cinemas remain individually selectable even at the same
+  coordinates. 会場一覧 works without WebGL or tiles.
+- Categories filter venues and events together. Date filters affect events
+  only so venues without listings stay reachable. All times use Asia/Tokyo.
+  すべての予定 shows upcoming starts including the current minute. 今夜 starts
+  at 18:00 today. 今週末 covers the rest of this week's Saturday and Sunday.
+  Unknown start times remain visible except under 今夜.
+- The header shows the export time. Stale listings show a warning with
+  the last successful collection time if known. Check 出典 before visiting.
+  Partial and link-only venues carry the incomplete information notice.
+- The 2026-12-31 local review used one export with 19 venues and 384
+  listings including two manual 笑亭 shows. All three active scrapes succeeded.
+  CI uses the separate synthetic build and intercepts map tiles and site
+  requests in Chrome. See [validation](RULES-AND-VALIDATION.md).
 
 ## Daily export
 
@@ -183,10 +220,8 @@ cannot load. Pages requiring additional requests need a separate review.
 3. **Done locally.** Add the venues and enable three plain HTML parsers.
 4. **Done locally.** Export daily static JSON with manual facts, status
    and recovery from temporary failures.
-5. **Next.** Build one MapLibre page with free tiles, “tonight” and “this weekend”
-   filters and venue source links. Show “情報が不完全な場合があります”
-   for both `partial` and `link_only` venues. Distinguish stale data from
-   confirmed empty schedules and show the last successful update.
-6. Start with a private test for Ruslan and friends. Use `noindex` until
+5. **Done locally.** Build the static MapLibre page with date and category
+   filters, source links, coverage notices and stale warnings.
+6. **Next.** Start with a private test for Ruslan and friends. Use `noindex` until
    public opening. Remove any venue and its listings immediately if it
    objects.

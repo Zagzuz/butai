@@ -17,5 +17,7 @@ await Bun.build({
 });
 await copyFile("src/index.html", `${outdir}/index.html`);
 await copyFile("src/style.css", `${outdir}/style.css`);
+for (const file of ["maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt"])
+  await copyFile(`node_modules/maplibre-gl/dist/${file}`, `${outdir}/${file}`);
 await Bun.write(`${outdir}/schedule.json`, snapshot);
 console.log(`Built ${outdir}/ with ${fixture ? "synthetic data" : source}`);

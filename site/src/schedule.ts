@@ -50,13 +50,14 @@ export function safeUrl(value: string): string | undefined {
   }
 }
 
-const tokyo = new Intl.DateTimeFormat("sv-SE", {
+const tokyo = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
 export function timestamp(instant: Date): string {
-  return tokyo.format(instant);
+  const parts = Object.fromEntries(tokyo.formatToParts(instant).map(p => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }
 
 export function dateLabel(date: string): string {
@@ -65,7 +66,9 @@ export function dateLabel(date: string): string {
 }
 
 export function timeFilter(period: Period, now: Date) {
-  const [today, minute] = timestamp(now).split(" ") as [string, string];
+  const local = timestamp(now);
+  const today = local.slice(0, 10);
+  const minute = local.slice(11);
   // Do calendar arithmetic on Tokyo date labels, independent of the browser zone.
   const end = new Date(today);
   end.setUTCDate(end.getUTCDate() + (7 - end.getUTCDay()) % 7);

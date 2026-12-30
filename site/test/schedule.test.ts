@@ -36,7 +36,7 @@ test("every weekday through Sunday picks only the remaining weekend across New Y
 });
 
 test("only absolute public HTTP(S) links pass", () => {
-  for (const url of ["javascript:alert(1)", "java\\nscript:alert(2)", "//bad", "data:text/html,x",
+  for (const url of ["javascript:alert(1)", "java\nscript:alert(2)", "//bad", "data:text/html,x",
     "file:///a", "/", "", "https://name:secret@example.org", "blob:https://example.org/1"])
     expect(safeUrl(url)).toBeUndefined();
   expect(safeUrl("HTTP://example.org")).toBe("http://example.org/");

@@ -1,5 +1,6 @@
 import { categories, dateLabel, safeUrl, timeFilter, timestamp } from "./schedule";
 import type { Category, Period, Schedule, Show, Venue } from "./schedule";
+import { createMap } from "./map";
 
 const results = document.querySelector<HTMLElement>("#results")!;
 const notice = "情報が不完全な場合があります";
@@ -88,8 +89,12 @@ function start(data: Schedule) {
   let period: Period = "all";
   let selected: Venue | undefined;
   let directory = false;
+  let nearby: Venue[] | undefined;
+  let map: ReturnType<typeof createMap> | undefined;
+  let returnPosition = 0;
 
   function select(venue?: Venue) {
+    if (venue && !selected) returnPosition = results.scrollTop;
     selected = venue;
     render();
     results.focus({ preventScroll: true });
@@ -98,6 +103,7 @@ function start(data: Schedule) {
   function tab(list: boolean) {
     directory = list;
     selected = undefined;
+    nearby = undefined;
     render();
   }
   shows.onclick = () => tab(false);
@@ -113,6 +119,7 @@ function start(data: Schedule) {
     const node = button(label, () => {
       category = key;
       selected = undefined;
+      nearby = undefined;
       render();
     }, key);
     node.dataset.category = key ?? "";
@@ -124,19 +131,23 @@ function start(data: Schedule) {
   }
 
   let visible: Show[] = [];
+  let renderedDate = "";
   function render(tick = false) {
     const now = new Date();
+    const today = timestamp(now).slice(0, 10);
     const filtered = data.venues.filter(v => !category || v.category === category);
     const ids = new Set(filtered.map(v => v.id));
     const events = data.events.filter(timeFilter(period, now))
       .filter(e => ids.has(e.venue_id) && (!selected || e.venue_id === selected.id));
-    if (tick && visible.length === events.length && visible.every((e, i) => events[i] === e)) return;
+    if (tick && today === renderedDate && visible.length === events.length &&
+        visible.every((e, i) => events[i] === e)) return;
     visible = events;
+    renderedDate = today;
 
     const listing = directory && !selected;
     venues.ariaPressed = String(listing);
     shows.ariaPressed = String(!listing);
-    venues.querySelector("span")!.textContent = String(filtered.length);
+    venues.querySelector("span")!.textContent = String(nearby?.length ?? filtered.length);
     shows.querySelector("span")!.textContent = String(events.length);
     periods.hidden = listing;
     for (const node of periods.querySelectorAll("button"))
@@ -144,10 +155,12 @@ function start(data: Schedule) {
     for (const node of genres.querySelectorAll("button"))
       node.ariaPressed = String(node.dataset.category === (category ?? ""));
 
+    map?.update(filtered, selected);
     results.replaceChildren();
     results.scrollTop = 0;
     if (listing) {
-      for (const venue of filtered) {
+      if (nearby) results.append(button("← すべての会場", () => tab(true), "back"));
+      for (const venue of nearby ?? filtered) {
         const item = element("div", "", "place " + venue.category);
         const name = button(venue.name_ja, () => select(venue), "name");
         name.prepend(element("span", categories[venue.category], "tag"));
@@ -159,7 +172,11 @@ function start(data: Schedule) {
 
     if (selected) {
       const detail = element("div", "", "place");
-      detail.append(button("← 戻る", () => select(), "back"), element("h2", selected.name_ja), venueInfo(selected));
+      const back = button("← 戻る", () => {
+        select();
+        results.scrollTop = returnPosition;
+      }, "back");
+      detail.append(back, element("h2", selected.name_ja), venueInfo(selected));
       results.append(detail);
     } else if (filtered.some(v => v.coverage !== "full")) {
       results.append(element("p", notice, "notice"));
@@ -176,7 +193,7 @@ function start(data: Schedule) {
     for (const show of events) {
       if (lastDate !== show.date) {
         const label = element("h2", dateLabel(show.date), "day");
-        if (timestamp(now).startsWith(show.date)) label.prepend(element("span", "今日"));
+        if (today === show.date) label.prepend(element("span", "今日"));
         results.append(label);
         lastDate = show.date;
       }
@@ -185,6 +202,24 @@ function start(data: Schedule) {
     }
   }
 
+  if (data.venues.length) {
+    try {
+      map = createMap(data.venues, group => {
+        if (group.length === 1) {
+          nearby = undefined;
+          select(group[0]);
+        } else {
+          nearby = group;
+          directory = true;
+          select();
+          map?.fit(group);
+        }
+      }, () => tab(false));
+    } catch {
+      // The directory and listings also work on devices without WebGL.
+      document.querySelector<HTMLElement>("#map-error")!.hidden = false;
+    }
+  }
   render();
   setInterval(() => render(true), 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) render(true); });
