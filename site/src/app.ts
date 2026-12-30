@@ -1,4 +1,4 @@
-import { categories, dateLabel, safeUrl, timeFilter, timestamp } from "./schedule";
+import { categories, dateLabel, safeUrl, timeFilter, timeLabel, timestamp } from "./schedule";
 import type { Category, Period, Schedule, Show, Venue } from "./schedule";
 import { createMap } from "./map";
 
@@ -55,7 +55,7 @@ function venueInfo(venue: Venue) {
 function showRow(show: Show, venue: Venue, select: () => void, inDetail: boolean) {
   const row = element("article", "", venue.category);
   const when = element("div", "", "when");
-  when.append(element("strong", show.time ?? "未定"), element("span", categories[venue.category], "tag"));
+  when.append(element("strong", timeLabel(show)), element("span", categories[venue.category], "tag"));
   const body = element("div");
   body.append(element("h3", show.title));
   const meta = element("div", "", "links");

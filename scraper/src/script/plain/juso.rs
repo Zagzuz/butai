@@ -21,9 +21,6 @@ fn published(row: ElementRef<'_>, now: NaiveDateTime) -> Option<bool> {
 }
 
 fn dates(label: &str, today: NaiveDate) -> Option<Vec<NaiveDate>> {
-    let label = label
-        .split_once("＜シアターセブン")
-        .map_or(label, |(own, _)| own);
     let opening = label
         .split(['〜', '～'])
         .next()?
@@ -53,10 +50,17 @@ fn announce(
     now: NaiveDateTime,
     label: &str,
     title: &str,
-    times: Times,
+    event_times: Option<Times>,
 ) -> Option<()> {
-    let film = cinema::film(title)?;
-    for date in dates(label, now.date())? {
+    let mut film = cinema::film(title)?;
+    let label = label.split("＜シアターセブン").next()?;
+    let dates = dates(label, now.date())?;
+    // Only a film run has an opening. Individual screening days and
+    // special events with no confirmed start keep an unknown time.
+    film.opening_date_only =
+        event_times.is_none() && dates.len() == 1 && label.contains(['〜', '～']);
+    let times = event_times.unwrap_or_default();
+    for date in dates {
         add(days, date, film.clone(), times.clone())?;
     }
     Some(())
@@ -74,7 +78,7 @@ pub(super) fn nanagei(html: &Html, now: NaiveDateTime, days: &mut Days) -> Optio
             }
             let label = select_text(row, css!(".inner_day"))?;
             let title = select_text(row, css!(".inner_day + p:not(.view_timer)"))?;
-            announce(days, now, &label, &title, Times::new())?;
+            announce(days, now, &label, &title, None)?;
         }
     }
     (!days.is_empty()).then_some(())
@@ -88,7 +92,7 @@ pub(super) fn theater_seven(html: &Html, now: NaiveDateTime, days: &mut Days) ->
         }
         let label = select_text(row, css!(".itiran_day"))?;
         let title = select_text(row, css!(".itiran_title"))?;
-        announce(days, now, &label, &title, Times::new())?;
+        announce(days, now, &label, &title, None)?;
     }
     for row in html.select(css!(".content_area.event a.view_timer")) {
         if row.select(css!(".place-archive")).next().is_some() || !published(row, now)? {
@@ -97,7 +101,7 @@ pub(super) fn theater_seven(html: &Html, now: NaiveDateTime, days: &mut Days) ->
         let label = select_text(row, css!(".event_day"))?;
         let title = select_text(row, css!(".event_title"))?;
         let clock = select_text(row, css!(".event_time")).unwrap_or_default();
-        announce(days, now, &label, &title, billing::starts(&clock)?)?;
+        announce(days, now, &label, &title, Some(billing::starts(&clock)?))?;
     }
     (!days.is_empty()).then_some(())
 }

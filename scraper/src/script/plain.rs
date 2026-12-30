@@ -90,6 +90,7 @@ fn event(title: &str) -> Option<ScrapedEvent> {
         performers: vec![],
         program: vec![],
         starts_at: None,
+        opening_date_only: false,
         price: None,
         contact: None,
         details_url: None,

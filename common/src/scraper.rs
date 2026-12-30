@@ -49,6 +49,8 @@ pub struct ScrapedEvent {
     pub price: Option<String>,
     /// One occurrence in Asia/Tokyo. None means the time is unknown.
     pub starts_at: Option<NaiveTime>,
+    /// Only the first date of an announced cinema run is known.
+    pub opening_date_only: bool,
     pub title: Option<String>,
     pub contact: Option<String>,
     pub details_url: Option<String>,

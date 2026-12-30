@@ -157,6 +157,7 @@ fn shows(site: &Venue, title: &str) -> Outcome {
                 title: Some(title.into()),
                 source_url: source_url.to_string(),
                 starts_at: hour.and_then(|h| NaiveTime::from_hms_opt(h, 30, 0)),
+                opening_date_only: false,
                 performers: vec!["見本".into()],
                 program: vec!["演目".into()],
                 contact: None,

@@ -172,8 +172,9 @@ Tests use synthetic pages only.
 At 喜楽館, 出町座 and 京都シネマ, resolve yearless dates from one month
 before the current Tokyo month through two months after it. For the
 十三 opening lists, extend that window to six months ahead. Record
-only the opening date of a run. 未定 means the page gave no confirmed
-start time. Decide before wider use whether openings need a separate label.
+only the opening date of a run (`opening_date_only: true`, shown as 公開日).
+Individual dates and events without a confirmed start show 未定. Older
+snapshots without the flag also use 未定 until refreshed.
 No confirmed empty marker was found for the four newly enabled venues.
 Missing schedule structure or malformed rows fail the parse. Performer
 and 演目 extraction is conservative, especially for unlabelled lists and

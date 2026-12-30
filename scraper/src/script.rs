@@ -115,6 +115,7 @@ fn parse_orix_event(
         name,
         title: select_text(event, &TOUR),
         starts_at: None,
+        opening_date_only: false,
         price: None,
         contact: None,
         details_url: None,

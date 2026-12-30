@@ -61,6 +61,8 @@ struct Event {
     title: String,
     date: NaiveDate,
     time: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    opening_date_only: bool,
     performers: Vec<String>,
     program: Vec<String>,
     source_url: Url,
@@ -155,6 +157,7 @@ impl Snapshot {
                                 title: show.title.unwrap_or(show.name),
                                 date: day.date,
                                 time: show.starts_at.map(|t| t.format("%H:%M").to_string()),
+                                opening_date_only: show.opening_date_only,
                                 performers: show.performers,
                                 program: show.program,
                                 source_url: state.source_url.clone(),

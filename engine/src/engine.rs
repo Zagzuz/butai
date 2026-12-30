@@ -354,6 +354,7 @@ mod tests {
             assert_eq!(find(&id)["status"], "fresh");
             let event = events.iter().find(|e| e["venue_id"] == id).unwrap();
             assert_eq!(event["date"], tomorrow.to_string());
+            assert_eq!(event.get("opening_date_only").is_some(), id == "nanagei");
             assert_eq!(event["source_url"], local.schedule_url.as_str());
         }
         assert!(!json.to_string().contains("motoei"));

@@ -295,6 +295,7 @@ fn cinema_facts_match_their_own_dates_and_slots_only() {
                 assert_eq!(show.name, title);
                 assert_eq!(show.program, [title]);
                 assert_eq!(show.starts_at, start);
+                assert_eq!(show.opening_date_only, matches!(title, "青の窓" | "白い鳥 字幕版"));
                 assert!(show.performers.is_empty());
             }
         }

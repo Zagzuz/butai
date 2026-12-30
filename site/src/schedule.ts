@@ -28,6 +28,7 @@ export interface Show {
   title: string;
   date: string;
   time: string | null;
+  opening_date_only?: boolean;
   performers: string[];
   program: string[];
   source_url: string;
@@ -63,6 +64,10 @@ export function timestamp(instant: Date): string {
 export function dateLabel(date: string): string {
   const day = new Date(date);
   return `${day.getUTCMonth() + 1}月${day.getUTCDate()}日（${"日月火水木金土"[day.getUTCDay()]}）`;
+}
+
+export function timeLabel(show: Pick<Show, "time" | "opening_date_only">): string {
+  return show.time ?? (show.opening_date_only ? "公開日" : "未定");
 }
 
 export function timeFilter(period: Period, now: Date) {

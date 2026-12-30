@@ -102,6 +102,7 @@ impl Row {
             title: self.title.split_whitespace().collect::<Vec<_>>().join(" "),
             date,
             time: self.time,
+            opening_date_only: false,
             performers: self.performers,
             program: self.program,
             source_url,

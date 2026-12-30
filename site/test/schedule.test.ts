@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { dateLabel, safeUrl, timeFilter, timestamp } from "../src/schedule";
+import { dateLabel, safeUrl, timeFilter, timeLabel, timestamp } from "../src/schedule";
+
+test("only confirmed opening dates get the opening label", () => {
+  expect(timeLabel({ time: null, opening_date_only: true })).toBe("公開日");
+  expect(timeLabel({ time: null })).toBe("未定");
+  expect(timeLabel({ time: "14:30" })).toBe("14:30");
+});
 
 test("Tokyo midnight, minute boundary and unknown times", () => {
   const now = new Date("2026-12-31T15:01:59Z");
