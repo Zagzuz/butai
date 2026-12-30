@@ -11,7 +11,7 @@ lon = 135.51261
 official_url = "https://www.hanjotei.jp/"
 schedule_url = "https://www.hanjotei.jp/performances/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "dorakutei"
@@ -39,7 +39,7 @@ lon = 135.16964
 official_url = "https://kobe-kirakukan.jp/"
 schedule_url = "https://kobe-kirakukan.jp/performances/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 # Four Yoshimoto halls pending permission review and public-page Scout support.
 [[sites]]
@@ -167,7 +167,7 @@ lon = 135.76903
 official_url = "https://demachiza.com/"
 schedule_url = "https://demachiza.com/schedule"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "kyoto-cinema"

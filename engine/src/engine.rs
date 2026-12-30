@@ -153,7 +153,11 @@ impl Worker {
             }
         };
         let mut hints = self.config.hints.read().await[key];
-        let mut kind = hints.scraper.unwrap_or(ScraperKind::Ghost);
+        let mut kind = if scraper.html_only() {
+            ScraperKind::Script
+        } else {
+            hints.scraper.unwrap_or(ScraperKind::Ghost)
+        };
 
         loop {
             debug!(%url, ?kind, ?hints, "Attempting scraping...");
@@ -167,7 +171,7 @@ impl Worker {
                     break;
                 }
                 ScrapeResult::Unsupported => {
-                    if !kind.elevate() {
+                    if scraper.html_only() || !kind.elevate() {
                         warn!(%url, "No scraper implementations found, skipping...");
                         hints.stable_count = 0;
                         // TODO: Universal scraper fallback
@@ -177,7 +181,7 @@ impl Worker {
                 ScrapeResult::Error => {
                     error!(%url, ?kind, "Scraper failed");
                     hints.stable_count = 0;
-                    if !kind.elevate() {
+                    if scraper.html_only() || !kind.elevate() {
                         error!(%url, "Every implemented scraper failed, skipping...");
                         // TODO: Universal scraper fallback
                         break;
@@ -203,7 +207,38 @@ mod tests {
 
     #[tokio::test]
     async fn blocked_schedule_never_reaches_scout_or_mutates_hints() {
-        let (site, requests) = server(vec![response(200, "User-agent: *\nDisallow: /shows")]).await;
+        check_hanjotei(
+            true,
+            vec![response(200, "User-agent: *\nDisallow: /shows")],
+            &["/robots.txt"],
+            42,
+        )
+        .await;
+        check_hanjotei(false, vec![], &[], 42).await;
+    }
+
+    #[tokio::test]
+    async fn html_only_ignores_stale_scout_hints_and_never_falls_back() {
+        let valid = include_str!("../../scraper/tests/fixtures/hanjotei-synthetic.html");
+        let paths = &["/robots.txt", "/shows"];
+        tokio::join!(
+            check_hanjotei(true, vec![response(404, ""), response(200, valid)], paths, 43),
+            check_hanjotei(
+                true,
+                vec![response(404, ""), response(200, "<h1>error</h1>")],
+                paths,
+                0
+            ),
+        );
+    }
+
+    async fn check_hanjotei(
+        enabled: bool,
+        replies: Vec<String>,
+        paths: &[&str],
+        stable_count: u32,
+    ) {
+        let (site, requests) = server(replies).await;
         let rpc = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let mut config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
         let (key, venue) = config
@@ -213,8 +248,8 @@ mod tests {
             .unwrap();
         venue.official_url = site.official_url;
         venue.schedule_url = site.schedule_url;
-        venue.fetch_enabled = true;
-        config.hints.get_mut()[key].scraper = Some(ScraperKind::Script);
+        venue.fetch_enabled = enabled;
+        config.hints.get_mut()[key].scraper = Some(ScraperKind::Scout);
         config.hints.get_mut()[key].stable_count = 42;
         let scout = ButaiScoutClient::new(
             Channel::from_shared(format!("http://{}", rpc.local_addr().unwrap()))
@@ -230,7 +265,11 @@ mod tests {
             _ = rpc.accept() => panic!("unexpected Scout fallback"),
             _ = worker.clone().run(key) => {}
         }
-        check_requests(requests, &["/robots.txt"]);
-        assert_eq!(worker.config.hints.read().await[key].stable_count, 42);
+        check_requests(requests, paths);
+        let hints = worker.config.hints.read().await[key];
+        assert_eq!(hints.stable_count, stable_count);
+        if stable_count == 43 {
+            assert!(matches!(hints.scraper, Some(ScraperKind::Script)));
+        }
     }
 }

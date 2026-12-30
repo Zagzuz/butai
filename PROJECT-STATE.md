@@ -1,29 +1,54 @@
 # butai project state
 
-Tasks 1 and 2 are complete locally on `dev`. The supervisor handles pushes
+Tasks 1–3 are complete locally on `dev`. The supervisor handles pushes
 and hosted CI. Read [the collection and validation rules](RULES-AND-VALIDATION.md)
-before adding a venue. The venue list is in place for task 3.
+before adding a venue. **Next up is task 4**, the daily static JSON pipeline.
 
 ## What works now
 
 - `butai.toml` lists 19 venues (four yose, four comedy halls and eleven
   cinemas). The 18 agreed draft locations retain the supplied coordinates.
   Orix is out of the catalog. Its offline renderer and tests remain.
-  Each event belongs to one
-  Asia/Tokyo date and represents one showtime. Unknown times stay empty.
+- Each event belongs to one Asia/Tokyo date and represents one showtime.
+  Unknown times stay empty.
   Listings carry the venue ID, performers, program items (演目, or film
   and screening information), and a venue source separate from any
   promoter or ticket link.
-- [Scout](scout/README.md) listens on loopback. The Hanjotei handler
-  reports navigation errors but remains a stub. Successful navigation
-  returns no events. Runtime hints stay in memory. There is no schedule
-  persistence or display yet.
+- The three active parsers read the checked HTML directly. The engine
+  still starts Chromium, but these parsers never navigate or fall back to
+  [Scout](scout/README.md). Its loopback Hanjotei handler is still a stub.
+  Runtime hints stay in memory. There is no schedule persistence or display yet.
+
+## Active schedules
+
+On 2026-12-31 the engine fetcher checked robots and loaded one public
+schedule per active venue. All three worked with the existing UTF-8 and
+redirect policy. The terms review in the supplied draft found no scraping
+clause for these three. The following counts are a one-time check of the
+in-memory DOM, not ongoing expectations. Tests use synthetic pages only.
+
+- [天満天神繁昌亭](https://www.hanjotei.jp/performances/) had 60 daytime
+  entries. Use the month tabs' explicit years and the 昼席 start on the
+  page unless the entry gives its own start. Other tabs require additional
+  requests and are outside current coverage. No verified empty marker.
+- [神戸新開地・喜楽館](https://kobe-kirakukan.jp/performances/) had 86
+  shows, including hidden month and session tabs. Apply the shared 昼席
+  start only to noon rows. A no-plan message can identify an empty list.
+- [出町座](https://demachiza.com/schedule) had 236 screenings on 19 dates.
+  Ignore business hours, reservation status and end times. Explicit days
+  off can yield an empty schedule. Hours alone cannot.
+
+For the two yearless calendars, resolve dates against the Tokyo month
+from one month back through two months ahead. Missing structure or invalid
+dated rows fail the parse. Performer and 演目 extraction is conservative,
+especially for unlabelled lists and group acts. Each occurrence links to
+the final checked venue schedule. No event details or ticket pages are fetched.
 
 ## Collection status
 
 Collection requires `fetch_enabled = true`, a registered parser and coverage
 other than `link_only`. Omitted flags default to off. Keep coverage
-`partial` until completeness is established. All sites start disabled.
+`partial` until completeness is established. The remaining 16 sites are disabled.
 
 - The four Yoshimoto halls (NGK, よしもと漫才劇場, 森ノ宮よしもと漫才劇場
   and よしもとお笑い森ノ宮劇場) are disabled pending terms and permission
@@ -72,16 +97,17 @@ cannot load. Pages requiring additional requests need a separate review.
   invalid. Run a single engine instance since limits are process-local.
 - Requests time out after 20 seconds. Accept up to 512 KiB of UTF-8
   robots.txt and 2 MiB of UTF-8 schedule HTML. Keep documents transient.
-  The local tests use synthetic HTML and loopback servers. No live venue
-  behavior, terms or current robots policies have been verified in task 2.
+  The local tests use synthetic HTML and loopback servers.
 
 ## MVP roadmap
 
 1. **Done locally.** Record the rules, June review, project state and CI.
 2. **Done locally.** Define venue and occurrence data, enforce responsible
    fetching and correct Hanjotei navigation and error handling.
-3. **In progress.** Add the venues, then enable the first plain HTML parsers.
-4. Run daily, merge the supervisor's local file and write static JSON.
+3. **Done locally.** Add the venues and enable three plain HTML parsers.
+4. **Next.** Run daily, merge the supervisor's local file and write static JSON.
+   Decide how to show stale results on failure separately from a verified
+   empty schedule.
 5. Build one MapLibre page with free tiles, “tonight” and “this weekend”
    filters and venue source links. Show “情報が不完全な場合があります”
    for both `partial` and `link_only` venues.

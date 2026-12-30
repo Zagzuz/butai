@@ -101,7 +101,11 @@ mod tests {
                     _ => Coverage::Partial,
                 };
                 assert_eq!(venue.coverage, coverage, "{id}");
-                assert!(!venue.fetch_enabled, "{id}");
+                assert_eq!(
+                    venue.fetch_enabled,
+                    matches!(id, "hanjotei" | "kirakukan" | "demachiza"),
+                    "{id}"
+                );
             }
         }
         assert_eq!(venues["waratei"].schedule_url.as_str(), "https://x.com/yu_luo80998");
@@ -117,6 +121,7 @@ mod tests {
         ] {
             let input = CONFIG
                 .replace("partial", coverage)
+                .replace("fetch_enabled = true", "")
                 .replace("fetch_enabled = false", "");
             let config: Config = toml::from_str(&input).unwrap();
             let venue = config.sites.values().next().unwrap();

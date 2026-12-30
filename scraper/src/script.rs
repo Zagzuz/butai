@@ -17,7 +17,9 @@ use tonic::async_trait;
 use tracing::error;
 use url::Url;
 
-use crate::site::{Hanjotei, OrixTheater};
+use crate::site::OrixTheater;
+
+mod plain;
 
 static EVENT: LazyLock<Selector> = LazyLock::new(|| selector(".event-content"));
 static ARTIST_PC: LazyLock<Selector> = LazyLock::new(|| selector(".artist.pc"));
@@ -29,7 +31,7 @@ static CELL: LazyLock<Selector> = LazyLock::new(|| selector("td"));
 static LINK: LazyLock<Selector> = LazyLock::new(|| selector("a[href]"));
 
 fn selector(css: &str) -> Selector {
-    Selector::parse(css).expect("valid Orix selector")
+    Selector::parse(css).expect("valid schedule selector")
 }
 
 #[async_trait]
@@ -61,8 +63,6 @@ impl HtmlScraper for OrixTheater {
         }
     }
 }
-
-impl HtmlScraper for Hanjotei {}
 
 fn parse_orix_schedule(source: &str, url: &Url, venue_id: &str) -> ScrapeResult {
     let document = Html::parse_document(source);
@@ -213,7 +213,15 @@ fn lines(element: ElementRef<'_>) -> Vec<String> {
     let mut text = String::new();
     for node in element.descendants() {
         match node.value() {
-            Node::Text(value) => text.push_str(&value.replace(['\r', '\n'], " ")),
+            Node::Text(value) => {
+                if !node
+                    .parent()
+                    .and_then(ElementRef::wrap)
+                    .is_some_and(|parent| matches!(parent.value().name(), "script" | "style"))
+                {
+                    text.push_str(&value.replace(['\r', '\n'], " "));
+                }
+            }
             Node::Element(tag) if matches!(tag.name(), "br" | "p" | "div") => text.push('\n'),
             _ => {}
         }

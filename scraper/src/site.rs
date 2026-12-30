@@ -47,3 +47,22 @@ impl Scraper for Hanjotei {
         }
     }
 }
+
+pub struct Kirakukan;
+pub struct Demachiza;
+
+impl Scraper for Kirakukan {
+    type Context = ScraperContext;
+
+    fn new(_: &Self::Context) -> Self {
+        Self
+    }
+}
+
+impl Scraper for Demachiza {
+    type Context = ScraperContext;
+
+    fn new(_: &Self::Context) -> Self {
+        Self
+    }
+}
