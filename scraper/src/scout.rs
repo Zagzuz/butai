@@ -1,5 +1,5 @@
 use butai_protocol::protos::scout::{ScrapeRequest, Site, scrape_response::Kind};
-use common::scraper::{JsScraper, ScrapeResult};
+use common::scraper::{JsScraper, ScrapeResult, ScrapedSchedule};
 use tonic::async_trait;
 
 use crate::site::{Hanjotei, OrixTheater};
@@ -19,7 +19,7 @@ impl JsScraper for Hanjotei {
         {
             Ok(response) => match response.into_inner().kind {
                 None => ScrapeResult::Error,
-                Some(Kind::Success(_info)) => ScrapeResult::Ok,
+                Some(Kind::Success(_info)) => ScrapeResult::Ok(ScrapedSchedule::default()),
                 Some(Kind::Error(_code)) => ScrapeResult::Error,
                 Some(Kind::Unsupported(())) => ScrapeResult::Unsupported,
             },

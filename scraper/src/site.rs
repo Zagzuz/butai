@@ -10,9 +10,10 @@ pub struct OrixTheater {
 impl Scraper for OrixTheater {
     type Context = ScraperContext;
 
-    fn new(context: &Self::Context) -> Self {
+    fn new(_context: &Self::Context) -> Self {
         Self {
-            browser: context.browser.clone(),
+            #[cfg(feature = "html")]
+            browser: _context.browser.clone(),
         }
     }
 }
@@ -27,9 +28,10 @@ pub struct Hanjotei {
 impl Scraper for Hanjotei {
     type Context = ScraperContext;
 
-    fn new(context: &Self::Context) -> Self {
+    fn new(_context: &Self::Context) -> Self {
         Self {
-            scout: context.scout.clone(),
+            #[cfg(feature = "grpc")]
+            scout: _context.scout.clone(),
         }
     }
 }

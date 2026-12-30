@@ -149,10 +149,10 @@ impl Worker {
             };
 
             match scrape_result {
-                ScrapeResult::Ok => {
+                ScrapeResult::Ok(data) => {
                     hints.scraper.replace(kind);
                     hints.stable_count += 1;
-                    debug!(%url, ?kind, "Scraping succeeded");
+                    debug!(%url, ?kind, dates = data.events_by_date.len(), "Scraping succeeded");
                     break;
                 }
                 ScrapeResult::Unsupported => {

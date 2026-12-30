@@ -1,8 +1,8 @@
 use async_trait::async_trait;
 
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScrapeResult {
-    Ok,
+    Ok(ScrapedSchedule),
     Unsupported,
     Error,
 }
@@ -11,6 +11,30 @@ impl ScrapeResult {
     pub fn unsupported() -> Self {
         Self::Unsupported
     }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScrapedSchedule {
+    pub events_by_date: Vec<EventsByDate>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EventsByDate {
+    pub date: String,
+    pub events: Vec<ScrapedEvent>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScrapedEvent {
+    /// The venue schedule, even when the details link points to a promoter.
+    pub source_url: String,
+    pub name: String,
+    pub price: Option<String>,
+    /// All dated performance lines for this event, including other days.
+    pub starts_at: Vec<String>,
+    pub title: Option<String>,
+    pub contact: Option<String>,
+    pub details_url: Option<String>,
 }
 
 pub trait Scraper {
