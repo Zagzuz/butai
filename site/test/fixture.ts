@@ -25,7 +25,8 @@ export const fixture: Schedule = {
     { ...base, id: "theater", name_ja: "劇場", category: "theater", lon: 135.2,
       status: "fresh", coverage: "full" },
     { ...base, id: "blocked", name_ja: "休止中", lon: 135.8, status: "blocked", last_success_at: null },
-    { ...base, id: "failure", name_ja: "未取得", lon: 135.7, last_success_at: null },
+    // Just above the east pin, within the overview label clearance at desktop size.
+    { ...base, id: "failure", name_ja: "未取得", lat: 34.745, lon: 135.78, last_success_at: null },
   ],
   events: [
     { ...show, time: "13:59", title: "終了" },

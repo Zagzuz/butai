@@ -2,9 +2,12 @@ import type { Venue } from "./schedule";
 
 declare const maplibregl: typeof import("maplibre-gl");
 
-// A few dozen pins. Merge overlapping footprints after zooming, including
+// A few dozen pins. Merge overlapping footprints during zoom, including
 // exact coordinate ties at maximum zoom. Keep catalog order in the chooser.
 function groups(map: maplibregl.Map, venues: Venue[], labels: boolean) {
+  // Allow for the bottom tip, focus ring, shadow and pixel rounding.
+  // At overview scale reserve room for a city label and a two-digit count.
+  const spacing = labels ? { x: 112, y: 72 } : { x: 54, y: 60 };
   const pins = venues.map(venue => {
     const { x, y } = map.project([venue.lon, venue.lat]);
     return { x, y, venues: [venue] };
@@ -13,7 +16,7 @@ function groups(map: maplibregl.Map, venues: Venue[], labels: boolean) {
     const a = pins[i]!;
     for (let j = i + 1; j < pins.length; j++) {
       const b = pins[j]!;
-      if (Math.abs(a.x - b.x) >= (labels ? 106 : 46) || Math.abs(a.y - b.y) >= 50) continue;
+      if (Math.abs(a.x - b.x) >= spacing.x || Math.abs(a.y - b.y) >= spacing.y) continue;
       const weight = b.venues.length / (a.venues.length + b.venues.length);
       a.x += (b.x - a.x) * weight;
       a.y += (b.y - a.y) * weight;
@@ -70,11 +73,21 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
   let selected: Venue | undefined;
   const markers: maplibregl.Marker[] = [];
 
-  function draw() {
+  let previous: ReturnType<typeof groups> = [];
+  let labelled = false;
+
+  function draw(zooming = false) {
+    const labels = map.getZoom() < 10;
+    const pins = groups(map, visible, labels);
+    // MapLibre moves existing markers. Only rebuild during zoom when a group changes.
+    if (zooming && labels === labelled && pins.length === previous.length &&
+        pins.every(({ venues }, i) => venues.length === previous[i]!.venues.length &&
+          venues.every((v, j) => v === previous[i]!.venues[j]))) return;
+    previous = pins;
+    labelled = labels;
     for (const marker of markers) marker.remove();
     markers.length = 0;
-    const labels = map.getZoom() < 10;
-    for (const pin of groups(map, visible, labels)) {
+    for (const pin of pins) {
       const first = pin.venues[0]!;
       const node = document.createElement("button");
       const names = pin.venues.map(v => v.name_ja).join("、");
@@ -105,7 +118,7 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
   }
   overview.hidden = false;
   overview.onclick = () => { reset(); fit(visible); };
-  map.on("zoomend", draw);
+  map.on("zoom", () => draw(true));
   map.on("resize", () => fit(visible));
   draw();
   return {

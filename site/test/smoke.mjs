@@ -29,10 +29,25 @@ try {
   await page.goto("http://localhost/preview/index.html");
   const $ = selector => page.locator(selector);
   const click = name => page.getByRole("button", { name, exact: true }).click();
+  async function checkPins() {
+    const pins = await $(".pin").evaluateAll(nodes => nodes.map(node => ({
+      names: node.title.split("、"), rect: node.getBoundingClientRect().toJSON(),
+    })));
+    assert.deepEqual(pins.flatMap(pin => pin.names).sort(),
+      ["第一ホール", "第二ホール", "第三映画館", "劇場", "休止中", "未取得"].sort());
+    for (const [i, { rect: a }] of pins.entries()) {
+      for (const { rect: b } of pins.slice(i + 1)) {
+        assert.ok(a.right + 10 <= b.left || b.right + 10 <= a.left ||
+          a.bottom + 18 <= b.top || b.bottom + 18 <= a.top, "map pins need tip and focus clearance");
+      }
+    }
+  }
   await $("article").first().waitFor();
   await $(".pin").first().waitFor();
   await page.getByText("地理院タイル").waitFor();
   await firstTile;
+  await checkPins();
+  assert.equal(await $(".pin[aria-label='休止中、未取得']").count(), 1);
   assert.equal(await page.getByText("地理院タイル").getAttribute("href"),
     "https://maps.gsi.go.jp/development/ichiran.html");
   assert.equal(await $(".correction").getAttribute("href"), "https://github.com/Zagzuz/butai/issues");
@@ -85,6 +100,7 @@ try {
   await $("#shows").click();
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   await $("#reset").click();
+  await checkPins();
   await $(".pin[aria-label='第三映画館']").click();
   assert.equal(await $(".place h2").innerText(), "第三映画館");
   assert.equal(await $("article").count(), 1);
