@@ -8,11 +8,14 @@ use std::{
 
 use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 use common::venue::Venue;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tempfile::NamedTempFile;
 use url::Url;
 
 use crate::engine::Outcome;
+
+mod manual;
+pub(crate) use manual::ManualEvents;
 
 const MAX_SNAPSHOT: u64 = 16 * 1024 * 1024;
 
@@ -39,10 +42,21 @@ enum Status {
     Stale,
     Blocked,
     Disabled,
+    Manual,
+}
+
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Origin {
+    #[default]
+    Scraped,
+    Manual,
 }
 
 #[derive(Deserialize, Serialize)]
 struct Event {
+    #[serde(default)]
+    origin: Origin,
     venue_id: String,
     title: String,
     date: NaiveDate,
@@ -62,6 +76,7 @@ impl Snapshot {
     pub fn build(
         outcomes: Vec<(&Venue, Outcome)>,
         previous: Option<Self>,
+        mut manual: ManualEvents,
         generated_at: DateTime<Utc>,
     ) -> Self {
         let today = generated_at
@@ -73,7 +88,11 @@ impl Snapshot {
             for state in snapshot.venues {
                 prior.insert(state.venue.id.clone(), state);
             }
-            for event in snapshot.events {
+            for event in snapshot
+                .events
+                .into_iter()
+                .filter(|e| e.origin == Origin::Scraped)
+            {
                 retained
                     .entry(event.venue_id.clone())
                     .or_default()
@@ -92,12 +111,19 @@ impl Snapshot {
                 status: Status::Disabled,
                 last_success_at: None,
             };
+            let old = prior.remove(&venue.id);
             match outcome {
-                Outcome::Disabled => {}
                 Outcome::Blocked => state.status = Status::Blocked,
+                Outcome::Failed | Outcome::Disabled
+                    if old.as_ref().is_some_and(|s| s.status == Status::Blocked) =>
+                {
+                    // Only an authorized success can lift a previous refusal.
+                    state.status = Status::Blocked;
+                }
+                Outcome::Disabled => {}
                 Outcome::Failed => {
                     state.status = Status::Stale;
-                    if let Some(old) = prior.remove(&venue.id)
+                    if let Some(old) = old
                         && matches!(old.status, Status::Fresh | Status::Stale)
                         && old.last_success_at.is_some()
                         && old.venue.schedule_url == venue.schedule_url
@@ -124,6 +150,7 @@ impl Snapshot {
                     for day in schedule.events_by_date {
                         for show in day.events {
                             events.push(Event {
+                                origin: Origin::Scraped,
                                 venue_id: venue.id.clone(),
                                 title: show.title.unwrap_or(show.name),
                                 date: day.date,
@@ -135,6 +162,16 @@ impl Snapshot {
                         }
                     }
                 }
+            }
+            if state.status != Status::Blocked
+                && let Some(rows) = manual.take(&venue.id)
+            {
+                if state.status == Status::Disabled {
+                    state.status = Status::Manual;
+                    state.last_success_at = Some(generated_at);
+                }
+                // Stable sorting keeps the checked listing on an exact tie.
+                events.extend(rows);
             }
             venues.push(state);
         }
@@ -153,10 +190,7 @@ impl Snapshot {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             result => result?,
         };
-        let mut bytes = Vec::new();
-        file.take(MAX_SNAPSHOT + 1).read_to_end(&mut bytes)?;
-        check_size(bytes.len() as u64)?;
-        Ok(Some(serde_json::from_slice(&bytes)?))
+        read_json(file, MAX_SNAPSHOT).map(Some)
     }
 
     pub fn write(&self, path: &Path) -> io::Result<()> {
@@ -169,7 +203,7 @@ impl Snapshot {
             writer.write_all(b"\n")?;
             writer.flush()?;
         }
-        check_size(temp.as_file().metadata()?.len())?;
+        check_size(temp.as_file().metadata()?.len(), MAX_SNAPSHOT)?;
         temp.as_file().sync_all()?;
         // Same-directory replacement, including MoveFileExW on Windows.
         // Never unlink the previous schedule before the replacement succeeds.
@@ -179,15 +213,26 @@ impl Snapshot {
 }
 
 fn venue_source(venue: &Venue, url: &Url) -> bool {
-    url.username().is_empty()
+    matches!(url.scheme(), "http" | "https")
+        && url.username().is_empty()
         && url.password().is_none()
         && (url.origin() == venue.official_url.origin()
             || url.origin() == venue.schedule_url.origin())
 }
 
-fn check_size(size: u64) -> io::Result<()> {
-    if size > MAX_SNAPSHOT {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "schedule exceeds 16 MiB"));
+fn read_json<T: DeserializeOwned>(file: File, limit: u64) -> io::Result<T> {
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    check_size(bytes.len() as u64, limit)?;
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+fn check_size(size: u64, limit: u64) -> io::Result<()> {
+    if size > limit {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("JSON exceeds {limit} bytes"),
+        ));
     }
     Ok(())
 }

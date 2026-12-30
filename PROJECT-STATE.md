@@ -1,8 +1,8 @@
 # butai project state
 
-Tasks 1–3 are complete locally on `dev`. The supervisor handles pushes
+Tasks 1–4 are complete locally on `dev`. The supervisor handles pushes
 and hosted CI. Read [the collection and validation rules](RULES-AND-VALIDATION.md)
-before adding a venue. Task 4 is in progress.
+before adding a venue. **Next up is task 5**, the map and filters.
 
 ## What works now
 
@@ -47,8 +47,53 @@ its in-memory loop at the configured interval.
   listings (`disabled`). For an opt-out remove the venue from
   `butai.toml` and re-export immediately to drop both pin and events.
 - A partial run succeeds. Inspect venue statuses. Invalid previous JSON
-  or a file error fails the command. The 16 MiB snapshot is flushed and
-  synced before same-directory atomic replacement, including on Windows.
+  or a file error fails the command. The snapshot is limited to 16 MiB,
+  flushed and synced before same-directory atomic replacement, including
+  on Windows.
+
+## Manual listings
+
+Edit [data/manual-events.json](data/manual-events.json) weekly. The
+export reads this UTF-8 JSON array before making requests. Use `[]` when
+there are no listings. Pass `export --manual PATH` to select another file.
+The following is a **synthetic format example**. Replace the example facts
+and post ID with verified ones.
+
+```json
+[
+  {
+    "venue_id": "waratei",
+    "title": "見本の会",
+    "date": "2032-01-02",
+    "time": "13:30",
+    "performers": ["見本亭 一郎"],
+    "program": ["見本の演目"],
+    "source_url": "https://x.com/yu_luo80998/status/123"
+  }
+]
+```
+
+- Use one object per showtime. Only `time` may be omitted or null.
+  Dates use `YYYY-MM-DD` and times use 24-hour `HH:MM`, both in Tokyo.
+  Keep `performers` and `program` in billing order, using `[]` if unknown.
+  Each title and array item must be nonblank, on one line and no longer
+  than 256 characters. Supply facts only. Do not copy post text or images.
+- Use the ID from `butai.toml` and the venue's own public schedule or
+  event URL. Its HTTP(S) origin must match the configured official or
+  schedule URL. For 笑亭 use a public post from the supervisor-confirmed
+  account `@yu_luo80998` with a numeric status ID. The exporter checks
+  links locally and never requests them. Confirm the post and location
+  yourself. Omit off-site 別席 events.
+- Unknown or removed IDs and link-only venues are skipped with a warning.
+  Missing files, files over 1 MiB, malformed JSON, extra fields or invalid
+  facts for a current venue stop the export and leave the old file intact.
+- Events carry `origin` (`scraped` or `manual`). The manual file replaces
+  all previous manual rows on every run, even when scraping fails.
+  Scraped occurrences win ties. A blocked venue suppresses both sources
+  until a successful collection. A manual-only import sets status
+  `manual` and `last_success_at` to the import time, which does not
+  indicate when the supervisor last reviewed the post. For mixed sources
+  these fields reflect the scrape.
 
 ## Active schedules
 
@@ -98,8 +143,7 @@ other than `link_only`. Omitted flags default to off. Keep coverage
   lists 京都市伏見区西柳町546-8 and @yu_luo80998. The pin (34.92832,
   135.76003) comes from that profile's geographic metadata, within 10 m
   of the [Ekiten map link](https://www.ekiten.jp/shop_45170696/info/2312010/).
-  The supervisor will supply weekly facts from public X posts in a local
-  file. Keep off-site 別席 events off this pin.
+  The supervisor verified the account and supplies the weekly manual facts.
 
 ## Fetch policy
 
@@ -137,12 +181,12 @@ cannot load. Pages requiring additional requests need a separate review.
 2. **Done locally.** Define venue and occurrence data, enforce responsible
    fetching and correct Hanjotei navigation and error handling.
 3. **Done locally.** Add the venues and enable three plain HTML parsers.
-4. **Next.** Run daily, merge the supervisor's local file and write static JSON.
-   Decide how to show stale results on failure separately from a verified
-   empty schedule.
-5. Build one MapLibre page with free tiles, “tonight” and “this weekend”
+4. **Done locally.** Export daily static JSON with manual facts, status
+   and recovery from temporary failures.
+5. **Next.** Build one MapLibre page with free tiles, “tonight” and “this weekend”
    filters and venue source links. Show “情報が不完全な場合があります”
-   for both `partial` and `link_only` venues.
+   for both `partial` and `link_only` venues. Distinguish stale data from
+   confirmed empty schedules and show the last successful update.
 6. Start with a private test for Ruslan and friends. Use `noindex` until
    public opening. Remove any venue and its listings immediately if it
    objects.

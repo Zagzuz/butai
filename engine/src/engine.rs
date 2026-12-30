@@ -20,7 +20,7 @@ use crate::{
     config::{Config, SiteKey},
     consts::VERSION,
     error::Error,
-    export::Snapshot,
+    export::{ManualEvents, Snapshot},
     fetch::Fetcher,
     opts::{Command, Opts},
     scraper::{ScraperMap, build_scrapers, needs_browser},
@@ -65,14 +65,8 @@ impl Engine {
             fetcher,
         };
 
-        let result = if let Some(Command::Export { output }) = opts.command {
-            worker
-                .export(&output)
-                .await
-                .map_err(|source| Error::Export {
-                    path: output,
-                    source,
-                })
+        let result = if let Some(Command::Export { output, manual }) = opts.command {
+            worker.export(output, manual).await
         } else {
             select! {
                 biased;
@@ -130,11 +124,25 @@ struct Worker {
 }
 
 impl Worker {
-    async fn export(&self, output: &std::path::Path) -> std::io::Result<()> {
-        let previous = Snapshot::read(output)?;
+    async fn export(
+        &self,
+        output: std::path::PathBuf,
+        manual: std::path::PathBuf,
+    ) -> Result<(), Error> {
+        let manual = ManualEvents::read(&manual, self.config.sites.values()).map_err(|source| {
+            Error::Manual {
+                path: manual,
+                source,
+            }
+        })?;
+        let export_error = |source| Error::Export {
+            path: output.clone(),
+            source,
+        };
+        let previous = Snapshot::read(&output).map_err(export_error)?;
         let outcomes = self.collect().await;
-        let snapshot = Snapshot::build(outcomes, previous, chrono::Utc::now());
-        snapshot.write(output)?;
+        let snapshot = Snapshot::build(outcomes, previous, manual, chrono::Utc::now());
+        snapshot.write(&output).map_err(export_error)?;
         info!(path = %output.display(), "Exported schedule");
         Ok(())
     }
@@ -235,21 +243,40 @@ mod tests {
     use crate::test_http::{check_requests, response, server};
 
     #[tokio::test]
-    async fn one_shot_exports_checked_html_without_a_browser() {
+    async fn one_shot_collects_the_enabled_catalog_and_manual_file_without_a_browser() {
         let fixture = include_str!("../../scraper/tests/fixtures/hanjotei-synthetic.html")
             .replace("2031", "2098")
             .replace("2032", "2099");
         let (site, requests) = server(vec![response(404, ""), response(200, &fixture)]).await;
+        let hidden = r#"<div id="monthList"><ul>
+            <li class="noPlan is-hide">現在決まっている予定はありません。</li>
+            </ul></div>"#;
+        let (kirakukan, hidden_requests) =
+            server(vec![response(404, ""), response(200, hidden)]).await;
+        let (demachiza, blocked_requests) =
+            server(vec![response(200, "User-agent: *\nDisallow: /shows")]).await;
         let mut config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
-        for venue in config.sites.values_mut() {
-            venue.fetch_enabled = venue.id == "hanjotei";
-            if venue.fetch_enabled {
-                venue.schedule_url = site.schedule_url.clone();
-                venue.official_url = site.official_url.clone();
-            }
+        for venue in config.sites.values_mut().filter(|v| v.allows_fetch()) {
+            let local = match venue.id.as_str() {
+                "hanjotei" => &site,
+                "kirakukan" => &kirakukan,
+                "demachiza" => &demachiza,
+                _ => panic!("missing loopback fixture for enabled venue"),
+            };
+            venue.schedule_url = local.schedule_url.clone();
+            venue.official_url = local.official_url.clone();
         }
         let dir = tempfile::tempdir().unwrap();
         let output = dir.path().join("out.json");
+        let manual = dir.path().join("manual.json");
+        std::fs::write(
+            &manual,
+            r#"[{
+            "venue_id": "waratei", "title": "見本の会", "date": "2099-01-02",
+            "performers": [], "program": [], "source_url": "https://x.com/yu_luo80998/status/123"
+        }]"#,
+        )
+        .unwrap();
         let opts = Opts::parse_from([
             "engine",
             "--chrome-path",
@@ -257,21 +284,37 @@ mod tests {
             "export",
             "--output",
             output.to_str().unwrap(),
+            "--manual",
+            manual.to_str().unwrap(),
         ]);
         Engine::run(opts, config).await.unwrap();
         check_requests(requests, &["/robots.txt", "/shows"]);
+        check_requests(hidden_requests, &["/robots.txt", "/shows"]);
+        check_requests(blocked_requests, &["/robots.txt"]);
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
         let venues = json["venues"].as_array().unwrap();
         assert_eq!(venues.len(), 19);
-        let active = venues.iter().find(|v| v["id"] == "hanjotei").unwrap();
+        let find = |id: &str| venues.iter().find(|v| v["id"] == id).unwrap();
+        assert_eq!(find("demachiza")["status"], "blocked");
+        assert_eq!(find("kirakukan")["status"], "stale");
+        assert!(find("kirakukan")["last_success_at"].is_null());
+        let active = find("hanjotei");
         assert_eq!(active["lat"], 34.69653);
         assert_eq!(active["lon"], 135.51261);
         assert_eq!(active["coverage"], "partial");
         assert_eq!(active["status"], "fresh");
         assert_eq!(active["last_success_at"], json["generated_at"]);
-        assert_eq!(json["events"].as_array().unwrap().len(), 4);
+        assert_eq!(json["events"].as_array().unwrap().len(), 5);
+        let last = &json["events"][4];
+        assert_eq!(last["venue_id"], "waratei");
+        assert_eq!(last["origin"], "manual");
+        assert!(last["time"].is_null());
+        let waratei = find("waratei");
+        assert_eq!(waratei["status"], "manual");
+        assert_eq!(waratei["last_success_at"], json["generated_at"]);
         let first = &json["events"][0];
+        assert_eq!(first["origin"], "scraped");
         assert_eq!(first["date"], "2098-12-31");
         assert_eq!(first["time"], "13:30");
         assert_eq!(first["title"], "年末の会");

@@ -1,9 +1,146 @@
 use chrono::{NaiveTime, TimeDelta};
 use common::scraper::{EventsByDate, ScrapedEvent, ScrapedSchedule};
+use serde_json::{Value, json};
 use tempfile::tempdir;
 
 use super::*;
 use crate::test_http::venue;
+
+fn row() -> Value {
+    json!({
+        "venue_id": "synthetic", "title": "見本の会", "date": "2032-01-02",
+        "time": "13:30", "performers": ["見本"], "program": ["演目"],
+        "source_url": "https://a.invalid/final"
+    })
+}
+
+fn load_manual(site: &Venue, rows: Value) -> io::Result<ManualEvents> {
+    let dir = tempdir()?;
+    let path = dir.path().join("manual.json");
+    fs::write(&path, serde_json::to_vec(&rows)?)?;
+    ManualEvents::read(&path, std::iter::once(site))
+}
+
+#[test]
+fn merges_manual_facts_once_and_never_restores_deleted_rows_from_history() {
+    let site = venue("https://a.invalid/");
+    let mut duplicate = row();
+    duplicate["title"] = json!("  昼席  ");
+    duplicate["source_url"] = json!("https://a.invalid/manual");
+    let mut past = row();
+    past["date"] = json!("2031-12-31");
+    let manual = load_manual(&site, json!([row(), row(), duplicate, past])).unwrap();
+    let mixed = Snapshot::build(vec![(&site, shows(&site, "昼席"))], None, manual, midnight());
+    assert_eq!(mixed.events.len(), 7);
+    assert_eq!(
+        mixed
+            .events
+            .iter()
+            .filter(|e| e.origin == Origin::Manual)
+            .count(),
+        1
+    );
+    assert!(
+        mixed
+            .events
+            .iter()
+            .all(|e| e.source_url.as_str() == "https://a.invalid/final")
+    );
+
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("snapshot.json");
+    mixed.write(&path).unwrap();
+    let next = Snapshot::build(
+        vec![(&site, Outcome::Failed)],
+        Snapshot::read(&path).unwrap(),
+        load_manual(&site, json!([])).unwrap(),
+        midnight(),
+    );
+    assert_eq!(next.events.len(), 6);
+    assert!(next.events.iter().all(|e| e.origin == Origin::Scraped));
+}
+
+#[test]
+fn manual_rows_cannot_restore_removed_blocked_or_link_only_venues() {
+    let mut site = venue("https://a.invalid/");
+    let manual = load_manual(&site, json!([row()])).unwrap();
+    let blocked = Snapshot::build(vec![(&site, Outcome::Blocked)], None, manual, midnight());
+    assert!(blocked.events.is_empty());
+    let manual = load_manual(&site, json!([row()])).unwrap();
+    let retry = Snapshot::build(vec![(&site, Outcome::Failed)], Some(blocked), manual, midnight());
+    assert!(retry.events.is_empty());
+    assert_eq!(retry.venues[0].status, Status::Blocked);
+    let mut removed = row();
+    removed["venue_id"] = json!("removed");
+    site.coverage = common::venue::Coverage::LinkOnly;
+    let mut manual = load_manual(&site, json!([row(), removed])).unwrap();
+    assert!(manual.take(&site.id).is_none());
+    assert!(manual.take("removed").is_none());
+}
+
+#[test]
+fn validates_manual_schema_dates_times_text_and_source_without_network_access() {
+    let site = venue("https://a.invalid/");
+    for (field, value) in [
+        ("venue_id", json!(" ")),
+        ("title", json!(" ")),
+        ("title", json!("あ".repeat(257))),
+        ("date", json!("2031-02-29")),
+        ("date", json!("2032-1-02")),
+        ("date", json!("0000-01-01")),
+        ("time", json!("24:00")),
+        ("time", json!("09:60")),
+        ("time", json!("9:00")),
+        ("performers", json!([""])),
+        ("program", json!(["a\nb"])),
+        ("source_url", json!("javascript:void(0)")),
+        ("source_url", json!("blob:https://a.invalid/123")),
+        ("source_url", json!("https://a.invalid@other.invalid/")),
+        ("source_url", json!("https://user@a.invalid/")),
+        ("source_url", json!("https://tickets.invalid/")),
+        ("synopsis", json!("extra")),
+        ("origin", json!("scraped")),
+    ] {
+        let mut invalid = row();
+        invalid[field] = value;
+        assert!(load_manual(&site, json!([row(), invalid])).is_err(), "{field}");
+    }
+    for field in [
+        "venue_id",
+        "title",
+        "date",
+        "performers",
+        "program",
+        "source_url",
+    ] {
+        let mut missing = row();
+        missing.as_object_mut().unwrap().remove(field);
+        assert!(load_manual(&site, json!([missing])).is_err(), "{field}");
+    }
+    for time in [json!("00:00"), json!("23:59"), Value::Null] {
+        let mut valid = row();
+        valid["time"] = time;
+        valid["date"] = json!("2032-02-29");
+        valid["title"] = json!("あ".repeat(256));
+        assert!(load_manual(&site, json!([valid])).is_ok());
+    }
+}
+
+#[test]
+fn manual_x_sources_require_posts_from_the_configured_account() {
+    let site = venue("https://x.com/sample");
+    for (path, valid) in [
+        ("sample/status/123", true),
+        ("sample", false),
+        ("other/status/123", false),
+        ("sample/status/", false),
+        ("sample/status/abc", false),
+    ] {
+        let mut post = row();
+        post["source_url"] = json!(format!("https://x.com/{path}"));
+        assert_eq!(load_manual(&site, json!([post])).is_ok(), valid, "{path}");
+    }
+}
 
 fn midnight() -> DateTime<Utc> {
     "2031-12-31T15:00:00Z".parse().unwrap()
@@ -42,6 +179,7 @@ fn previous(site: &Venue) -> Snapshot {
     Snapshot::build(
         vec![(site, shows(site, "前回"))],
         None,
+        ManualEvents::default(),
         midnight() - TimeDelta::seconds(1),
     )
 }
@@ -57,6 +195,7 @@ fn stale_survives_repeated_failures_while_other_venues_refresh() {
     let current = Snapshot::build(
         vec![(&b, shows(&b, "新着")), (&a, Outcome::Failed)],
         Some(old),
+        ManualEvents::default(),
         midnight(),
     );
     assert_eq!(current.events.len(), 12);
@@ -78,6 +217,7 @@ fn stale_survives_repeated_failures_while_other_venues_refresh() {
     let next = Snapshot::build(
         vec![(&a, Outcome::Failed)],
         Some(current),
+        ManualEvents::default(),
         midnight() + TimeDelta::days(1),
     );
     assert_eq!(next.venues.len(), 1);
@@ -96,11 +236,17 @@ fn confirmed_empty_replaces_events_and_removal_drops_the_pin() {
         schedule: ScrapedSchedule::default(),
         source_url: site.schedule_url.clone(),
     };
-    let current = Snapshot::build(vec![(&site, empty)], Some(previous(&site)), midnight());
+    let current = Snapshot::build(
+        vec![(&site, empty)],
+        Some(previous(&site)),
+        ManualEvents::default(),
+        midnight(),
+    );
     assert!(current.events.is_empty());
     assert_eq!(current.venues[0].status, Status::Fresh);
     assert_eq!(current.venues[0].last_success_at, Some(midnight()));
-    let removed = Snapshot::build(vec![], Some(previous(&site)), midnight());
+    let removed =
+        Snapshot::build(vec![], Some(previous(&site)), ManualEvents::default(), midnight());
     assert!(removed.venues.is_empty() && removed.events.is_empty());
 }
 
@@ -111,10 +257,20 @@ fn refusal_and_disabled_collection_clear_history_even_after_a_later_failure() {
         (Outcome::Blocked, Status::Blocked),
         (Outcome::Disabled, Status::Disabled),
     ] {
-        let current = Snapshot::build(vec![(&site, outcome)], Some(previous(&site)), midnight());
+        let current = Snapshot::build(
+            vec![(&site, outcome)],
+            Some(previous(&site)),
+            ManualEvents::default(),
+            midnight(),
+        );
         assert!(current.events.is_empty());
         assert_eq!(current.venues[0].status, status);
-        let retry = Snapshot::build(vec![(&site, Outcome::Failed)], Some(current), midnight());
+        let retry = Snapshot::build(
+            vec![(&site, Outcome::Failed)],
+            Some(current),
+            ManualEvents::default(),
+            midnight(),
+        );
         assert!(retry.events.is_empty());
         assert_eq!(retry.venues[0].last_success_at, None);
     }
@@ -128,7 +284,12 @@ fn replaces_a_complete_file_and_rejects_damaged_or_oversized_history() {
     let site = venue("https://a.invalid/");
     previous(&site).write(&path).unwrap();
     let old = Snapshot::read(&path).unwrap();
-    let current = Snapshot::build(vec![(&site, Outcome::Failed)], old, midnight());
+    let current = Snapshot::build(
+        vec![(&site, Outcome::Failed)],
+        old,
+        ManualEvents::default(),
+        midnight(),
+    );
     current.write(&path).unwrap();
     let saved = Snapshot::read(&path).unwrap().unwrap();
     assert_eq!(saved.events.len(), 6);
@@ -139,7 +300,7 @@ fn replaces_a_complete_file_and_rejects_damaged_or_oversized_history() {
     fs::write(&path, b"{").unwrap();
     assert!(Snapshot::read(&path).is_err());
     assert_eq!(fs::read(&path).unwrap(), b"{");
-    assert!(check_size(MAX_SNAPSHOT).is_ok());
+    assert!(check_size(MAX_SNAPSHOT, MAX_SNAPSHOT).is_ok());
     File::create(&path)
         .unwrap()
         .set_len(MAX_SNAPSHOT + 1)
@@ -159,7 +320,7 @@ fn failed_windows_replacement_keeps_the_previous_file() {
         .share_mode(0)
         .open(&path)
         .unwrap();
-    let snapshot = Snapshot::build(vec![], None, midnight());
+    let snapshot = Snapshot::build(vec![], None, ManualEvents::default(), midnight());
     assert!(snapshot.write(&path).is_err());
     drop(lock);
     assert_eq!(fs::read(&path).unwrap(), b"previous");

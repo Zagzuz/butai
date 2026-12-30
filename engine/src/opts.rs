@@ -55,6 +55,9 @@ pub(super) enum Command {
         /// Previous schedule and destination for the new snapshot.
         #[arg(long, default_value = "data/schedule.json")]
         output: PathBuf,
+        /// Local facts supplied by the supervisor. Source links are never requested.
+        #[arg(long, default_value = "data/manual-events.json")]
+        manual: PathBuf,
     },
 }
 
