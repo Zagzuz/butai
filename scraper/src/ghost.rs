@@ -1,9 +1,7 @@
 use common::scraper::ApiScraper;
 
-use crate::site::{Demachiza, Hanjotei, Kirakukan, OrixTheater};
+use crate::site::{Hanjotei, OrixTheater};
 
 impl ApiScraper for OrixTheater {}
 
 impl ApiScraper for Hanjotei {}
-impl ApiScraper for Kirakukan {}
-impl ApiScraper for Demachiza {}

@@ -48,21 +48,33 @@ impl Scraper for Hanjotei {
     }
 }
 
-pub struct Kirakukan;
-pub struct Demachiza;
+// Stateless venues parse the checked document and have no fallback clients.
+macro_rules! plain_sites {
+    ($($site:ident),+ $(,)?) => {$(
+        pub struct $site;
 
-impl Scraper for Kirakukan {
-    type Context = ScraperContext;
+        impl Scraper for $site {
+            type Context = ScraperContext;
 
-    fn new(_: &Self::Context) -> Self {
-        Self
-    }
+            fn new(_: &Self::Context) -> Self {
+                Self
+            }
+        }
+
+        #[cfg(feature = "grpc")]
+        impl common::scraper::JsScraper for $site {}
+
+        #[cfg(feature = "api")]
+        impl common::scraper::ApiScraper for $site {}
+    )+};
 }
 
-impl Scraper for Demachiza {
-    type Context = ScraperContext;
-
-    fn new(_: &Self::Context) -> Self {
-        Self
-    }
-}
+plain_sites!(
+    Kirakukan,
+    Demachiza,
+    Nanagei,
+    TheaterSeven,
+    KyotoCinema,
+    UplinkKyoto,
+    Motoei
+);

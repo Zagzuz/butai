@@ -1,4 +1,6 @@
 use super::*;
+use cinema::{kyoto_cinema, motoei, uplink_kyoto};
+use juso::{nanagei, theater_seven};
 
 const HANJOTEI: &str = include_str!("../../../tests/fixtures/hanjotei-synthetic.html");
 const KIRAKUKAN: &str = include_str!("../../../tests/fixtures/kirakukan-synthetic.html");
@@ -15,7 +17,10 @@ fn run(parser: Parser, html: &str) -> ScrapeResult {
         parser,
         "sample",
         &document,
-        NaiveDate::from_ymd_opt(2031, 12, 31).unwrap(),
+        NaiveDate::from_ymd_opt(2031, 12, 31)
+            .unwrap()
+            .and_hms_opt(12, 0, 0)
+            .unwrap(),
     )
 }
 
@@ -151,11 +156,13 @@ fn empty_requires_positive_evidence_and_broken_rows_fail_the_page() {
 fn yearless_dates_cover_all_month_boundaries_and_reject_invalid_dates() {
     for month in 1..=12 {
         let today = NaiveDate::from_ymd_opt(2031, month, 1).unwrap();
-        for offset in 0..=2 {
+        for offset in 0..=6 {
             let date = today
                 .checked_add_months(chrono::Months::new(offset))
                 .unwrap();
-            assert_eq!(rolling_date(&format!("{}/1", date.month()), today), Some(date));
+            assert_eq!(calendar_date(date.month(), 1, today, 6), Some(date));
+            let short = (offset <= 2).then_some(date);
+            assert_eq!(rolling_date(&format!("{}/1", date.month()), today), short);
         }
     }
     let jan = NaiveDate::from_ymd_opt(2032, 1, 1).unwrap();
@@ -220,4 +227,116 @@ fn yose_starts_require_labels_and_ignore_doors_sales_and_end_times() {
     for text in ["24:00開演", "開演：午後13時", "開演：9:5", "開演：18時60分"] {
         assert!(billing::starts(text).is_none());
     }
+}
+
+const NANAGEI: &str = include_str!("../../../tests/fixtures/nanagei-synthetic.html");
+const SEVEN: &str = include_str!("../../../tests/fixtures/theater-seven-synthetic.html");
+const KYOTO: &str = include_str!("../../../tests/fixtures/kyoto-cinema-synthetic.html");
+const UPLINK: &str = include_str!("../../../tests/fixtures/uplink-kyoto-synthetic.html");
+const MOTOEI: &str = include_str!("../../../tests/fixtures/motoei-synthetic.html");
+
+#[test]
+fn cinema_facts_match_their_own_dates_and_slots_only() {
+    type Fact = (&'static str, &'static str, Option<NaiveTime>);
+    let cases: &[(Parser, &str, &[Fact])] = &[
+        (
+            nanagei,
+            NANAGEI,
+            &[
+                ("2032-01-02", "青の窓", None),
+                ("2032-01-03", "小さな庭", None),
+                ("2032-01-04", "小さな庭", None),
+            ],
+        ),
+        (
+            theater_seven,
+            SEVEN,
+            &[
+                ("2032-01-09", "光の会", time(11, 30)),
+                ("2032-01-15", "山の会", None),
+                ("2032-03-04", "白い鳥 字幕版", None),
+            ],
+        ),
+        (
+            kyoto_cinema,
+            KYOTO,
+            &[
+                ("2032-01-01", "山と川", time(9, 5)),
+                ("2032-01-01", "山と川", time(16, 0)),
+                ("2032-01-02", "冬", time(12, 0)),
+            ],
+        ),
+        (
+            uplink_kyoto,
+            UPLINK,
+            &[
+                ("2032-01-05", "新しい朝", time(9, 20)),
+                ("2032-01-05", "夏空", time(11, 10)),
+                ("2032-01-05", "新しい朝", time(17, 30)),
+            ],
+        ),
+        (
+            motoei,
+            MOTOEI,
+            &[
+                ("2031-12-31", "森の音", time(12, 15)),
+                ("2032-01-01", "森の音", time(12, 15)),
+                ("2032-01-02", "森の音", time(12, 15)),
+            ],
+        ),
+    ];
+    for &(parser, fixture, expected) in cases {
+        let days = schedule(parser, fixture);
+        let mut facts = expected.iter();
+        for day in days {
+            for show in day.events {
+                let &(date, title, start) = facts.next().expect("unexpected screening");
+                assert_eq!(day.date.to_string(), date);
+                assert_eq!(show.name, title);
+                assert_eq!(show.program, [title]);
+                assert_eq!(show.starts_at, start);
+                assert!(show.performers.is_empty());
+            }
+        }
+        assert_eq!(facts.len(), 0);
+        assert_eq!(run(parser, "<h1>error</h1>"), ScrapeResult::Error);
+    }
+}
+
+#[test]
+fn closed_requires_a_dated_closure_and_blank_panels_are_inconclusive() {
+    assert!(schedule(motoei, &MOTOEI.replace("12:15", "休館日")).is_empty());
+    let empty = r#"<ul class="main-movie-tab"><li>12.31</li></ul>
+        <ul class="main-movie-content"><li class="main-movie-content-once">
+        <div class="main-movie"></div></li></ul>"#;
+    assert_eq!(run(kyoto_cinema, empty), ScrapeResult::Error);
+    let empty =
+        r#"<div class="list-calendar-wrap" id="20320106"><ul class="list-calendar"></ul></div>"#;
+    assert_eq!(run(uplink_kyoto, &format!("{UPLINK}{empty}")), ScrapeResult::Error);
+}
+
+#[test]
+fn bad_cinema_rows_fail_even_beside_valid_rows() {
+    for (parser, fixture, from, to) in [
+        (nanagei as Parser, NANAGEI, "小さな庭", ""),
+        (nanagei, NANAGEI, "1/3(土)・4(日)", "1/3(土)・32(日)"),
+        (nanagei, NANAGEI, "1/2(金)", "7/1"),
+        (theater_seven, SEVEN, "11:30開演", "25:00開演"),
+        (theater_seven, SEVEN, "2031/1/9", "broken"),
+        (theater_seven, SEVEN, "itiran_title", "changed"),
+        (kyoto_cinema, KYOTO, "<li>1.1 (木)</li>", ""),
+        (kyoto_cinema, KYOTO, "1.2 (金)", "1.4 (日)"),
+        (kyoto_cinema, KYOTO, "12:00", "24:00"),
+        (kyoto_cinema, KYOTO, "<td>12:00</td>", ""),
+        (uplink_kyoto, UPLINK, "20320105", "20320230"),
+        (uplink_kyoto, UPLINK, "11:10", "11:60"),
+        (uplink_kyoto, UPLINK, "夏空", ""),
+        (motoei, MOTOEI, "12.31-1.2", "12.31-1.31"),
+        (motoei, MOTOEI, "12.31-1.2", "12.31-12.30"),
+        (motoei, MOTOEI, "12:15", "9:3"),
+        (motoei, MOTOEI, "休館", ""),
+    ] {
+        assert_eq!(run(parser, &fixture.replace(from, to)), ScrapeResult::Error, "{from}");
+    }
+    assert_eq!(schedule(motoei, &MOTOEI.replace("12.31-1.2", "12.31-1.30")).len(), 31);
 }

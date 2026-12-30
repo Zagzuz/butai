@@ -1,4 +1,7 @@
-use scraper::site::{Demachiza, Hanjotei, Kirakukan, OrixTheater};
+use scraper::site::{
+    Demachiza, Hanjotei, Kirakukan, KyotoCinema, Motoei, Nanagei, OrixTheater, TheaterSeven,
+    UplinkKyoto,
+};
 
 use crate::macros::define_scrapers;
 
@@ -7,6 +10,11 @@ define_scrapers! {
         Hanjotei => "hanjotei",
         Kirakukan => "kirakukan",
         Demachiza => "demachiza",
+        Nanagei => "nanagei",
+        TheaterSeven => "theater-seven",
+        KyotoCinema => "kyoto-cinema",
+        UplinkKyoto => "uplink-kyoto",
+        Motoei => "motoei",
     }
     browser {
         OrixTheater => "orix-theater",

@@ -125,7 +125,7 @@ lon = 135.48061
 official_url = "https://www.nanagei.com/"
 schedule_url = "https://www.nanagei.com/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "theater-seven"
@@ -139,7 +139,7 @@ lon = 135.48061
 official_url = "https://www.theater-seven.com/"
 schedule_url = "https://www.theater-seven.com/itiran.html"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "planet-plus-one"
@@ -181,7 +181,7 @@ lon = 135.75889
 official_url = "https://www.kyotocinema.jp/"
 schedule_url = "https://www.kyotocinema.jp/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "uplink-kyoto"
@@ -195,8 +195,9 @@ lon = 135.76002
 official_url = "https://kyoto.uplink.co.jp/"
 schedule_url = "https://kyoto.uplink.co.jp/schedule"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
+# The site policy requires an advance application before linking.
 [[sites]]
 id = "motoei"
 name_ja = "元町映画館"
@@ -207,7 +208,7 @@ address = "〒650-0022 神戸市中央区元町通4-1-12"
 lat = 34.68664
 lon = 135.18398
 official_url = "https://www.motoei.com/"
-schedule_url = "https://www.motoei.com/post_schedule"
+schedule_url = "https://www.motoei.com/post_schedule/"
 coverage = "partial"
 fetch_enabled = false
 

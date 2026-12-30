@@ -4,7 +4,7 @@ use std::{
     sync::LazyLock,
 };
 
-use chrono::{Datelike, FixedOffset, NaiveDate, NaiveTime, Utc};
+use chrono::{Datelike, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use common::{
     scraper::{Document, EventsByDate, HtmlScraper, ScrapeResult, ScrapedEvent, ScrapedSchedule},
     venue::Venue,
@@ -14,7 +14,7 @@ use regex::Regex;
 use tonic::async_trait;
 
 use super::{element_text, lines, select_text, selector};
-use crate::site::{Demachiza, Hanjotei, Kirakukan};
+use crate::site;
 
 mod billing;
 
@@ -25,41 +25,42 @@ macro_rules! css {
     }};
 }
 
+mod cinema;
+mod juso;
+
 type Days = BTreeMap<NaiveDate, Vec<ScrapedEvent>>;
 type Times = BTreeSet<NaiveTime>;
-type Parser = fn(&Html, NaiveDate, &mut Days) -> Option<()>;
+type Parser = fn(&Html, NaiveDateTime, &mut Days) -> Option<()>;
 
-#[async_trait]
-impl HtmlScraper for Hanjotei {
-    async fn scrape_html(&self, venue: &Venue, document: &Document) -> ScrapeResult {
-        parse(hanjotei, &venue.id, document, tokyo_today())
-    }
+macro_rules! html_parsers {
+    ($($site:ident => $parser:path),+ $(,)?) => {$(
+        #[async_trait]
+        impl HtmlScraper for site::$site {
+            async fn scrape_html(&self, venue: &Venue, document: &Document) -> ScrapeResult {
+                let now = Utc::now()
+                    .with_timezone(&FixedOffset::east_opt(9 * 3600).unwrap())
+                    .naive_local();
+                parse($parser, &venue.id, document, now)
+            }
+        }
+    )+};
 }
 
-#[async_trait]
-impl HtmlScraper for Kirakukan {
-    async fn scrape_html(&self, venue: &Venue, document: &Document) -> ScrapeResult {
-        parse(kirakukan, &venue.id, document, tokyo_today())
-    }
+html_parsers! {
+    Hanjotei => hanjotei,
+    Kirakukan => kirakukan,
+    Demachiza => demachiza,
+    Nanagei => juso::nanagei,
+    TheaterSeven => juso::theater_seven,
+    KyotoCinema => cinema::kyoto_cinema,
+    UplinkKyoto => cinema::uplink_kyoto,
+    Motoei => cinema::motoei,
 }
 
-#[async_trait]
-impl HtmlScraper for Demachiza {
-    async fn scrape_html(&self, venue: &Venue, document: &Document) -> ScrapeResult {
-        parse(demachiza, &venue.id, document, tokyo_today())
-    }
-}
-
-fn tokyo_today() -> NaiveDate {
-    Utc::now()
-        .with_timezone(&FixedOffset::east_opt(9 * 3600).unwrap())
-        .date_naive()
-}
-
-fn parse(parser: Parser, id: &str, document: &Document, today: NaiveDate) -> ScrapeResult {
+fn parse(parser: Parser, id: &str, document: &Document, now: NaiveDateTime) -> ScrapeResult {
     let html = Html::parse_document(&document.html);
     let mut days = Days::new();
-    if parser(&html, today, &mut days).is_none() {
+    if parser(&html, now, &mut days).is_none() {
         return ScrapeResult::Error;
     }
     let events_by_date = days
@@ -128,22 +129,26 @@ fn month_day(text: &str) -> Option<(u32, u32)> {
     Some((parts[1].parse().ok()?, parts[2].parse().ok()?))
 }
 
-// Both rolling calendars omit the year. Allow last month at a boundary and
+// The rolling calendars omit the year. Allow last month at a boundary and
 // the current three-month window. Never roll an invalid date into another year.
 fn rolling_date(text: &str, today: NaiveDate) -> Option<NaiveDate> {
     let (month, day) = month_day(text)?;
+    calendar_date(month, day, today, 2)
+}
+
+fn calendar_date(month: u32, day: u32, today: NaiveDate, months_ahead: i32) -> Option<NaiveDate> {
     let delta = i32::try_from(month).ok()? - today.month() as i32;
     let year = today.year()
         + match delta {
-            -1..=2 => 0,
-            -11 | -10 => 1,
+            d if (-1..=months_ahead).contains(&d) => 0,
+            d if (1..=months_ahead).contains(&(d + 12)) => 1,
             11 => -1,
             _ => return None,
         };
     NaiveDate::from_ymd_opt(year, month, day)
 }
 
-fn hanjotei(html: &Html, _: NaiveDate, days: &mut Days) -> Option<()> {
+fn hanjotei(html: &Html, _: NaiveDateTime, days: &mut Days) -> Option<()> {
     let mut years = BTreeMap::new();
     for tab in html.select(css!(".month_data[data-month][data-year]")) {
         let year: i32 = tab.attr("data-year")?.parse().ok()?;
@@ -189,7 +194,7 @@ fn hanjotei(html: &Html, _: NaiveDate, days: &mut Days) -> Option<()> {
     (!days.is_empty()).then_some(())
 }
 
-fn kirakukan(html: &Html, today: NaiveDate, days: &mut Days) -> Option<()> {
+fn kirakukan(html: &Html, now: NaiveDateTime, days: &mut Days) -> Option<()> {
     let list = html.select(css!("#monthList")).next()?;
     let noon = billing::starts(
         &select_text(list, css!("div.infobox[data-timezone=noon] .rightContent"))
@@ -205,7 +210,7 @@ fn kirakukan(html: &Html, today: NaiveDate, days: &mut Days) -> Option<()> {
                 !row.value().classes().any(|c| c == "is-hide") && row.attr("hidden").is_none();
             continue;
         }
-        let date = rolling_date(&select_text(row, css!(".date"))?, today)?;
+        let date = rolling_date(&select_text(row, css!(".date"))?, now.date())?;
         let link = row.select(css!(".rightContent a[title]")).next()?;
         let mut show = event(link.attr("title")?.trim_start_matches("【完売御礼】"))?;
         let body = lines(link.select(css!(".flexBet p")).next()?);
@@ -228,14 +233,10 @@ fn kirakukan(html: &Html, today: NaiveDate, days: &mut Days) -> Option<()> {
     (no_plan || !days.is_empty()).then_some(())
 }
 
-fn demachiza(html: &Html, today: NaiveDate, days: &mut Days) -> Option<()> {
-    static SCREENING: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"^([0-9]{1,2})[:：]([0-9]{2})(?:\s*[-–〜～]\s*[0-9]{1,2}[:：][0-9]{2})?$")
-            .unwrap()
-    });
+fn demachiza(html: &Html, now: NaiveDateTime, days: &mut Days) -> Option<()> {
     let mut closed = false;
     for day in html.select(css!(".schedule-list .schedule-item")) {
-        let date = rolling_date(&select_text(day, css!(".schedule-date-title"))?, today)?;
+        let date = rolling_date(&select_text(day, css!(".schedule-date-title"))?, now.date())?;
         let mut recognized = false;
         for item in day.select(css!(".schedule-program-item")) {
             let heading = select_text(item, css!(".schedule-program-title"))?;
@@ -256,22 +257,8 @@ fn demachiza(html: &Html, today: NaiveDate, days: &mut Days) -> Option<()> {
             for marker in ["予約状況", " ★最終", " *途中休憩"] {
                 title = title.split_once(marker).map_or(title, |(name, _)| name);
             }
-            let mut film = event(title)?;
-            film.program.push(film.name.clone());
-            let mut times = Times::new();
-            for slot in item.select(css!(".schedule-program-times li")) {
-                let text = element_text(slot)?;
-                let parts = SCREENING.captures(&text)?;
-                times.insert(NaiveTime::from_hms_opt(
-                    parts[1].parse().ok()?,
-                    parts[2].parse().ok()?,
-                    0,
-                )?);
-            }
-            if times.is_empty() {
-                return None;
-            }
-            add(days, date, film, times)?;
+            let times = cinema::times(item, css!(".schedule-program-times li"))?;
+            add(days, date, cinema::film(title)?, times)?;
             recognized = true;
         }
         if !recognized {

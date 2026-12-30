@@ -2,11 +2,9 @@ use butai_protocol::protos::scout::{ScrapeRequest, Site, scrape_response::Kind};
 use common::scraper::{JsScraper, ScrapeResult, ScrapedSchedule};
 use tonic::async_trait;
 
-use crate::site::{Demachiza, Hanjotei, Kirakukan, OrixTheater};
+use crate::site::{Hanjotei, OrixTheater};
 
 impl JsScraper for OrixTheater {}
-impl JsScraper for Kirakukan {}
-impl JsScraper for Demachiza {}
 
 #[async_trait]
 impl JsScraper for Hanjotei {

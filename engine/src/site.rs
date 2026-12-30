@@ -103,7 +103,16 @@ mod tests {
                 assert_eq!(venue.coverage, coverage, "{id}");
                 assert_eq!(
                     venue.fetch_enabled,
-                    matches!(id, "hanjotei" | "kirakukan" | "demachiza"),
+                    matches!(
+                        id,
+                        "hanjotei"
+                            | "kirakukan"
+                            | "demachiza"
+                            | "nanagei"
+                            | "theater-seven"
+                            | "kyoto-cinema"
+                            | "uplink-kyoto"
+                    ),
                     "{id}"
                 );
             }

@@ -242,6 +242,35 @@ mod tests {
     use super::*;
     use crate::test_http::{check_requests, response, server};
 
+    fn cinema_fixture(id: &str, tomorrow: chrono::NaiveDate) -> String {
+        let date = tomorrow.format("%m/%d");
+        match id {
+            "nanagei" => format!(
+                r#"<div id="jyoueiyotei"><h2>上映予定</h2>
+            <div class="side-box"><p class="inner_day">{date}～</p><p>朝</p></div></div>"#
+            ),
+            "theater-seven" => format!(
+                r#"<div class="content_area nakami"><ul>
+            <li><p class="itiran_day">{date}</p><p class="itiran_title">昼</p></li></ul></div>"#
+            ),
+            "kyoto-cinema" => format!(
+                r#"<ul class="main-movie-tab"><li>{}</li></ul>
+            <ul class="main-movie-content"><li class="main-movie-content-once">
+            <div class="main-movie"><div class="main-movie-once">
+            <h2 class="main-movie-title">夕</h2><div class="main-movie-body">
+            <table><tr><td>16:00</td></tr></table></div></div></div></li></ul>"#,
+                tomorrow.format("%m.%d")
+            ),
+            "uplink-kyoto" => format!(
+                r#"<div class="list-calendar-wrap" id="{}">
+            <ul class="list-calendar"><li><h1 class="list-calendar-heading">夜</h1>
+            <p class="list-calendar-date">19:00</p></li></ul></div>"#,
+                tomorrow.format("%Y%m%d")
+            ),
+            _ => panic!("missing loopback fixture for enabled venue"),
+        }
+    }
+
     #[tokio::test]
     async fn one_shot_collects_the_enabled_catalog_and_manual_file_without_a_browser() {
         let fixture = include_str!("../../scraper/tests/fixtures/hanjotei-synthetic.html")
@@ -256,12 +285,25 @@ mod tests {
         let (demachiza, blocked_requests) =
             server(vec![response(200, "User-agent: *\nDisallow: /shows")]).await;
         let mut config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
+        let tokyo = chrono::FixedOffset::east_opt(9 * 3600).unwrap();
+        let tomorrow = chrono::Utc::now()
+            .with_timezone(&tokyo)
+            .date_naive()
+            .succ_opt()
+            .unwrap();
+        let mut cinemas = Vec::new();
         for venue in config.sites.values_mut().filter(|v| v.allows_fetch()) {
             let local = match venue.id.as_str() {
                 "hanjotei" => &site,
                 "kirakukan" => &kirakukan,
                 "demachiza" => &demachiza,
-                _ => panic!("missing loopback fixture for enabled venue"),
+                id => {
+                    let html = cinema_fixture(id, tomorrow);
+                    let (local, requests) =
+                        server(vec![response(404, ""), response(200, &html)]).await;
+                    cinemas.push((id.to_owned(), local, requests));
+                    &cinemas.last().unwrap().1
+                }
             };
             venue.schedule_url = local.schedule_url.clone();
             venue.official_url = local.official_url.clone();
@@ -305,15 +347,24 @@ mod tests {
         assert_eq!(active["coverage"], "partial");
         assert_eq!(active["status"], "fresh");
         assert_eq!(active["last_success_at"], json["generated_at"]);
-        assert_eq!(json["events"].as_array().unwrap().len(), 5);
-        let last = &json["events"][4];
+        let events = json["events"].as_array().unwrap();
+        assert_eq!(events.len(), 5 + cinemas.len());
+        for (id, local, requests) in cinemas {
+            check_requests(requests, &["/robots.txt", "/shows"]);
+            assert_eq!(find(&id)["status"], "fresh");
+            let event = events.iter().find(|e| e["venue_id"] == id).unwrap();
+            assert_eq!(event["date"], tomorrow.to_string());
+            assert_eq!(event["source_url"], local.schedule_url.as_str());
+        }
+        assert_eq!(find("motoei")["status"], "disabled");
+        let last = events.last().unwrap();
         assert_eq!(last["venue_id"], "waratei");
         assert_eq!(last["origin"], "manual");
         assert!(last["time"].is_null());
         let waratei = find("waratei");
         assert_eq!(waratei["status"], "manual");
         assert_eq!(waratei["last_success_at"], json["generated_at"]);
-        let first = &json["events"][0];
+        let first = events.iter().find(|e| e["venue_id"] == "hanjotei").unwrap();
         assert_eq!(first["origin"], "scraped");
         assert_eq!(first["date"], "2098-12-31");
         assert_eq!(first["time"], "13:30");
