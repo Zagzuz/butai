@@ -82,6 +82,16 @@ fn kirakukan_keeps_hidden_shows_and_billing_order_without_ticket_text() {
 }
 
 #[test]
+fn kirakukan_hidden_placeholder_alone_cannot_confirm_an_empty_schedule() {
+    for attributes in [r#"class="noPlan is-hide""#, r#"hidden class="noPlan""#] {
+        let html = format!(
+            r#"<div id="monthList"><ul><li {attributes}>現在決まっている予定はありません。</li></ul></div>"#
+        );
+        assert_eq!(run(kirakukan, &html), ScrapeResult::Error);
+    }
+}
+
+#[test]
 fn demachiza_keeps_screening_starts_and_skips_hours_notes_and_closures() {
     let days = schedule(demachiza, DEMACHIZA);
     assert_eq!(days.len(), 2);

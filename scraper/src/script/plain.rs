@@ -200,7 +200,9 @@ fn kirakukan(html: &Html, today: NaiveDate, days: &mut Days) -> Option<()> {
         if row.value().classes().any(|c| c == "noPlan")
             && element_text(row)?.contains("現在決まっている予定はありません")
         {
-            no_plan = true;
+            // The normal schedule includes a hidden placeholder even on busy days.
+            no_plan |=
+                !row.value().classes().any(|c| c == "is-hide") && row.attr("hidden").is_none();
             continue;
         }
         let date = rolling_date(&select_text(row, css!(".date"))?, today)?;

@@ -33,7 +33,8 @@ in-memory DOM, not ongoing expectations. Tests use synthetic pages only.
   requests and are outside current coverage. No verified empty marker.
 - [神戸新開地・喜楽館](https://kobe-kirakukan.jp/performances/) had 86
   shows, including hidden month and session tabs. Apply the shared 昼席
-  start only to noon rows. A no-plan message can identify an empty list.
+  start only to noon rows. A visible no-plan message can identify an empty
+  list. A hidden placeholder alone is a parse failure.
 - [出町座](https://demachiza.com/schedule) had 236 screenings on 19 dates.
   Ignore business hours, reservation status and end times. Explicit days
   off can yield an empty schedule. Hours alone cannot.
