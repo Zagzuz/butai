@@ -48,11 +48,15 @@ does not establish permission. butai sticks to facts.
 - Stage only the intended files. Never stage local agent configuration,
   IDE folders or original venue page copies. Tests use synthetic fixtures
   only. Never use saved real pages, even if they are ignored by Git.
-- Push work to `dev` only with authorization. The supervisor handles pushes.
-  At each milestone, ensure `main` is an ancestor of `dev`. If necessary,
-  rebase `dev` onto `main` first and revalidate the resulting tip.
-  Wait for green CI on that exact `dev` commit, then fast-forward `main`
-  with `git merge --ff-only dev` while on `main`. Never create a merge commit.
+- Codex commits locally on `dev`. The supervisor handles pushes and promotion.
+  The first push needs authorization. Once CI on `dev` has passed at least
+  once, the supervisor can push `dev` and promote milestones without asking
+  each time.
+- At each milestone, the supervisor checks that `main` is an ancestor of
+  `dev`. If necessary, rebase `dev` onto `main` first and revalidate the
+  resulting tip. Wait for green CI on that exact `dev` commit, then
+  fast-forward `main` with `git merge --ff-only dev` while on `main` and
+  push `main`. Never create a merge commit.
 
 ## Before every commit
 
