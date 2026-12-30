@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+
+// Serve only built assets through interception. No requests leave the page.
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  const page = await browser.newPage({ timezoneId: "America/Los_Angeles" });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const assets = ["index.html", "app.js", "style.css", "schedule.json"];
+  await page.route("**/*", route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.slice("/preview/".length);
+    if (url.origin === "http://localhost" && url.pathname.startsWith("/preview/") && assets.includes(path))
+      return route.fulfill({ path: "dist-test/" + path });
+    errors.push(url.href);
+    return route.abort();
+  });
+  await page.clock.setFixedTime(new Date("2032-01-02T05:00:00Z"));
+  await page.goto("http://localhost/preview/index.html");
+  const $ = selector => page.locator(selector);
+  const click = name => page.getByRole("button", { name, exact: true }).click();
+  await $("article").first().waitFor();
+  assert.equal(await $('meta[name="robots"]').getAttribute("content"), "noindex");
+  assert.match(await $("#updated").innerText(), /2032-01-02 14:00/);
+  assert.equal(await $("article").count(), 2);
+  assert.equal(await $("article img, article script").count(), 0);
+  assert.equal(await $("h3").first().textContent(), "<img src=x onerror=alert(1)>");
+  assert.equal(await $("article a").first().getAttribute("href"), "https://example.org/list");
+  assert.equal(await $("article a").last().getAttribute("href"), "https://example.org/post");
+  assert.match(await $(".warning").innerText(), /2031-12-31 23:59/);
+  await click("今夜");
+  assert.equal(await $("article").count(), 1);
+  await click("今週末");
+  assert.equal(await $("h3").innerText(), "映画の会");
+  assert.equal(await $(".when strong").innerText(), "未定");
+  await click("寄席");
+  assert.equal(await $("article").count(), 0);
+  await click("すべて");
+  await click("すべての予定");
+  await $(".venue-link").first().click();
+  assert.equal(await $("article").count(), 1);
+  assert.equal(await $(".place .notice").innerText(), "情報が不完全な場合があります");
+  await $("#venues").click();
+  assert.equal(await $(".place").count(), 6);
+  assert.equal(await $(".notice").count(), 4);
+  assert.match(await $("#results").innerText(), /掲載停止中/);
+  assert.match(await $("#results").innerText(), /取得履歴なし/);
+  assert.ok(await $("a").evaluateAll(nodes => nodes.every(a => /^https?:/.test(a.href))));
+  await $(".place.comedy button").click();
+  assert.match(await $("#results").innerText(), /リンクのみ/);
+  await $(".back").click();
+  await $(".place.theater button").click();
+  assert.match(await $("#results").innerText(), /取得した日程に公演・上映はありません/);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await $("#shows").click();
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await page.route("**/schedule.json", route => route.fulfill({ status: 404 }));
+  await page.reload();
+  await page.getByText(/読み込めません/).waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Static site smoke checks passed");
+} finally {
+  await browser.close();
+}

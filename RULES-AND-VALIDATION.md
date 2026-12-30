@@ -62,7 +62,7 @@ does not establish permission. butai sticks to facts.
 
 Run the same checks as [CI](.github/workflows/ci.yml). Use stable Rust
 (edition 2024, tested locally with 1.88), rustfmt, Clippy, Bun 1.3.14 and
-`protoc` with the standard protobuf includes. Both jobs need `protoc`.
+`protoc` with the standard protobuf includes. Rust and Scout need `protoc`.
 On Ubuntu the package is `protobuf-compiler`.
 
 From the repository root run
@@ -83,5 +83,20 @@ bun test
 bun run build
 ```
 
-The typecheck script runs `tsc --noEmit`. Fix failures before committing.
+From `site/` run
+
+```sh
+bun install --frozen-lockfile
+bun run typecheck
+bun test
+bun run build --fixture
+bun run smoke
+```
+
+The site smoke test uses Node.js and installed Google Chrome (both available
+on the Ubuntu runner). It intercepts browser requests and reads the synthetic
+build in `site/dist-test/`. These checks leave the daily export and the real
+build in `site/dist/` alone. Never run the daily export as part of CI.
+
+The typecheck scripts run `tsc --noEmit`. Fix failures before committing.
 Keep lints enabled and preserve test coverage. No check needs a live venue.

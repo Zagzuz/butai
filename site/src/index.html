@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <title>butai | 関西の公演・上映情報</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>
+      <svg aria-hidden="true" width="44" height="36" viewBox="0 0 44 36" fill="currentColor">
+        <path d="M0 13Q4 8 8 6L19 28ZM10 5Q15 2 21 2V28ZM23 2Q29 2 34 5L23 28ZM36 6Q40 8 44 13L25 28Z"/>
+        <path d="m19 34 6-6m-6 0 6 6" stroke="currentColor" stroke-width="2.5"/>
+      </svg>
+      butai
+    </h1>
+    <span class="subtitle">関西の公演・上映情報</span>
+    <span class="badge">非公式</span>
+    <span id="updated"></span>
+    <a class="correction" href="https://github.com/Zagzuz/butai/issues">掲載内容の修正・削除はこちら</a>
+  </header>
+  <main>
+    <section class="panel" aria-label="スケジュール">
+      <nav aria-label="表示切り替え">
+        <button id="shows" aria-pressed="true">公演・上映 <span></span></button>
+        <button id="venues" aria-pressed="false">会場一覧 <span></span></button>
+      </nav>
+      <div class="filters">
+        <div id="period" role="group" aria-label="日程（日本時間）">
+          <button data-period="all" aria-pressed="true">すべての予定</button>
+          <button data-period="tonight" aria-pressed="false" title="本日18時以降">今夜</button>
+          <button data-period="weekend" aria-pressed="false" title="今週の土・日">今週末</button>
+        </div>
+        <div id="category" role="group" aria-label="ジャンル"></div>
+      </div>
+      <div id="results" tabindex="-1" aria-label="検索結果">
+        <p role="status">読み込み中…</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
