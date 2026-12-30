@@ -1,7 +1,10 @@
 use std::time::Duration;
 
 use butai_protocol::protos::scout::butai_scout_client::ButaiScoutClient;
-use common::scraper::{ScrapeResult, ScrapedSchedule};
+use common::{
+    scraper::{ScrapeResult, ScrapedSchedule},
+    venue::Venue,
+};
 use futures::future::join_all;
 use humantime::format_duration;
 use scraper::context::ScraperContext;
@@ -17,8 +20,9 @@ use crate::{
     config::{Config, SiteKey},
     consts::VERSION,
     error::Error,
+    export::Snapshot,
     fetch::Fetcher,
-    opts::Opts,
+    opts::{Command, Opts},
     scraper::{ScraperMap, build_scrapers, needs_browser},
     site::ScraperKind,
     utils,
@@ -61,25 +65,37 @@ impl Engine {
             fetcher,
         };
 
-        select! {
-            biased;
-            _ = utils::shutdown_signal() => info!("Engine got a shutdown signal"),
-            _ = Self::analyze(opts.interval, worker) => error!("Engine analyzer finished unexpectedly"),
-            ret = async { browser.as_mut().unwrap().watch().await }, if browser.is_some() => {
-                match ret {
-                    Ok(BrowserResult::Cancelled) => {},
-                    Ok(BrowserResult::Exhausted) => error!("Browser event stream exhausted!"),
-                    Err(err) => error!(?err, "Browser event task failed"),
+        let result = if let Some(Command::Export { output }) = opts.command {
+            worker
+                .export(&output)
+                .await
+                .map_err(|source| Error::Export {
+                    path: output,
+                    source,
+                })
+        } else {
+            select! {
+                biased;
+                _ = utils::shutdown_signal() => info!("Engine got a shutdown signal"),
+                _ = Self::analyze(opts.interval, &worker) => error!("Engine analyzer finished unexpectedly"),
+                ret = async { browser.as_mut().unwrap().watch().await }, if browser.is_some() => {
+                    match ret {
+                        Ok(BrowserResult::Cancelled) => {},
+                        Ok(BrowserResult::Exhausted) => error!("Browser event stream exhausted!"),
+                        Err(err) => error!(?err, "Browser event task failed"),
+                    }
                 }
             }
-        }
+            Ok(())
+        };
+        drop(worker);
         if let Some(handle) = browser {
             handle.cancel().await;
         }
-        Ok(())
+        result
     }
 
-    async fn analyze(scrape_interval: Duration, worker: Worker) {
+    async fn analyze(scrape_interval: Duration, worker: &Worker) {
         let mut i = interval(scrape_interval);
         i.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
@@ -101,7 +117,10 @@ pub(crate) enum Outcome {
     Disabled,
     Blocked,
     Failed,
-    Updated(ScrapedSchedule),
+    Updated {
+        schedule: ScrapedSchedule,
+        source_url: url::Url,
+    },
 }
 
 struct Worker {
@@ -111,13 +130,22 @@ struct Worker {
 }
 
 impl Worker {
-    async fn collect(&self) -> Vec<(SiteKey, Outcome)> {
+    async fn export(&self, output: &std::path::Path) -> std::io::Result<()> {
+        let previous = Snapshot::read(output)?;
+        let outcomes = self.collect().await;
+        let snapshot = Snapshot::build(outcomes, previous, chrono::Utc::now());
+        snapshot.write(output)?;
+        info!(path = %output.display(), "Exported schedule");
+        Ok(())
+    }
+
+    async fn collect(&self) -> Vec<(&Venue, Outcome)> {
         // Keep config order regardless of which host answers first.
         join_all(
             self.config
                 .sites
-                .keys()
-                .map(|key| async move { (key, self.run(key).await) }),
+                .iter()
+                .map(|(key, venue)| async move { (venue, self.run(key).await) }),
         )
         .await
     }
@@ -168,7 +196,10 @@ impl Worker {
                     hints.scraper.replace(kind);
                     hints.stable_count = hints.stable_count.saturating_add(1);
                     debug!(%url, ?kind, dates = data.events_by_date.len(), "Scraping succeeded");
-                    break Outcome::Updated(data);
+                    break Outcome::Updated {
+                        schedule: data,
+                        source_url: document.url,
+                    };
                 }
                 ScrapeResult::Unsupported => {
                     if scraper.html_only() || !kind.elevate() {
@@ -197,10 +228,58 @@ impl Worker {
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
     use tokio::net::TcpListener;
 
     use super::*;
     use crate::test_http::{check_requests, response, server};
+
+    #[tokio::test]
+    async fn one_shot_exports_checked_html_without_a_browser() {
+        let fixture = include_str!("../../scraper/tests/fixtures/hanjotei-synthetic.html")
+            .replace("2031", "2098")
+            .replace("2032", "2099");
+        let (site, requests) = server(vec![response(404, ""), response(200, &fixture)]).await;
+        let mut config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
+        for venue in config.sites.values_mut() {
+            venue.fetch_enabled = venue.id == "hanjotei";
+            if venue.fetch_enabled {
+                venue.schedule_url = site.schedule_url.clone();
+                venue.official_url = site.official_url.clone();
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("out.json");
+        let opts = Opts::parse_from([
+            "engine",
+            "--chrome-path",
+            "nonexistent-chromium",
+            "export",
+            "--output",
+            output.to_str().unwrap(),
+        ]);
+        Engine::run(opts, config).await.unwrap();
+        check_requests(requests, &["/robots.txt", "/shows"]);
+        let json: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
+        let venues = json["venues"].as_array().unwrap();
+        assert_eq!(venues.len(), 19);
+        let active = venues.iter().find(|v| v["id"] == "hanjotei").unwrap();
+        assert_eq!(active["lat"], 34.69653);
+        assert_eq!(active["lon"], 135.51261);
+        assert_eq!(active["coverage"], "partial");
+        assert_eq!(active["status"], "fresh");
+        assert_eq!(active["last_success_at"], json["generated_at"]);
+        assert_eq!(json["events"].as_array().unwrap().len(), 4);
+        let first = &json["events"][0];
+        assert_eq!(first["date"], "2098-12-31");
+        assert_eq!(first["time"], "13:30");
+        assert_eq!(first["title"], "年末の会");
+        assert_eq!(first["venue_id"], "hanjotei");
+        assert_eq!(first["source_url"], site.schedule_url.as_str());
+        assert_eq!(first["performers"][0], "星野光");
+        assert_eq!(first["program"][0], "星の旅");
+    }
 
     #[tokio::test]
     async fn blocked_schedule_never_reaches_scout_or_mutates_hints() {
@@ -228,7 +307,7 @@ mod tests {
                 0,
             ),
         );
-        let Outcome::Updated(data) = success else {
+        let Outcome::Updated { schedule: data, .. } = success else {
             panic!("expected a schedule")
         };
         assert_eq!(data.events_by_date.len(), 2);

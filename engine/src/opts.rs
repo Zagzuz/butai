@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, str::FromStr, time::Duration};
+use std::{num::NonZeroUsize, path::PathBuf, str::FromStr, time::Duration};
 
 use clap::Parser;
 use tonic::{codegen::http::uri::Scheme, transport::Uri};
@@ -12,6 +12,8 @@ const DEFAULT_SCOUT_PORT: u16 = 50051;
 
 #[derive(Parser, Debug)]
 pub(super) struct Opts {
+    #[command(subcommand)]
+    pub(super) command: Option<Command>,
     /// Logging
     #[clap(flatten)]
     pub(super) log: LogOpts,
@@ -44,6 +46,16 @@ pub(super) struct Opts {
     /// Scraping interval
     #[arg(short, long, default_value = "24h", value_parser = parse_interval)]
     pub(super) interval: Duration,
+}
+
+#[derive(clap::Subcommand, Debug)]
+pub(super) enum Command {
+    /// Collect once, replace the static schedule and exit.
+    Export {
+        /// Previous schedule and destination for the new snapshot.
+        #[arg(long, default_value = "data/schedule.json")]
+        output: PathBuf,
+    },
 }
 
 impl Opts {

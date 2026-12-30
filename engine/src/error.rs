@@ -6,6 +6,11 @@ use crate::browser::BrowserError;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("Failed to export {}: {source}", path.display())]
+    Export {
+        path: std::path::PathBuf,
+        source: io::Error,
+    },
     #[error("Failed to read configuration, {0}")]
     ReadConfig(io::Error),
     #[error("Failed to parse configuration, {0}")]

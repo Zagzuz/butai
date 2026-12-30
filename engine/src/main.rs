@@ -7,6 +7,7 @@ mod config;
 mod consts;
 mod engine;
 mod error;
+mod export;
 mod fetch;
 mod limiter;
 mod log;
@@ -19,7 +20,7 @@ mod site;
 mod test_http;
 mod utils;
 
-fn main() {
+fn main() -> std::process::ExitCode {
     let opts = Opts::parse();
     opts.log.init().unwrap();
 
@@ -27,11 +28,17 @@ fn main() {
     if let Some(workers) = opts.workers {
         builder.worker_threads(workers.get());
     }
-    builder
+    let result = builder
         .enable_io()
         .enable_time()
         .build()
         .expect("runtime failure")
-        .block_on(Engine::start(opts))
-        .expect("engine failure");
+        .block_on(Engine::start(opts));
+    match result {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("Engine failed: {error}");
+            std::process::ExitCode::FAILURE
+        }
+    }
 }

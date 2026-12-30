@@ -23,6 +23,7 @@ target/
 .fleet/
 
 # Project
+/data/schedule.json
 orix.html
 *_files/
 *.log

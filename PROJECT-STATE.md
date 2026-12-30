@@ -2,7 +2,7 @@
 
 Tasks 1–3 are complete locally on `dev`. The supervisor handles pushes
 and hosted CI. Read [the collection and validation rules](RULES-AND-VALIDATION.md)
-before adding a venue. **Next up is task 4**, the daily static JSON pipeline.
+before adding a venue. Task 4 is in progress.
 
 ## What works now
 
@@ -18,7 +18,37 @@ before adding a venue. **Next up is task 4**, the daily static JSON pipeline.
   start Chromium. The three active parsers read the checked HTML directly
   and never navigate or fall back to
   [Scout](scout/README.md). Its loopback Hanjotei handler is still a stub.
-  Runtime hints stay in memory. There is no schedule persistence or display yet.
+  Runtime hints stay in memory. There is no display yet.
+
+## Daily export
+
+From the root run `cargo run -p engine -- export` once a day. It reads
+`butai.toml`, collects once and exits. The default destination is the
+ignored `data/schedule.json`. Pass `export --output PATH` to change it.
+Reuse that file between runs. Without a subcommand the engine still runs
+its in-memory loop at the configured interval.
+
+- JSON contains `generated_at` (UTC), `venues` in catalog order and
+  `events`. Venue records include coordinates, coverage, official and
+  schedule links, `source_url`, `status` and nullable `last_success_at`.
+  A successful collection uses the final checked URL and this export's
+  timestamp, even for a confirmed empty list.
+- Only today and later in Asia/Tokyo survive. Events sort by date, time
+  (null if unknown), venue ID and title. The first occurrence of each
+  such key wins. Different showtimes stay separate.
+- `fresh` replaces the previous schedule. Parse and temporary network
+  failures, including unavailable robots rules, produce `stale` with
+  the last successful timestamp and remaining events for the same venue
+  ID and configured URLs. A first failure has no events or timestamp.
+  An unavailable policy still prevents fetching the schedule.
+- Robots disallows, forbidden requests and HTTP 401, 403 or 451 on
+  robots or schedule responses produce `blocked` and clear listings.
+  Disabling collection or switching to link-only drops previous scraped
+  listings (`disabled`). For an opt-out remove the venue from
+  `butai.toml` and re-export immediately to drop both pin and events.
+- A partial run succeeds. Inspect venue statuses. Invalid previous JSON
+  or a file error fails the command. The 16 MiB snapshot is flushed and
+  synced before same-directory atomic replacement, including on Windows.
 
 ## Active schedules
 
