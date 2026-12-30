@@ -11,6 +11,7 @@ target/
 *.pdb
 
 # IDEs
+.vs/
 
 ## IDEA
 .idea/
@@ -22,3 +23,10 @@ target/
 .fleet/
 
 # Project
+orix.html
+*_files/
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db
