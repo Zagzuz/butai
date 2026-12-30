@@ -89,10 +89,10 @@ impl BrowserHandle {
 
         self.token.cancel();
 
-        if !self.handle.is_finished() {
-            if let Err(err) = self.handle.await {
-                error!(?err, "Browser handler task finished with error while cancelling");
-            }
+        if !self.handle.is_finished()
+            && let Err(err) = self.handle.await
+        {
+            error!(?err, "Browser handler task finished with error while cancelling");
         }
     }
 }
