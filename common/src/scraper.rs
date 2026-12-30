@@ -1,7 +1,16 @@
 use async_trait::async_trait;
 use chrono::{NaiveDate, NaiveTime};
+use url::Url;
 
 use crate::venue::Venue;
+
+/// A single, policy-checked schedule shared by all scraper attempts.
+/// Never log or persist its contents.
+pub struct Document {
+    pub user_agent: &'static str,
+    pub url: Url,
+    pub html: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScrapeResult {
@@ -49,25 +58,29 @@ pub trait Scraper {
     type Context;
 
     fn new(context: &Self::Context) -> Self;
+
+    fn schedule_url(&self, venue: &Venue) -> Url {
+        venue.schedule_url.clone()
+    }
 }
 
 #[async_trait]
 pub trait HtmlScraper {
-    async fn scrape_html(&self, _venue: &Venue) -> ScrapeResult {
+    async fn scrape_html(&self, _venue: &Venue, _document: &Document) -> ScrapeResult {
         ScrapeResult::unsupported()
     }
 }
 
 #[async_trait]
 pub trait JsScraper {
-    async fn scrape_js(&self, _venue: &Venue) -> ScrapeResult {
+    async fn scrape_js(&self, _venue: &Venue, _document: &Document) -> ScrapeResult {
         ScrapeResult::unsupported()
     }
 }
 
 #[async_trait]
 pub trait ApiScraper {
-    async fn scrape_api(&self, _venue: &Venue) -> ScrapeResult {
+    async fn scrape_api(&self, _venue: &Venue, _document: &Document) -> ScrapeResult {
         ScrapeResult::unsupported()
     }
 }

@@ -10,6 +10,8 @@ pub enum Error {
     ReadConfig(io::Error),
     #[error("Failed to parse configuration, {0}")]
     InvalidConfig(toml::de::Error),
+    #[error("Failed to initialize HTTP client")]
+    Client(#[from] reqwest::Error),
     #[error(transparent)]
     Browser(#[from] BrowserError),
 }

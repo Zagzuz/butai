@@ -1,7 +1,7 @@
 macro_rules! define_scrapers {
     ($($ty:ident => $id:literal),* $(,)?) => {
         use common::{
-            scraper::{Scraper, ApiScraper, JsScraper, HtmlScraper, ScrapeResult},
+            scraper::{Scraper, ApiScraper, JsScraper, HtmlScraper, ScrapeResult, Document},
             venue::Venue,
         };
 
@@ -16,13 +16,19 @@ macro_rules! define_scrapers {
         }
 
         impl AnyScraper {
-            pub async fn scrape(&self, venue: &Venue, kind: $crate::site::ScraperKind) -> ScrapeResult {
+            pub fn schedule_url(&self, venue: &Venue) -> url::Url {
+                match self {
+                    $(Self::$ty(s) => s.schedule_url(venue),)*
+                }
+            }
+
+            pub async fn scrape(&self, venue: &Venue, kind: $crate::site::ScraperKind, document: &Document) -> ScrapeResult {
                 use $crate::site::ScraperKind;
                 match self {
                     $(Self::$ty(s) => match kind {
-                        ScraperKind::Ghost => s.scrape_api(venue).await,
-                        ScraperKind::Script => s.scrape_html(venue).await,
-                        ScraperKind::Scout => s.scrape_js(venue).await,
+                        ScraperKind::Ghost => s.scrape_api(venue, document).await,
+                        ScraperKind::Script => s.scrape_html(venue, document).await,
+                        ScraperKind::Scout => s.scrape_js(venue, document).await,
                     },)*
                 }
             }

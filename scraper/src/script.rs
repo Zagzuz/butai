@@ -3,14 +3,19 @@ use std::{
     sync::LazyLock,
 };
 
-use chrono::{Datelike, FixedOffset, NaiveDate, NaiveTime, Utc};
-use common::scraper::{EventsByDate, HtmlScraper, ScrapeResult, ScrapedEvent, ScrapedSchedule};
+use chromiumoxide::cdp::browser_protocol::network::{
+    EmulateNetworkConditionsByRuleParams, NetworkConditions,
+};
+use chrono::{NaiveDate, NaiveTime};
+use common::scraper::{
+    Document, EventsByDate, HtmlScraper, ScrapeResult, ScrapedEvent, ScrapedSchedule,
+};
 use common::venue::Venue;
 use html_scraper::{ElementRef, Html, Node, Selector};
 use regex::Regex;
-use reqwest::Url;
 use tonic::async_trait;
-use tracing::{debug, error};
+use tracing::error;
+use url::Url;
 
 use crate::site::{Hanjotei, OrixTheater};
 
@@ -29,30 +34,28 @@ fn selector(css: &str) -> Selector {
 
 #[async_trait]
 impl HtmlScraper for OrixTheater {
-    async fn scrape_html(&self, venue: &Venue) -> ScrapeResult {
-        let jst = FixedOffset::east_opt(9 * 3600).unwrap();
-        let now = Utc::now().with_timezone(&jst);
-        let mut url = venue.schedule_url.clone();
-        url.query_pairs_mut()
-            .append_pair("yearId", &now.year().to_string())
-            .append_pair("monthId", &now.month().to_string());
-        debug!(%url, "Scraping OrixTheater");
-        let page = match self.browser.new_page(url.as_str()).await {
-            Ok(page) => page,
-            Err(err) => {
-                error!(%err, "Failed to open OrixTheater page");
-                return ScrapeResult::Error;
-            }
+    async fn scrape_html(&self, venue: &Venue, document: &Document) -> ScrapeResult {
+        let Ok(page) = self.browser.new_page("about:blank").await else {
+            error!("Failed to open OrixTheater page");
+            return ScrapeResult::Error;
         };
-
-        let source = async { page.wait_for_navigation().await?.content().await }.await;
-        if let Err(err) = page.close().await {
-            error!(%err, "Failed to close OrixTheater page");
+        let source = async {
+            page.set_user_agent(document.user_agent).await?;
+            page.execute(EmulateNetworkConditionsByRuleParams::new(
+                true,
+                vec![NetworkConditions::new("", 0., -1., -1.)],
+            ))
+            .await?;
+            page.set_content(&document.html).await?.content().await
+        }
+        .await;
+        if page.close().await.is_err() {
+            error!("Failed to close OrixTheater page");
         }
         match source {
-            Ok(source) => parse_orix_schedule(&source, &url, &venue.id),
-            Err(err) => {
-                error!(%err, "Failed to load OrixTheater schedule");
+            Ok(source) => parse_orix_schedule(&source, &document.url, &venue.id),
+            Err(_) => {
+                error!("Failed to render OrixTheater schedule");
                 ScrapeResult::Error
             }
         }

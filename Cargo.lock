@@ -403,6 +403,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "crab-robots"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9957564971cae21dd0c5b71c1f245bf886da2dfe38d4b97ad1452ab91b69651f"
+
+[[package]]
 name = "crypto-common"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -523,8 +529,10 @@ dependencies = [
  "chromiumoxide",
  "clap",
  "common",
+ "crab-robots",
  "futures",
  "humantime",
+ "reqwest",
  "scraper 0.1.0",
  "serde",
  "slotmap",
@@ -1942,10 +1950,10 @@ dependencies = [
  "chrono",
  "common",
  "regex",
- "reqwest",
  "scraper 0.23.1",
  "tonic",
  "tracing",
+ "url",
 ]
 
 [[package]]

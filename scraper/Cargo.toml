@@ -5,7 +5,7 @@ edition = "2024"
 description = "Site scrapers implementations"
 
 [features]
-html = ["reqwest", "chrono", "html-scraper", "regex"]
+html = ["url", "chrono", "html-scraper", "regex"]
 grpc = []
 api = []
 
@@ -20,4 +20,4 @@ tracing.workspace = true
 chrono = { version = "0.4.44", features = ["clock"], default-features = false, optional = true }
 html-scraper = { package = "scraper", version = "0.23.1", optional = true }
 regex = { version = "1", optional = true }
-reqwest = { version = "0.13.4", optional = true }
+url = { version = "2.5.8", optional = true }

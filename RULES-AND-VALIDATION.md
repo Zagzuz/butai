@@ -75,6 +75,7 @@ From `scout/` run
 bun install --frozen-lockfile
 bun run generate
 bun run typecheck
+bun test
 bun run build
 ```
 

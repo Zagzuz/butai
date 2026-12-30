@@ -17,6 +17,7 @@ use crate::{
     config::{Config, SiteKey},
     consts::VERSION,
     error::Error,
+    fetch::Fetcher,
     opts::Opts,
     scraper::ScraperMap,
     site::ScraperKind,
@@ -43,6 +44,7 @@ impl Engine {
         );
         info!("Configuration loaded, {} websites in total", config.sites.len());
 
+        let fetcher = Arc::new(Fetcher::new(config.sites.values())?);
         let scout_uri = opts.scout_uri();
         let mut browser_handle = BrowserHandle::new(opts.browser).await?;
         let browser = browser_handle.browser();
@@ -51,7 +53,11 @@ impl Engine {
 
         // TODO: serve metrics
 
-        let worker = Worker { config, scrapers };
+        let worker = Worker {
+            config,
+            scrapers,
+            fetcher,
+        };
 
         'l: {
             info!("Butai Engine started");
@@ -116,6 +122,7 @@ impl Engine {
 struct Worker {
     config: Arc<Config>,
     scrapers: Arc<ScraperMap>,
+    fetcher: Arc<Fetcher>,
 }
 
 impl Worker {
@@ -132,12 +139,25 @@ impl Worker {
             warn!(%url, "Unsupported website, skipping...");
             return;
         };
+        // Authorize and fetch once. No fallback can retry a refused page or
+        // navigate to a different URL behind the engine's back.
+        let document = match self
+            .fetcher
+            .schedule(venue, scraper.schedule_url(venue))
+            .await
+        {
+            Ok(document) => document,
+            Err(reason) => {
+                warn!(venue = %venue.id, ?reason, "Skipping schedule");
+                return;
+            }
+        };
         let mut hints = self.config.hints.read().await[key];
         let mut kind = hints.scraper.unwrap_or(ScraperKind::Ghost);
 
         loop {
             debug!(%url, ?kind, ?hints, "Attempting scraping...");
-            let scrape_result = scraper.scrape(venue, kind).await;
+            let scrape_result = scraper.scrape(venue, kind, &document).await;
 
             match scrape_result {
                 ScrapeResult::Ok(data) => {
@@ -167,5 +187,49 @@ impl Worker {
         }
 
         self.config.hints.write().await.insert(key, hints);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use scraper::site::Hanjotei;
+    use tokio::net::TcpListener;
+
+    use super::*;
+    use crate::{
+        scraper::AnyScraper,
+        test_http::{check_requests, response, server},
+    };
+
+    #[tokio::test]
+    async fn blocked_schedule_never_reaches_scout_or_mutates_hints() {
+        let (site, requests) = server(vec![response(200, "User-agent: *\nDisallow: /shows")]).await;
+        let rpc = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
+        let (key, venue) = config
+            .sites
+            .iter_mut()
+            .find(|(_, v)| v.id == "hanjotei")
+            .unwrap();
+        venue.official_url = site.official_url;
+        venue.schedule_url = site.schedule_url;
+        config.hints.get_mut()[key].scraper = Some(ScraperKind::Script);
+        config.hints.get_mut()[key].stable_count = 42;
+        let scout = ButaiScoutClient::new(
+            Channel::from_shared(format!("http://{}", rpc.local_addr().unwrap()))
+                .unwrap()
+                .connect_lazy(),
+        );
+        let worker = Worker {
+            fetcher: Arc::new(Fetcher::new(config.sites.values()).unwrap()),
+            config: Arc::new(config),
+            scrapers: Arc::new([("hanjotei", AnyScraper::Hanjotei(Hanjotei { scout }))].into()),
+        };
+        tokio::select! {
+            _ = rpc.accept() => panic!("unexpected Scout fallback"),
+            _ = worker.clone().run(key) => {}
+        }
+        check_requests(requests, &["/robots.txt"]);
+        assert_eq!(worker.config.hints.read().await[key].stable_count, 42);
     }
 }

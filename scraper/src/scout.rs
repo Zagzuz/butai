@@ -8,12 +8,19 @@ impl JsScraper for OrixTheater {}
 
 #[async_trait]
 impl JsScraper for Hanjotei {
-    async fn scrape_js(&self, _venue: &common::venue::Venue) -> ScrapeResult {
+    async fn scrape_js(
+        &self,
+        _venue: &common::venue::Venue,
+        document: &common::scraper::Document,
+    ) -> ScrapeResult {
         match self
             .scout
             .clone()
             .scraping(ScrapeRequest {
                 site: Site::Hanjotei as i32,
+                url: document.url.to_string(),
+                html: document.html.clone(),
+                user_agent: document.user_agent.to_owned(),
             })
             .await
         {

@@ -10,6 +10,18 @@ pub struct OrixTheater {
 impl Scraper for OrixTheater {
     type Context = ScraperContext;
 
+    #[cfg(feature = "html")]
+    fn schedule_url(&self, venue: &common::venue::Venue) -> url::Url {
+        use chrono::{Datelike, FixedOffset, Utc};
+        let jst = FixedOffset::east_opt(9 * 3600).unwrap();
+        let now = Utc::now().with_timezone(&jst);
+        let mut url = venue.schedule_url.clone();
+        url.query_pairs_mut()
+            .append_pair("yearId", &now.year().to_string())
+            .append_pair("monthId", &now.month().to_string());
+        url
+    }
+
     fn new(_context: &Self::Context) -> Self {
         Self {
             #[cfg(feature = "html")]

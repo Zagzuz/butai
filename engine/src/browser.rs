@@ -32,7 +32,14 @@ impl BrowserHandle {
     pub async fn new(opts: BrowserOpts) -> Result<Self, BrowserError> {
         let token = CancellationToken::new();
 
-        let mut builder = BrowserConfig::builder().new_headless_mode();
+        // Chromium only renders documents supplied by the engine.
+        let mut builder = BrowserConfig::builder()
+            .new_headless_mode()
+            .incognito()
+            .arg(("user-agent", crate::consts::USER_AGENT))
+            .arg(("host-resolver-rules", "MAP * ~NOTFOUND"))
+            .arg(("proxy-server", "http://127.0.0.1:0"))
+            .arg(("proxy-bypass-list", "<-loopback>"));
         if let Some(path) = opts.chrome_path {
             builder = builder.chrome_executable(path);
         }
@@ -110,4 +117,56 @@ pub enum BrowserError {
     Build(String),
     #[error("Browser failed to launch, err = {0}")]
     Launch(CdpError),
+}
+
+#[cfg(test)]
+mod tests {
+    use common::scraper::{Document, HtmlScraper, ScrapeResult};
+    use scraper::site::OrixTheater;
+    use tokio::net::TcpListener;
+
+    use super::*;
+    use crate::{config::Config, consts::USER_AGENT};
+
+    #[tokio::test]
+    #[ignore = "requires a local Chromium executable"]
+    async fn orix_renders_offline_with_engine_identity() {
+        let config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
+        let venue = config
+            .sites
+            .values()
+            .find(|site| site.id == "orix-theater")
+            .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let document = Document {
+            url: "https://sample.invalid/shows".parse().unwrap(),
+            user_agent: USER_AGENT,
+            html: format!(
+                r#"
+                <div class="event-content"><p class="artist"></p>
+                <table><tr><th>公演日時</th><td>2032年1月1日</td></tr></table></div>
+                <script>document.querySelector('.artist').textContent = navigator.userAgent;</script>
+                <img src="http://{}/must-not-load">"#,
+                listener.local_addr().unwrap()
+            ),
+        };
+        let handle = BrowserHandle::new(BrowserOpts::parse_from(["test"]))
+            .await
+            .unwrap();
+        let result = OrixTheater {
+            browser: handle.browser(),
+        }
+        .scrape_html(venue, &document)
+        .await;
+        handle.cancel().await;
+        let ScrapeResult::Ok(schedule) = result else {
+            panic!("render failed")
+        };
+        assert_eq!(schedule.events_by_date[0].events[0].name, USER_AGENT);
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(100), listener.accept())
+                .await
+                .is_err()
+        );
+    }
 }

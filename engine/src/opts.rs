@@ -7,7 +7,7 @@ use url::Host;
 use crate::{browser::BrowserOpts, log::LogOpts};
 
 const DEFAULT_SCOUT_SCHEME: &str = "http";
-const DEFAULT_SCOUT_HOST: &str = "localhost";
+const DEFAULT_SCOUT_HOST: &str = "127.0.0.1";
 const DEFAULT_SCOUT_PORT: u16 = 50051;
 
 #[derive(Parser, Debug)]
@@ -85,7 +85,7 @@ mod tests {
     fn scout_uri_uses_defaults() {
         let opts = Opts::try_parse_from(["engine"]).unwrap();
 
-        assert_eq!(opts.scout_uri().to_string(), "http://localhost:50051/");
+        assert_eq!(opts.scout_uri().to_string(), "http://127.0.0.1:50051/");
     }
 
     #[test]

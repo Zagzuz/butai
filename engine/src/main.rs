@@ -7,12 +7,16 @@ mod config;
 mod consts;
 mod engine;
 mod error;
+mod fetch;
 mod limiter;
 mod log;
 mod macros;
 mod opts;
+mod robots;
 mod scraper;
 mod site;
+#[cfg(test)]
+mod test_http;
 mod utils;
 
 fn main() {

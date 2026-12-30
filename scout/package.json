@@ -19,6 +19,7 @@
     "generate": "mkdir -p compiled_proto && protoc --ts_proto_out=compiled_proto --ts_proto_opt=outputServices=nice-grpc,outputServices=generic-definitions,esModuleInterop=true,outputClientImpl=false,useExactTypes=false -I ../protocol/protobufs ../protocol/protobufs/scout.proto",
     "typecheck": "tsc --noEmit",
     "build": "bun build server.ts --target=bun --packages=external --outdir=dist",
-    "start": "bun server.ts"
+    "start": "bun server.ts",
+    "start:node": "bun run build && node dist/server.js"
   }
 }

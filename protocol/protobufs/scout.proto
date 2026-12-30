@@ -13,6 +13,10 @@ enum Site {
 
 message ScrapeRequest {
   Site site = 1;
+  // Render the engine's checked document offline. Never fetch this URL.
+  string url = 2;
+  string html = 3;
+  string user_agent = 4;
 }
 
 message ScrapeResponse {

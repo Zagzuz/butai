@@ -1,34 +1,19 @@
 import {createServer, type Server} from 'nice-grpc';
-import {type ButaiScoutServiceImplementation, ButaiScoutDefinition, ScrapeError, ScrapeRequest, ScrapeResponse} from './compiled_proto/scout';
+import {ButaiScoutDefinition, ScrapeError, type ScrapeRequest, type ScrapeResponse} from './compiled_proto/scout';
 import {sites} from './sites';
 
-const scoutPort = process.env.BUTAI_SCOUT_PORT ?? '50051';
-
-const impl: ButaiScoutServiceImplementation = {
-    async scraping(request: ScrapeRequest): Promise<ScrapeResponse> {
-        const handler = sites[request.site];
-
-        if (!handler) {
-            return {
-                unsupported: {}
-            };
-        }
-
-        try {
-            const data = await handler.scrape();
-            return {
-                success: {}
-            };
-        } catch (err) {
-            return {
-                error: ScrapeError.ParseFailure
-            };
-        }
+export async function scraping(request: ScrapeRequest): Promise<ScrapeResponse> {
+    const handler = sites[request.site];
+    if (!handler) {
+        return {unsupported: {}};
     }
-};
-
-const server = createServer();
-server.add(ButaiScoutDefinition, impl);
+    try {
+        await handler.scrape(request);
+        return {success: {}};
+    } catch {
+        return {error: ScrapeError.ParseFailure};
+    }
+}
 
 async function waitForShutdown(server: Server) {
     await new Promise<void>(resolve => {
@@ -39,6 +24,11 @@ async function waitForShutdown(server: Server) {
     await server.shutdown();
 }
 
-await server.listen(`0.0.0.0:${scoutPort}`);
-console.log(`Server is listening on ${scoutPort}`);
-await waitForShutdown(server);
+if (import.meta.main) {
+    const server = createServer();
+    server.add(ButaiScoutDefinition, {scraping});
+    const address = `127.0.0.1:${process.env.BUTAI_SCOUT_PORT ?? '50051'}`;
+    await server.listen(address);
+    console.log(`Server is listening on ${address}`);
+    await waitForShutdown(server);
+}
