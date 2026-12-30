@@ -10,6 +10,28 @@ fulfills the first navigation offline with the engine's HTML and blocks
 other requests. A failed navigation returns a scrape error. The handler
 does not yet extract events.
 
+## Controlled public schedules
+
+The four Yoshimoto halls are **disabled** after the shared host refused
+robots.txt. See the [browser review](../PROJECT-STATE.md#yoshimoto-browser-review).
+Ordinary exports need no Scout service while these venues are off.
+
+The separate `Render` stream starts with the engine's checked document.
+Scout fulfills the first navigation once under the original URL. Chromium
+runs the page's own JavaScript with a restricted content security policy,
+a fresh context, no service workers and the engine's User-Agent. Only the
+reviewed stylesheet and six scripts from that hall and one page-initiated
+OPTIONS and GET on the shared feed origin are eligible. Images, media,
+fonts, frames, analytics, ads, other navigations and redirects are denied.
+
+Chromium's Fetch domain pauses requests, including CORS preflights. Scout
+sends the target URL to the engine for robots and rate checks. It waits
+for a permit before continuing the original request and reports the HTTP
+status before asking for another permit. The engine never sends the
+browser request itself. Never record page content, request headers, URLs
+with queries or response bodies in diagnostics. Only bounded facts from
+visible schedule fields may be returned as listings.
+
 ## Build and test
 
 With Bun and `protoc` (including the standard protobuf headers) on PATH,
@@ -22,6 +44,10 @@ bun run typecheck
 bun test
 bun run build
 ```
+
+With Node and Chrome installed, `bun run smoke` also checks a synthetic
+JavaScript-rendered schedule, a denied resource and a block page in an
+offline browser context.
 
 Generation reads `../protocol/protobufs/scout.proto`. Bun puts the local
 `ts-proto` plugin on PATH. Its `useExactTypes=false` setting matches the

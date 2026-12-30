@@ -41,7 +41,7 @@ schedule_url = "https://kobe-kirakukan.jp/performances/"
 coverage = "partial"
 fetch_enabled = true
 
-# Four Yoshimoto halls pending permission review and public-page Scout support.
+# Pins only. The shared feed host refused robots.txt (HTTP 403).
 [[sites]]
 id = "ngk"
 name_ja = "なんばグランド花月"

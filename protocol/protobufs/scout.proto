@@ -5,10 +5,14 @@ package scout;
 
 service ButaiScout {
   rpc Scraping(ScrapeRequest) returns (ScrapeResponse);
+  // One document, then one permit per paused browser request. The
+  // engine holds the host lock from authorization through status.
+  rpc Render(stream RenderCommand) returns (stream RenderUpdate);
 }
 
 enum Site {
   Hanjotei = 0;
+  Yoshimoto = 1;
 }
 
 message ScrapeRequest {
@@ -33,3 +37,30 @@ enum ScrapeError {
 }
 
 message ScrapeInfo {}
+
+message RenderCommand {
+  oneof kind {
+    ScrapeRequest document = 1;
+    google.protobuf.Empty permit = 2;
+  }
+}
+
+message RenderUpdate {
+  oneof kind {
+    // No headers, payloads or browser credentials cross this boundary.
+    string resource_url = 1;
+    uint32 status = 2;
+    RenderedSchedule schedule = 3;
+    google.protobuf.Empty blocked = 4;
+  }
+}
+
+message RenderedSchedule {
+  repeated Performance shows = 1;
+}
+
+message Performance {
+  string date = 1;
+  string time = 2;
+  string title = 3;
+}

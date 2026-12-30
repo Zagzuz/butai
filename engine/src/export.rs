@@ -74,16 +74,30 @@ impl Event {
     }
 }
 
+pub(crate) fn tokyo_date(instant: DateTime<Utc>) -> NaiveDate {
+    instant
+        .with_timezone(&FixedOffset::east_opt(9 * 3600).unwrap())
+        .date_naive()
+}
+
 impl Snapshot {
+    pub(crate) fn attempted_on(&self, venue: &Venue, day: NaiveDate) -> bool {
+        tokyo_date(self.generated_at) == day
+            && self.venues.iter().any(|old| {
+                old.venue.id == venue.id
+                    && old.venue.allows_fetch()
+                    && old.venue.schedule_url == venue.schedule_url
+                    && matches!(old.status, Status::Fresh | Status::Stale | Status::Blocked)
+            })
+    }
+
     pub fn build(
         outcomes: Vec<(&Venue, Outcome)>,
         previous: Option<Self>,
         mut manual: ManualEvents,
         generated_at: DateTime<Utc>,
     ) -> Self {
-        let today = generated_at
-            .with_timezone(&FixedOffset::east_opt(9 * 3600).unwrap())
-            .date_naive();
+        let today = tokyo_date(generated_at);
         let mut prior = HashMap::new();
         let mut retained = HashMap::<String, Vec<Event>>::new();
         if let Some(snapshot) = previous {
@@ -116,14 +130,14 @@ impl Snapshot {
             let old = prior.remove(&venue.id);
             match outcome {
                 Outcome::Blocked => state.status = Status::Blocked,
-                Outcome::Failed | Outcome::Disabled
+                Outcome::Failed | Outcome::Reuse | Outcome::Disabled
                     if old.as_ref().is_some_and(|s| s.status == Status::Blocked) =>
                 {
                     // Only an authorized success can lift a previous refusal.
                     state.status = Status::Blocked;
                 }
                 Outcome::Disabled => {}
-                Outcome::Failed => {
+                Outcome::Failed | Outcome::Reuse => {
                     state.status = Status::Stale;
                     if let Some(old) = old
                         && matches!(old.status, Status::Fresh | Status::Stale)
@@ -132,6 +146,9 @@ impl Snapshot {
                         && old.venue.official_url == venue.official_url
                         && venue_source(venue, &old.source_url)
                     {
+                        if matches!(outcome, Outcome::Reuse) {
+                            state.status = old.status;
+                        }
                         state.last_success_at = old.last_success_at;
                         state.source_url = old.source_url;
                         if let Some(rows) = retained.remove(&venue.id) {

@@ -252,6 +252,44 @@ fn confirmed_empty_replaces_events_and_removal_drops_the_pin() {
 }
 
 #[test]
+fn repeat_browser_exports_reuse_todays_attempt_without_refreshing_facts() {
+    let site = venue("https://a.invalid/");
+    let now = midnight();
+    let day = tokyo_date(now);
+    let mut old = Snapshot::build(
+        vec![(&site, shows(&site, "見本"))],
+        None,
+        ManualEvents::default(),
+        now,
+    );
+    assert!(old.attempted_on(&site, day));
+    let count = old.events.len();
+    old = Snapshot::build(
+        vec![(&site, Outcome::Reuse)],
+        Some(old),
+        ManualEvents::default(),
+        now + TimeDelta::hours(1),
+    );
+    assert_eq!(old.venues[0].status, Status::Fresh);
+    assert_eq!(old.venues[0].last_success_at, Some(now));
+    assert_eq!(old.events.len(), count);
+    old.generated_at = now - TimeDelta::seconds(1);
+    assert!(!old.attempted_on(&site, day));
+    for (outcome, status) in [
+        (Outcome::Failed, Status::Stale),
+        (Outcome::Blocked, Status::Blocked),
+    ] {
+        let old = Snapshot::build(vec![(&site, outcome)], None, ManualEvents::default(), now);
+        assert!(old.attempted_on(&site, day));
+        let latest =
+            Snapshot::build(vec![(&site, Outcome::Reuse)], Some(old), ManualEvents::default(), now);
+        assert_eq!(latest.venues[0].status, status);
+    }
+    let old = Snapshot::build(vec![(&site, Outcome::Disabled)], None, ManualEvents::default(), now);
+    assert!(!old.attempted_on(&site, day));
+}
+
+#[test]
 fn refusal_and_disabled_collection_clear_history_even_after_a_later_failure() {
     let site = venue("https://a.invalid/");
     for (outcome, status) in [

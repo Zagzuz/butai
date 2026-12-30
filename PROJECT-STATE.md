@@ -1,8 +1,9 @@
 # butai project state
 
-Tasks 1–6 are complete locally on `dev`. The supervisor handles pushes
-and hosted CI. Read [the collection and validation rules](RULES-AND-VALIDATION.md)
-before adding a venue.
+Tasks 1–7 are complete locally on `dev` with the Yoshimoto limitation
+below. The supervisor handles pushes and hosted CI. Read the
+[collection and validation rules](RULES-AND-VALIDATION.md) before
+adding a venue.
 
 ## What works now
 
@@ -17,7 +18,9 @@ before adding a venue.
 - The engine defaults to a 24-hour interval. Only enabled browser parsers
   start Chromium. The seven active parsers read the checked HTML directly
   and never navigate or fall back to
-  [Scout](scout/README.md). Its loopback Hanjotei handler is still a stub.
+  [Scout](scout/README.md). Scout has a separate controlled browser
+  path for the four Yoshimoto halls. Those halls are disabled after a
+  robots refusal. The loopback Hanjotei handler is still a stub.
   Runtime hints stay in memory. The static site reads the exported snapshot.
 
 ## Static map
@@ -53,12 +56,13 @@ until public opening. It does not restrict access.
 - The header shows the export time. Stale listings show a warning with
   the last successful collection time if known. Check 出典 before visiting.
   Partial and link-only venues carry the incomplete information notice.
-- The 2026-12-31 Tokyo export had 19 venues and 622 listings, including
-  two manual 笑亭 shows. All seven active scrapes succeeded. The local
-  review checked marker spacing at 15 widths from 320 to 1920 pixels.
-  At 1440 × 930 and 390 × 844 all ten Osaka venues shared one pin.
-  The review used catalog coordinates, synthetic listings and offline tiles.
-  CI checks pin clearance on the synthetic build in Chrome.
+- The 2026-12-31 07:26 Tokyo export had 18 venues and 622 listings.
+  Seven HTML scrapes supplied 620 and 笑亭 supplied two manual events.
+  All four Yoshimoto venues had status `blocked` and zero listings.
+  An offline Chrome review at widths of 320, 390 and 1440 pixels checked
+  all 18 venues, the four hall links and the absence of 元町映画館.
+  All 33 opening labels fit on one line. Five untimed cinema listings
+  retained 未定. CI checks pin clearance on the synthetic build in Chrome.
   See [validation](RULES-AND-VALIDATION.md).
 
 ## Daily export
@@ -187,10 +191,9 @@ Collection requires `fetch_enabled = true`, a registered parser and coverage
 other than `link_only`. Omitted flags default to off. Keep coverage
 `partial` until completeness is established. Automatic fetching is off for 11 venues.
 
-- The four Yoshimoto halls (NGK, よしもと漫才劇場, 森ノ宮よしもと漫才劇場
-  and よしもとお笑い森ノ宮劇場) are disabled pending terms and permission
-  review. A later Scout task will open their public pages in the browser
-  under the engine's request policy. Never extract or reuse API keys.
+- なんばグランド花月, よしもと漫才劇場, 森ノ宮よしもと漫才劇場 and
+  よしもとお笑い森ノ宮劇場 remain pins with official links. Keep
+  `fetch_enabled = false` for all four. See the browser review below.
 - シネマ神戸 and パルシネマしんこうえん are link-only because their
   timetables are images. Respect Cinema Kobe's five-second delay if that
   changes. シネ・ヌーヴォ is provisionally link-only. Its site failed to
@@ -207,20 +210,53 @@ other than `link_only`. Omitted flags default to off. Keep coverage
   of the [Ekiten map link](https://www.ekiten.jp/shop_45170696/info/2312010/).
   The supervisor verified the account and supplies the weekly manual facts.
 
+## Yoshimoto browser review
+
+The supplied terms review identified ticket and attendance terms and
+recommended asking permission. No permission was obtained or requested.
+The 2026-12-31 export temporarily enabled the four halls. Each hall's
+robots.txt allowed the public schedule. The engine fetched each schedule
+once. Scout opened each checked document in Chromium and loaded one
+stylesheet and six scripts per hall. Each page then initiated a request to
+`feed-api.yoshimoto.co.jp`. **That host returned HTTP 403 for robots.txt.**
+The engine shared the refusal across all four workers. No preflight or
+data request went to the feed. The snapshot records `fetch_enabled = true`
+and `status = "blocked"` for those attempts. The catalog now disables
+all four to prevent further requests.
+
+Keep the pins and links. Reconsider only after a policy or permission
+review and a robots policy that allows collection. The populated schedule
+markup could not be inspected. The reader for visible titles, dates and
+開演 times has synthetic coverage only. Verify it on a permitted public
+render before enabling regular collection. A blank calendar cannot
+confirm an empty month. Never extract credentials or call the feed directly.
+
 ## Fetch policy
 
 The engine fetches the schedule once before trying scrapers. HTTP uses
 `butai/<version> (+https://github.com/Zagzuz/butai)` with the engine's
-package version. Both browsers use that identity and render the checked
-document offline. Fallback reuses it. A refused or failed fetch ends the
-attempt for that venue. External scripts, images and other subresources
-cannot load. Pages requiring additional requests need a separate review.
+package version. Both browsers use that identity. Orix and the Hanjotei
+stub still render offline. Fallback reuses the checked document. A refused
+or failed fetch ends the attempt for that venue.
 
+- The [controlled Scout path](scout/README.md) accepts only the four
+  configured Yoshimoto schedules over loopback. When enabled, repeat
+  exports using the same snapshot reuse that Tokyo day's attempt,
+  including failures. The long-running loop tracks the day in memory.
+  Use one engine and the same output file. Separate output files and
+  restarts of the in-memory loop do not share attempt history.
+- All browser resource requests start paused. Scout admits at most seven
+  distinct same-origin static assets and a single browser-initiated
+  preflight and GET to the shared dependency. The engine checks each
+  path and query against robots and holds the host lock through response
+  status. The cooldown also covers RPC latency. Browser document and
+  resource redirects are rejected. There is no fallback on this path.
 - Skip disabled venues and block `link_only` origins before any request,
   including robots.txt. Exclude X, Twitter, t.co, sboticket.net and all
-  their subdomains. Accept up to five page redirects within the venue's configured
-  origins. Check each target's path and query against its own robots
-  policy. Reject loops, HTTPS downgrades and unrelated origins.
+  their subdomains. The ordinary fetcher allows up to five page redirects
+  within the venue's configured origins. Check each target's path and
+  query against its own robots policy. Reject loops, HTTPS downgrades
+  and unrelated origins.
 - Cache robots.txt by scheme, host and port for one hour in memory.
   A valid 200 response supplies rules. Empty rules, 404 and 410 mean no
   robots restrictions. Other statuses, including redirects, 401, 403,
@@ -233,7 +269,8 @@ cannot load. Pages requiring additional requests need a separate review.
   including fractional seconds and wildcard groups. Defer waits over
   a minute to a later run. Treat delays outside 0–86,400 seconds as
   invalid. Run a single engine instance since limits are process-local.
-- Requests time out after 20 seconds. Accept up to 512 KiB of UTF-8
+- Engine requests and browser response headers time out after 20 seconds.
+  Scout limits rendering to 120 seconds. Accept up to 512 KiB of UTF-8
   robots.txt and 2 MiB of UTF-8 schedule HTML. Keep documents transient.
   The local tests use synthetic HTML and loopback servers.
 
@@ -249,6 +286,9 @@ cannot load. Pages requiring additional requests need a separate review.
    filters, source links, coverage notices and stale warnings.
 6. **Done locally.** Add five plain cinema parsers, enable four and
    improve map marker spacing on desktop and mobile.
-7. **Next.** Start a private test
-   for Ruslan and friends. Use `noindex` until public opening. Remove any
-   venue and its listings immediately if it objects.
+7. **Done locally.** Add controlled browser rendering, retain four
+   Yoshimoto pins after a robots refusal, distinguish cinema openings
+   and remove 元町映画館 pending linking permission.
+8. **Next.** Start a private test for Ruslan and friends. Use `noindex`
+   until public opening. Remove any venue and its listings immediately
+   if it objects.

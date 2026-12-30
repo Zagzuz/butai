@@ -28,8 +28,12 @@ impl Limiter {
             sleep_until(next).await;
         }
         // Count even a failed or cancelled send.
-        self.last = Some(Instant::now());
+        self.mark_now();
         true
+    }
+
+    pub fn mark_now(&mut self) {
+        self.last = Some(Instant::now());
     }
 }
 

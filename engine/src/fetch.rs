@@ -8,7 +8,7 @@ use reqwest::{Client, StatusCode, header, redirect, retry};
 use tokio::{sync::Mutex, time::Instant};
 use url::{Origin, Url};
 
-use crate::{consts::USER_AGENT, limiter::Limiter, robots::Policy};
+use crate::{consts::USER_AGENT, limiter::Limiter, robots::Policy, yoshimoto};
 
 const ROBOTS_LIMIT: usize = 512 * 1024;
 const PAGE_LIMIT: usize = 2 * 1024 * 1024;
@@ -91,6 +91,9 @@ impl Fetcher {
                     hosts.entry(hostname(url).to_owned()).or_default();
                 }
             }
+            if venue.allows_fetch() && yoshimoto::matches(venue) {
+                hosts.entry(yoshimoto::FEED_HOST.to_owned()).or_default();
+            }
         }
         Ok(Self {
             client,
@@ -100,16 +103,53 @@ impl Fetcher {
     }
 
     fn host(&self, venue: &Venue, url: &Url) -> Result<&Mutex<Host>, Stop> {
-        let origin = url.origin();
+        if url.origin() != venue.schedule_url.origin()
+            && url.origin() != venue.official_url.origin()
+        {
+            return Err(Stop::Forbidden);
+        }
+        self.allowed_host(venue, url)
+    }
+
+    fn allowed_host(&self, venue: &Venue, url: &Url) -> Result<&Mutex<Host>, Stop> {
         if !venue.allows_fetch()
             || !url.username().is_empty()
             || url.password().is_some()
-            || self.link_only.contains(&origin)
-            || (origin != venue.schedule_url.origin() && origin != venue.official_url.origin())
+            || self.link_only.contains(&url.origin())
         {
             return Err(Stop::Forbidden);
         }
         self.hosts.get(hostname(url)).ok_or(Stop::Forbidden)
+    }
+
+    fn browser_host(&self, venue: &Venue, url: &Url) -> Result<&Mutex<Host>, Stop> {
+        if !yoshimoto::matches(venue) || !yoshimoto::resource_origin(venue, url) {
+            return Err(Stop::Forbidden);
+        }
+        self.allowed_host(venue, url)
+    }
+
+    /// Chromium sends the original paused request. Never recreate it in reqwest.
+    pub async fn browser_permit(
+        &self,
+        venue: &Venue,
+        url: &Url,
+    ) -> Result<BrowserPermit<'_>, Stop> {
+        let host = self.browser_host(venue, url)?;
+        Self::admit_browser(&self.client, host, url).await
+    }
+
+    async fn admit_browser<'a>(
+        client: &Client,
+        host: &'a Mutex<Host>,
+        url: &Url,
+    ) -> Result<BrowserPermit<'a>, Stop> {
+        let mut host = host.lock().await;
+        host.authorize(client, url).await?;
+        if !host.limiter.admit().await {
+            return Err(Stop::Deferred);
+        }
+        Ok(BrowserPermit(host))
     }
 
     pub async fn schedule(&self, venue: &Venue, mut url: Url) -> Result<Document, Stop> {
@@ -131,12 +171,24 @@ impl Fetcher {
                         .and_then(|value| value.to_str().ok())
                         .and_then(|location| url.join(location).ok())
                         .ok_or(Stop::Redirect)?;
-                    if url.scheme() == "https" && next.scheme() != "https" {
+                    if yoshimoto::matches(venue)
+                        || (url.scheme() == "https" && next.scheme() != "https")
+                    {
                         return Err(Stop::Forbidden);
                     }
                     url = next;
                 }
                 200 => {
+                    // Offline fulfillment must never discard server restrictions.
+                    if yoshimoto::matches(venue)
+                        && (response.headers().contains_key("content-security-policy")
+                            || response.headers().get_all("x-robots-tag").iter().any(|h| {
+                                let value = h.to_str().unwrap_or("none").to_ascii_lowercase();
+                                value.contains("noindex") || value.contains("none")
+                            }))
+                    {
+                        return Err(Stop::Forbidden);
+                    }
                     if !expected_type(&response, &["text/html", "application/xhtml+xml"]) {
                         return Err(Stop::InvalidBody);
                     }
@@ -158,8 +210,17 @@ impl Fetcher {
     }
 }
 
+pub struct BrowserPermit<'a>(tokio::sync::MutexGuard<'a, Host>);
+
+impl Drop for BrowserPermit<'_> {
+    fn drop(&mut self) {
+        // Include any RPC/Chromium scheduling latency, even on cancellation.
+        self.0.limiter.mark_now();
+    }
+}
+
 impl Host {
-    /// The sole outbound HTTP send, including robots.txt and redirect hops.
+    /// The sole engine HTTP send, including robots.txt and document redirect hops.
     async fn get(&mut self, client: &Client, url: &Url) -> Result<reqwest::Response, Stop> {
         if !self.limiter.admit().await {
             return Err(Stop::Deferred);
@@ -265,6 +326,108 @@ mod tests {
 
     use super::*;
     use crate::test_http::{check_requests, redirect, response, server, venue};
+
+    #[test]
+    fn only_four_reviewed_halls_and_their_dependencies_are_eligible() {
+        let config: crate::config::Config =
+            toml::from_str(include_str!("../../butai.toml")).unwrap();
+        let mut halls = config
+            .sites
+            .values()
+            .filter(|v| yoshimoto::matches(v))
+            .cloned()
+            .collect::<Vec<_>>();
+        assert_eq!(halls.len(), 4);
+        let feed = Url::parse("https://feed-api.yoshimoto.co.jp/synthetic").unwrap();
+        let disabled = Fetcher::new(config.sites.values()).unwrap();
+        for hall in &mut halls {
+            assert!(!hall.allows_fetch());
+            assert!(matches!(disabled.browser_host(hall, &feed), Err(Stop::Forbidden)));
+            hall.fetch_enabled = true;
+            assert!(yoshimoto::resource_origin(hall, &feed));
+            assert!(yoshimoto::resource_origin(
+                hall,
+                &hall.schedule_url.join("/assets/js/schedule.js").unwrap()
+            ));
+        }
+        let enabled = Fetcher::new(halls.iter()).unwrap();
+        for hall in &halls {
+            assert!(enabled.browser_host(hall, &feed).is_ok());
+            assert!(enabled.host(hall, &feed).is_err());
+            assert!(enabled.browser_host(hall, &hall.schedule_url).is_ok());
+        }
+        let mut linked = venue(feed.as_str());
+        linked.coverage = Coverage::LinkOnly;
+        let fetcher = Fetcher::new(halls.iter().chain([&linked])).unwrap();
+        for hall in &halls {
+            for target in [
+                feed.as_str(),
+                "http://feed-api.yoshimoto.co.jp/",
+                "https://feed-api.yoshimoto.co.jp:444/",
+                "https://feed-api.yoshimoto.co.jp.invalid/",
+                "https://example.invalid/",
+                "https://x.com/",
+                "https://sub.sboticket.net/",
+            ] {
+                let url = Url::parse(target).unwrap();
+                assert!(matches!(fetcher.browser_host(hall, &url), Err(Stop::Forbidden)));
+            }
+            for other in &halls {
+                assert_eq!(
+                    yoshimoto::resource_origin(hall, &other.schedule_url),
+                    other.id == hall.id
+                );
+            }
+            let mut changed = hall.clone();
+            changed.schedule_url.set_path("/other/");
+            assert!(!yoshimoto::matches(&changed));
+        }
+    }
+
+    #[tokio::test]
+    async fn browser_admission_shares_robots_and_host_cooldown_with_html() {
+        let (site, requests) = server(vec![
+            response(200, "User-agent: butai\nDisallow: /asset?private\nCrawl-delay: 3.5"),
+            response(200, "public"),
+        ])
+        .await;
+        let fetcher = Fetcher::new([&site].into_iter()).unwrap();
+        let host = fetcher.host(&site, &site.schedule_url).unwrap();
+        let private = site.schedule_url.join("/asset?private").unwrap();
+        let start = Instant::now();
+        assert!(matches!(
+            Fetcher::admit_browser(&fetcher.client, host, &private).await,
+            Err(Stop::Forbidden)
+        ));
+        let public = site.schedule_url.join("/asset?public").unwrap();
+        let permit = Fetcher::admit_browser(&fetcher.client, host, &public)
+            .await
+            .unwrap();
+        assert!(start.elapsed() >= Duration::from_millis(3500));
+        assert!(host.try_lock().is_err());
+        let release = Instant::now();
+        drop(permit);
+        fetcher
+            .schedule(&site, site.schedule_url.clone())
+            .await
+            .unwrap();
+        assert!(release.elapsed() >= Duration::from_millis(3500));
+        // No direct request for either browser URL. The usual UA is checked on the socket.
+        check_requests(requests, &["/robots.txt", "/shows"]);
+    }
+
+    #[tokio::test]
+    async fn browser_workers_share_one_refused_policy_and_never_send_the_resource() {
+        let (site, requests) = server(vec![response(403, "")]).await;
+        let fetcher = Fetcher::new([&site].into_iter()).unwrap();
+        let host = fetcher.host(&site, &site.schedule_url).unwrap();
+        let attempts =
+            (0..4).map(|_| Fetcher::admit_browser(&fetcher.client, host, &site.schedule_url));
+        for result in futures::future::join_all(attempts).await {
+            assert!(matches!(result, Err(Stop::Forbidden)));
+        }
+        check_requests(requests, &["/robots.txt"]);
+    }
 
     #[tokio::test]
     async fn concurrent_workers_share_robots_and_crawl_delay() {

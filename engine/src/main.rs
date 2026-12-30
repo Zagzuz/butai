@@ -19,6 +19,7 @@ mod site;
 #[cfg(test)]
 mod test_http;
 mod utils;
+mod yoshimoto;
 
 fn main() -> std::process::ExitCode {
     let opts = Opts::parse();

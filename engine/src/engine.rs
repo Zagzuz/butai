@@ -25,7 +25,7 @@ use crate::{
     opts::{Command, Opts},
     scraper::{ScraperMap, build_scrapers, needs_browser},
     site::ScraperKind,
-    utils,
+    utils, yoshimoto,
 };
 
 // TODO: move to opts
@@ -51,6 +51,9 @@ impl Engine {
     async fn run(opts: Opts, config: Config) -> Result<(), Error> {
         let fetcher = Fetcher::new(config.sites.values())?;
         let scout = ButaiScoutClient::new(Channel::builder(opts.scout_uri()).connect_lazy());
+        let local_scout =
+            matches!(opts.scout_uri().host(), Some("127.0.0.1" | "[::1]" | "localhost"))
+                .then(|| scout.clone());
         let mut browser = if config.sites.values().any(needs_browser) {
             Some(BrowserHandle::new(opts.browser).await?)
         } else {
@@ -58,6 +61,7 @@ impl Engine {
         };
         let worker = Worker {
             config,
+            local_scout,
             scrapers: build_scrapers(
                 &ScraperContext { scout },
                 browser.as_ref().map(BrowserHandle::browser),
@@ -92,12 +96,15 @@ impl Engine {
     async fn analyze(scrape_interval: Duration, worker: &Worker) {
         let mut i = interval(scrape_interval);
         i.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        let mut last_day = None;
 
         loop {
             i.tick().await;
             info!("Scraping initiated");
 
-            worker.collect().await;
+            let day = crate::export::tokyo_date(chrono::Utc::now());
+            worker.collect(|_| last_day == Some(day)).await;
+            last_day = Some(day);
             info!(
                 "Scraping finished, sleeping for {}...",
                 format_duration(scrape_interval)
@@ -109,6 +116,7 @@ impl Engine {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     Disabled,
+    Reuse,
     Blocked,
     Failed,
     Updated {
@@ -120,6 +128,7 @@ pub(crate) enum Outcome {
 struct Worker {
     config: Config,
     scrapers: ScraperMap,
+    local_scout: Option<ButaiScoutClient<Channel>>,
     fetcher: Fetcher,
 }
 
@@ -140,21 +149,33 @@ impl Worker {
             source,
         };
         let previous = Snapshot::read(&output).map_err(export_error)?;
-        let outcomes = self.collect().await;
+        let today = crate::export::tokyo_date(chrono::Utc::now());
+        let outcomes = self
+            .collect(|venue| {
+                previous
+                    .as_ref()
+                    .is_some_and(|old| old.attempted_on(venue, today))
+            })
+            .await;
         let snapshot = Snapshot::build(outcomes, previous, manual, chrono::Utc::now());
         snapshot.write(&output).map_err(export_error)?;
         info!(path = %output.display(), "Exported schedule");
         Ok(())
     }
 
-    async fn collect(&self) -> Vec<(&Venue, Outcome)> {
+    async fn collect(&self, attempted_today: impl Fn(&Venue) -> bool) -> Vec<(&Venue, Outcome)> {
         // Keep config order regardless of which host answers first.
-        join_all(
-            self.config
-                .sites
-                .iter()
-                .map(|(key, venue)| async move { (venue, self.run(key).await) }),
-        )
+        join_all(self.config.sites.iter().map(|(key, venue)| {
+            let reuse = venue.allows_fetch() && yoshimoto::matches(venue) && attempted_today(venue);
+            async move {
+                let outcome = if reuse {
+                    Outcome::Reuse
+                } else {
+                    self.run(key).await
+                };
+                (venue, outcome)
+            }
+        }))
         .await
     }
 
@@ -164,6 +185,13 @@ impl Worker {
         let venue = &self.config.sites[key];
         if !venue.allows_fetch() {
             return Outcome::Disabled;
+        }
+        if yoshimoto::matches(venue) {
+            let Some(scout) = &self.local_scout else {
+                warn!(venue = %venue.id, "Rendering requires loopback Scout");
+                return Outcome::Failed;
+            };
+            return yoshimoto::collect(venue, &self.fetcher, scout).await;
         }
         let url = &venue.schedule_url;
         let Some(scraper) = self.scrapers.get(venue.id.as_str()) else {
@@ -436,6 +464,7 @@ mod tests {
         let worker = Worker {
             fetcher: Fetcher::new(config.sites.values()).unwrap(),
             config,
+            local_scout: None,
             scrapers: build_scrapers(&ScraperContext { scout }, None),
         };
         let outcome = tokio::select! {
