@@ -8,7 +8,7 @@ pub struct OrixTheater {
 }
 
 impl Scraper for OrixTheater {
-    type Context = ScraperContext;
+    type Context = std::sync::Arc<chromiumoxide::Browser>;
 
     #[cfg(feature = "html")]
     fn schedule_url(&self, venue: &common::venue::Venue) -> url::Url {
@@ -25,7 +25,7 @@ impl Scraper for OrixTheater {
     fn new(_context: &Self::Context) -> Self {
         Self {
             #[cfg(feature = "html")]
-            browser: _context.browser.clone(),
+            browser: _context.clone(),
         }
     }
 }

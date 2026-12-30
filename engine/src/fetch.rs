@@ -32,10 +32,10 @@ struct Host {
 
 struct CachedPolicy {
     expires: Instant,
-    policy: Option<Policy>,
+    policy: Result<Policy, Stop>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
     Forbidden,
     RobotsUnavailable,
@@ -44,6 +44,16 @@ pub enum Stop {
     Transport,
     Deferred,
     InvalidBody,
+}
+
+impl Stop {
+    pub fn is_refusal(self) -> bool {
+        match self {
+            Self::Forbidden => true,
+            Self::Http(status) => matches!(status.as_u16(), 401 | 403 | 451),
+            _ => false,
+        }
+    }
 }
 
 fn hostname(url: &Url) -> &str {
@@ -171,11 +181,11 @@ impl Host {
             let robots = url.join("/robots.txt").map_err(|_| Stop::Forbidden)?;
             let policy = self.load_policy(client, &robots).await;
             let ttl = match &policy {
-                Some(policy) => {
+                Ok(policy) => {
                     self.limiter.respect(policy.delay);
                     POLICY_TTL
                 }
-                None => FAILURE_TTL,
+                Err(_) => FAILURE_TTL,
             };
             self.policies.insert(
                 origin.clone(),
@@ -188,22 +198,29 @@ impl Host {
         let policy = self.policies[&origin]
             .policy
             .as_ref()
-            .ok_or(Stop::RobotsUnavailable)?;
+            .map_err(|&stop| stop)?;
         if !policy.allows(url) {
             return Err(Stop::Forbidden);
         }
         Ok(())
     }
 
-    async fn load_policy(&mut self, client: &Client, robots: &Url) -> Option<Policy> {
-        let response = self.get(client, robots).await.ok()?;
+    async fn load_policy(&mut self, client: &Client, robots: &Url) -> Result<Policy, Stop> {
+        let response = self
+            .get(client, robots)
+            .await
+            .map_err(|_| Stop::RobotsUnavailable)?;
         match response.status() {
-            StatusCode::NOT_FOUND | StatusCode::GONE => Some(Policy::default()),
+            StatusCode::NOT_FOUND | StatusCode::GONE => Ok(Policy::default()),
             StatusCode::OK if expected_type(&response, &["text/plain"]) => {
-                Policy::parse(&read_limited(response, ROBOTS_LIMIT).await.ok()?)
+                let bytes = read_limited(response, ROBOTS_LIMIT)
+                    .await
+                    .map_err(|_| Stop::RobotsUnavailable)?;
+                Policy::parse(&bytes).ok_or(Stop::RobotsUnavailable)
             }
+            status if Stop::Http(status).is_refusal() => Err(Stop::Forbidden),
             // Never follow an unchecked redirect to obtain policy.
-            _ => None,
+            _ => Err(Stop::RobotsUnavailable),
         }
     }
 }
@@ -321,10 +338,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn explicit_access_refusals_are_distinct_from_temporary_failures() {
+        for status in [401, 403, 451] {
+            assert!(Stop::Http(StatusCode::from_u16(status).unwrap()).is_refusal());
+            let (site, requests) = server(vec![response(status, "")]).await;
+            let fetcher = Fetcher::new([&site].into_iter()).unwrap();
+            for _ in 0..2 {
+                assert!(matches!(
+                    fetcher.schedule(&site, site.schedule_url.clone()).await,
+                    Err(Stop::Forbidden)
+                ));
+            }
+            check_requests(requests, &["/robots.txt"]);
+        }
+        for status in [404, 429, 503] {
+            assert!(!Stop::Http(StatusCode::from_u16(status).unwrap()).is_refusal());
+        }
+    }
+
+    #[tokio::test]
     async fn unavailable_robots_cached_without_fallback_or_unchecked_redirects() {
         for reply in [
-            response(401, ""),
-            response(403, ""),
             response(429, ""),
             response(503, ""),
             redirect("/other"),

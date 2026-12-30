@@ -3,18 +3,29 @@ use scraper::site::{Demachiza, Hanjotei, Kirakukan, OrixTheater};
 use crate::macros::define_scrapers;
 
 define_scrapers! {
-    OrixTheater => "orix-theater",
-    Hanjotei => "hanjotei",
-    Kirakukan => "kirakukan",
-    Demachiza => "demachiza",
+    plain {
+        Hanjotei => "hanjotei",
+        Kirakukan => "kirakukan",
+        Demachiza => "demachiza",
+    }
+    browser {
+        OrixTheater => "orix-theater",
+    }
 }
 
-impl AnyScraper {
-    // A failed HTML parse must never turn into a successful empty Scout result.
-    pub fn html_only(&self) -> bool {
-        match self {
-            Self::Hanjotei(_) | Self::Kirakukan(_) | Self::Demachiza(_) => true,
-            Self::OrixTheater(_) => false,
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+
+    #[test]
+    fn only_enabled_browser_scrapers_require_chromium() {
+        let config: Config = toml::from_str(include_str!("../../butai.toml")).unwrap();
+        assert!(!config.sites.values().any(needs_browser));
+        let mut orix = crate::test_http::venue("https://example.invalid/");
+        orix.id = "orix-theater".into();
+        assert!(needs_browser(&orix));
+        orix.fetch_enabled = false;
+        assert!(!needs_browser(&orix));
     }
 }

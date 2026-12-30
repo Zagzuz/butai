@@ -42,7 +42,7 @@ pub(super) struct Opts {
     #[arg(short, long, env = "BUTAI_ENGINE_WORKERS")]
     pub(super) workers: Option<NonZeroUsize>,
     /// Scraping interval
-    #[arg(short, long, default_value = "1h", value_parser = parse_interval)]
+    #[arg(short, long, default_value = "24h", value_parser = parse_interval)]
     pub(super) interval: Duration,
 }
 
@@ -82,10 +82,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn scout_uri_uses_defaults() {
+    fn defaults_to_daily_collection_and_local_scout() {
         let opts = Opts::try_parse_from(["engine"]).unwrap();
 
         assert_eq!(opts.scout_uri().to_string(), "http://127.0.0.1:50051/");
+        assert_eq!(opts.interval, Duration::from_secs(86_400));
     }
 
     #[test]

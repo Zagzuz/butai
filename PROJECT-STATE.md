@@ -14,8 +14,9 @@ before adding a venue. **Next up is task 4**, the daily static JSON pipeline.
   Listings carry the venue ID, performers, program items (演目, or film
   and screening information), and a venue source separate from any
   promoter or ticket link.
-- The three active parsers read the checked HTML directly. The engine
-  still starts Chromium, but these parsers never navigate or fall back to
+- The engine defaults to a 24-hour interval. Only enabled browser parsers
+  start Chromium. The three active parsers read the checked HTML directly
+  and never navigate or fall back to
   [Scout](scout/README.md). Its loopback Hanjotei handler is still a stub.
   Runtime hints stay in memory. There is no schedule persistence or display yet.
 
