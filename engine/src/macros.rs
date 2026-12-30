@@ -1,58 +1,35 @@
 macro_rules! define_scrapers {
-    ($($ty:ty => $url:literal),* $(,)?) => {
-        use common::scraper::{Scraper, ApiScraper, JsScraper, HtmlScraper};
+    ($($ty:ident => $id:literal),* $(,)?) => {
+        use common::{
+            scraper::{Scraper, ApiScraper, JsScraper, HtmlScraper, ScrapeResult},
+            venue::Venue,
+        };
 
-        pub type ScraperMap = std::collections::HashMap<Url, AnyScraper>;
+        pub type ScraperMap = std::collections::HashMap<&'static str, AnyScraper>;
 
         $(static_assertions::assert_impl_all!(
             $ty: Scraper<Context = scraper::context::ScraperContext>, ApiScraper, JsScraper, HtmlScraper
         );)*
 
-        paste::paste! {
-            $(
-                static [<$ty:snake:upper _URL>]: std::sync::LazyLock<Url> =
-                    std::sync::LazyLock::new(|| url::Url::parse($url).expect("invalid scraper url"));
-            )*
+        pub enum AnyScraper {
+            $($ty($ty),)*
+        }
 
-            pub enum AnyScraper {
-                $([<$ty>]($ty),)*
-            }
-
-            impl AnyScraper {
-                pub async fn scrape_html(&self, url: &url::Url) -> common::scraper::ScrapeResult
-                {
-                    match self {
-                        $(Self::[<$ty>](s) if url == &*[<$ty:snake:upper _URL>] => {
-                            s.scrape_html().await
-                        },)*
-                        _ => common::scraper::ScrapeResult::unsupported(),
-                    }
-                }
-
-                pub async fn scrape_js(&self, url: &url::Url) -> common::scraper::ScrapeResult
-                {
-                    match self {
-                        $(Self::[<$ty>](s) if url == &*[<$ty:snake:upper _URL>] => {
-                            s.scrape_js().await
-                        },)*
-                        _ => common::scraper::ScrapeResult::unsupported(),
-                    }
-                }
-
-                pub async fn scrape_api(&self, url: &url::Url) -> common::scraper::ScrapeResult
-                {
-                    match self {
-                        $(Self::[<$ty>](s) if url == &*[<$ty:snake:upper _URL>] => {
-                            s.scrape_api().await
-                        },)*
-                        _ => common::scraper::ScrapeResult::unsupported(),
-                    }
+        impl AnyScraper {
+            pub async fn scrape(&self, venue: &Venue, kind: $crate::site::ScraperKind) -> ScrapeResult {
+                use $crate::site::ScraperKind;
+                match self {
+                    $(Self::$ty(s) => match kind {
+                        ScraperKind::Ghost => s.scrape_api(venue).await,
+                        ScraperKind::Script => s.scrape_html(venue).await,
+                        ScraperKind::Scout => s.scrape_js(venue).await,
+                    },)*
                 }
             }
+        }
 
-            pub fn build_scrapers(ctx: &scraper::context::ScraperContext) -> $crate::scraper::ScraperMap {
-                [$(([<$ty:snake:upper _URL>].clone(), AnyScraper::[<$ty>]($ty::new(ctx))),)*].into()
-            }
+        pub fn build_scrapers(ctx: &scraper::context::ScraperContext) -> ScraperMap {
+            [$(($id, AnyScraper::$ty($ty::new(ctx))),)*].into()
         }
     }
 }

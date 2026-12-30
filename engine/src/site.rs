@@ -46,29 +46,55 @@ fn is_zero(v: &u32) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use common::venue::{Category, Coverage};
     use futures::executor::block_on;
-    use serde::{Deserialize, de::IntoDeserializer};
-    use toml::toml;
-    use url::Url;
 
     use crate::config::Config;
 
+    const CONFIG: &str = include_str!("../../butai.toml");
+
     #[test]
     fn ser_de_config() {
-        let url = Url::parse("https://google.com").unwrap().to_string();
-        let url2 = Url::parse("https://apple.com").unwrap().to_string();
-        let table = toml! {
-            [[sites]]
-            url = url
-            scraper = "ghost"
-            stable_count = 1
-
-            [[sites]]
-            url = url2
-        };
-        let deserializer = table.clone().into_deserializer();
-        let config = Config::deserialize(deserializer).unwrap();
+        let config: Config = toml::from_str(CONFIG).unwrap();
         let snapshot = toml::Value::try_from(block_on(config.snapshot())).unwrap();
-        assert_eq!(snapshot, table.into());
+        assert_eq!(snapshot, CONFIG.parse::<toml::Table>().unwrap().into());
+        let venues: Vec<_> = config.sites.values().collect();
+        assert_eq!(venues.len(), 2);
+        assert_eq!(venues[0].id, "orix-theater");
+        assert_eq!(venues[1].schedule_url.as_str(), "https://www.hanjotei.jp/");
+    }
+
+    #[test]
+    fn validates_venues_and_coverage() {
+        let notice = Some("情報が不完全な場合があります");
+        for (coverage, expected, can_fetch, message) in [
+            ("full", Coverage::Full, true, None),
+            ("partial", Coverage::Partial, true, notice),
+            ("link_only", Coverage::LinkOnly, false, notice),
+        ] {
+            let input = CONFIG
+                .replace("full", coverage)
+                .replace("\"theater\"", "\"cinema\"");
+            let config: Config = toml::from_str(&input).unwrap();
+            let venue = config.sites.values().next().unwrap();
+            assert_eq!(venue.category, Category::Cinema);
+            assert_eq!(venue.coverage, expected);
+            assert_eq!(venue.coverage.allows_fetch(), can_fetch);
+            assert_eq!(venue.coverage.notice(), message);
+        }
+        for (field, invalid) in [
+            ("orix-theater", "hanjotei"),
+            ("orix-theater", " "),
+            ("大阪市", ""),
+            ("34.6785", "91.0"),
+            ("135.4938", "nan"),
+            ("https:", "file:"),
+            ("full", "unknown"),
+        ] {
+            assert!(
+                toml::from_str::<Config>(&CONFIG.replace(field, invalid)).is_err(),
+                "{field}"
+            );
+        }
     }
 }

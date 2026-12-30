@@ -1,4 +1,7 @@
 use async_trait::async_trait;
+use chrono::{NaiveDate, NaiveTime};
+
+use crate::venue::Venue;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScrapeResult {
@@ -20,18 +23,23 @@ pub struct ScrapedSchedule {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventsByDate {
-    pub date: String,
+    /// Calendar date in Asia/Tokyo.
+    pub date: NaiveDate,
     pub events: Vec<ScrapedEvent>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScrapedEvent {
+    pub venue_id: String,
+    pub performers: Vec<String>,
+    /// 演目 in billing order, or film and screening information for cinemas.
+    pub program: Vec<String>,
     /// The venue schedule, even when the details link points to a promoter.
     pub source_url: String,
     pub name: String,
     pub price: Option<String>,
-    /// All dated performance lines for this event, including other days.
-    pub starts_at: Vec<String>,
+    /// One occurrence in Asia/Tokyo. None means the time is unknown.
+    pub starts_at: Option<NaiveTime>,
     pub title: Option<String>,
     pub contact: Option<String>,
     pub details_url: Option<String>,
@@ -45,21 +53,21 @@ pub trait Scraper {
 
 #[async_trait]
 pub trait HtmlScraper {
-    async fn scrape_html(&self) -> ScrapeResult {
+    async fn scrape_html(&self, _venue: &Venue) -> ScrapeResult {
         ScrapeResult::unsupported()
     }
 }
 
 #[async_trait]
 pub trait JsScraper {
-    async fn scrape_js(&self) -> ScrapeResult {
+    async fn scrape_js(&self, _venue: &Venue) -> ScrapeResult {
         ScrapeResult::unsupported()
     }
 }
 
 #[async_trait]
 pub trait ApiScraper {
-    async fn scrape_api(&self) -> ScrapeResult {
+    async fn scrape_api(&self, _venue: &Venue) -> ScrapeResult {
         ScrapeResult::unsupported()
     }
 }

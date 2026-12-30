@@ -1,7 +1,9 @@
+use std::collections::HashSet;
+
+use common::venue::Venue;
 use serde::{Deserialize, Deserializer, Serialize};
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 use tokio::sync::RwLock;
-use url::Url;
 
 use crate::site::{SiteHints, de_hints};
 
@@ -10,14 +12,15 @@ new_key_type! {
 }
 
 pub struct Config {
-    pub sites: SlotMap<SiteKey, Url>,
+    pub sites: SlotMap<SiteKey, Venue>,
     /// Initialized from butai.toml. Worker updates last only for this run.
     pub hints: RwLock<SecondaryMap<SiteKey, SiteHints>>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct RawSite {
-    url: Url,
+    #[serde(flatten)]
+    venue: Venue,
     #[serde(default, flatten, deserialize_with = "de_hints")]
     hints: SiteHints,
 }
@@ -29,8 +32,8 @@ impl Config {
         let sites = self
             .sites
             .iter()
-            .map(|(key, url)| RawSite {
-                url: url.clone(),
+            .map(|(key, venue)| RawSite {
+                venue: venue.clone(),
                 hints: hints[key],
             })
             .collect::<Vec<_>>();
@@ -50,8 +53,13 @@ impl<'de> Deserialize<'de> for Config {
         let mut sites = SlotMap::<SiteKey, _>::default();
         let mut hints = SecondaryMap::<SiteKey, _>::new();
 
+        let mut ids = HashSet::new();
         for site in raw.sites {
-            let key = sites.insert(site.url);
+            site.venue.validate().map_err(serde::de::Error::custom)?;
+            if !ids.insert(site.venue.id.clone()) {
+                return Err(serde::de::Error::custom("duplicate venue id"));
+            }
+            let key = sites.insert(site.venue);
             hints.insert(key, site.hints);
         }
 

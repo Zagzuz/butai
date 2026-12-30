@@ -1,7 +1,27 @@
 [[sites]]
-url = "https://orixtheater.jp/"
+id = "orix-theater"
+name_ja = "オリックス劇場"
+name_en = "Orix Theater"
+category = "theater"
+city = "大阪市"
+address = "大阪府大阪市西区新町1-14-15"
+lat = 34.6785
+lon = 135.4938
+official_url = "https://www.orixtheater.jp/"
+schedule_url = "https://www.orixtheater.jp/event/"
+coverage = "full"
 scraper = "script"
 stable_count = 1
 
 [[sites]]
-url = "https://hanjotei.jp/"
+id = "hanjotei"
+name_ja = "天満天神繁昌亭"
+name_en = "Tenma Tenjin Hanjotei"
+category = "yose"
+city = "大阪市"
+address = "大阪府大阪市北区天神橋2-1-34"
+lat = 34.6964
+lon = 135.512
+official_url = "https://www.hanjotei.jp/"
+schedule_url = "https://www.hanjotei.jp/"
+coverage = "partial"

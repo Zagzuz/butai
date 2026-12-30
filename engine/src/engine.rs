@@ -122,8 +122,12 @@ impl Worker {
     async fn run(self, key: SiteKey) {
         // TODO: Deescalate after 1000 stable scrapes
 
-        let url = &self.config.sites[key];
-        let Some(scraper) = self.scrapers.get(url) else {
+        let venue = &self.config.sites[key];
+        if !venue.coverage.allows_fetch() {
+            return;
+        }
+        let url = &venue.schedule_url;
+        let Some(scraper) = self.scrapers.get(venue.id.as_str()) else {
             // TODO: Universal scraper fallback
             warn!(%url, "Unsupported website, skipping...");
             return;
@@ -133,11 +137,7 @@ impl Worker {
 
         loop {
             debug!(%url, ?kind, ?hints, "Attempting scraping...");
-            let scrape_result = match kind {
-                ScraperKind::Ghost => scraper.scrape_api(url).await,
-                ScraperKind::Script => scraper.scrape_html(url).await,
-                ScraperKind::Scout => scraper.scrape_js(url).await,
-            };
+            let scrape_result = scraper.scrape(venue, kind).await;
 
             match scrape_result {
                 ScrapeResult::Ok(data) => {

@@ -8,7 +8,7 @@ export async function scrape() {
     const page = await context.newPage();
 
     try {
-        await page.goto("https://hanjotei.co.jp/", { waitUntil: 'networkidle' });
+        await page.goto("https://www.hanjotei.jp/", { waitUntil: 'networkidle' });
 
         return { success: true };
 
