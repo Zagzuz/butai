@@ -9,11 +9,11 @@ mod engine;
 mod error;
 mod limiter;
 mod log;
+mod macros;
 mod opts;
 mod scraper;
 mod site;
 mod utils;
-mod macros;
 
 fn main() {
     let opts = Opts::parse();
