@@ -202,7 +202,7 @@ summary { color: var(--muted); cursor: pointer; }
   #category { gap: 5px; }
   #category button { padding: 6px 10px; }
   #results > .notice { padding-bottom: 10px; }
-  article { grid-template-columns: 53px 1fr; padding-block: 14px; }
+  article { padding-block: 14px; }
 }
 @media (max-width: 560px) {
   .correction { order: 1; margin-left: auto; }

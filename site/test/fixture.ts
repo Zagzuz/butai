@@ -33,5 +33,7 @@ export const fixture: Schedule = {
     show,
     { ...show, venue_id: "cinema", date: "2032-01-03", time: null, title: "映画の会",
       source_url: "https://example.org/post", origin: "manual" },
+    { ...show, venue_id: "cinema", date: "2032-01-05", time: null, title: "新作",
+      opening_date_only: true, source_url: "https://example.org/list" },
   ],
 };

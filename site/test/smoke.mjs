@@ -54,11 +54,11 @@ try {
   assert.equal(await $(".badge").innerText(), "非公式");
   assert.equal(await $('meta[name="robots"]').getAttribute("content"), "noindex");
   assert.match(await $("#updated").innerText(), /2032-01-02 14:00/);
-  assert.equal(await $("article").count(), 2);
+  assert.equal(await $("article").count(), 3);
   assert.equal(await $("article img, article script").count(), 0);
   assert.equal(await $("h3").first().textContent(), "<img src=x onerror=alert(1)>");
   assert.equal(await $("article a").first().getAttribute("href"), "https://example.org/list");
-  assert.equal(await $("article a").last().getAttribute("href"), "https://example.org/post");
+  assert.equal(await $("article.cinema a").first().getAttribute("href"), "https://example.org/post");
   await $("article summary").first().click();
   assert.match(await $("article details").first().innerText(), /<script>/);
   assert.match(await $(".warning").innerText(), /2031-12-31 23:59/);
@@ -103,7 +103,9 @@ try {
   await checkPins();
   await $(".pin[aria-label='第三映画館']").click();
   assert.equal(await $(".place h2").innerText(), "第三映画館");
-  assert.equal(await $("article").count(), 1);
+  assert.deepEqual(await $(".when strong").allInnerTexts(), ["未定", "公開日"]);
+  assert.ok(await $(".when strong").last().evaluate(el =>
+    el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) && el.scrollWidth <= el.clientWidth));
   assert.equal(await $(".notice").count(), 0);
   await page.route("**/maplibre-gl.js", route => route.abort());
   await page.reload();
