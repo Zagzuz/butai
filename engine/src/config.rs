@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use serde::{Deserialize, Deserializer, Serialize};
 use slotmap::{SecondaryMap, SlotMap, new_key_type};
 use tokio::sync::RwLock;
@@ -13,6 +11,7 @@ new_key_type! {
 
 pub struct Config {
     pub sites: SlotMap<SiteKey, Url>,
+    /// Initialized from butai.toml. Worker updates last only for this run.
     pub hints: RwLock<SecondaryMap<SiteKey, SiteHints>>,
 }
 
@@ -23,8 +22,9 @@ pub struct RawSite {
     hints: SiteHints,
 }
 
+#[cfg(test)]
 impl Config {
-    pub async fn snapshot(&self) -> HashMap<String, Vec<RawSite>> {
+    pub async fn snapshot(&self) -> std::collections::HashMap<String, Vec<RawSite>> {
         let hints = self.hints.read().await;
         let sites = self
             .sites
@@ -35,7 +35,7 @@ impl Config {
             })
             .collect::<Vec<_>>();
 
-        HashMap::from_iter([("sites".into(), sites)])
+        [("sites".into(), sites)].into()
     }
 }
 
@@ -44,13 +44,6 @@ impl<'de> Deserialize<'de> for Config {
         #[derive(Deserialize)]
         struct RawConfig {
             sites: Vec<RawSite>,
-        }
-
-        #[derive(Deserialize)]
-        struct RawSite {
-            url: Url,
-            #[serde(default, flatten, deserialize_with = "de_hints")]
-            hints: SiteHints,
         }
 
         let raw = RawConfig::deserialize(d)?;

@@ -104,15 +104,6 @@ impl Engine {
 
             while let Some(()) = workers.next().await {}
 
-            match toml::to_string(&worker.config.snapshot().await) {
-                Ok(config) => {
-                    if let Err(err) = tokio::fs::write(CONFIG_PATH, config).await {
-                        error!(%err, "Config write failed");
-                    }
-                }
-                Err(err) => error!(%err, "Config serialization failed"),
-            };
-
             info!(
                 "Scraping finished, sleeping for {}...",
                 format_duration(scrape_interval)
