@@ -9,12 +9,17 @@ const snapshot = fixture
 JSON.parse(snapshot);
 
 await mkdir(outdir, { recursive: true });
-await Bun.build({
+const result = await Bun.build({
   entrypoints: ["src/app.ts"],
   outdir,
   target: "browser",
   minify: true,
+  throw: false,
 });
+if (!result.success) {
+  for (const message of result.logs) console.error(message);
+  process.exit(1);
+}
 await copyFile("src/index.html", `${outdir}/index.html`);
 await copyFile("src/style.css", `${outdir}/style.css`);
 for (const file of ["maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt"])
