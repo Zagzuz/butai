@@ -2,13 +2,12 @@
 
 Tasks 1–6 are complete locally on `dev`. The supervisor handles pushes
 and hosted CI. Read [the collection and validation rules](RULES-AND-VALIDATION.md)
-before adding a venue. Before private testing, resolve the
-元町映画館 linking policy below.
+before adding a venue.
 
 ## What works now
 
-- `butai.toml` lists 19 venues (four yose, four comedy halls and eleven
-  cinemas). The 18 agreed draft locations retain the supplied coordinates.
+- `butai.toml` lists 18 venues (four yose, four comedy halls and ten
+  cinemas). The 17 remaining draft locations retain the supplied coordinates.
   Orix is out of the catalog. Its offline renderer and tests remain.
 - Each event belongs to one Asia/Tokyo date and represents one showtime.
   Unknown times stay empty.
@@ -185,7 +184,7 @@ No event details or ticket pages are fetched.
 
 Collection requires `fetch_enabled = true`, a registered parser and coverage
 other than `link_only`. Omitted flags default to off. Keep coverage
-`partial` until completeness is established. Automatic fetching is off for 12 venues.
+`partial` until completeness is established. Automatic fetching is off for 11 venues.
 
 - The four Yoshimoto halls (NGK, よしもと漫才劇場, 森ノ宮よしもと漫才劇場
   and よしもとお笑い森ノ宮劇場) are disabled pending terms and permission
@@ -196,12 +195,10 @@ other than `link_only`. Omitted flags default to off. Keep coverage
   changes. シネ・ヌーヴォ is provisionally link-only. Its site failed to
   respond during draft research and its schedule appears image-based.
 - 動楽亭, プラネットプラスワン and シネ・リーブル神戸 need JS review.
-- 元町映画館 stays disabled. Its site policy at
-  `https://www.motoei.com/site_policy/` requires advance contact and an
-  application before linking. This also affects the existing catalog links.
-  Resolve permission or remove the venue before sharing the map. The offline
-  parser reads dated timetables with inclusive ranges of up to 31 days.
-  A dated 休館 or 休館日 can confirm an empty schedule. The export skipped it.
+- 元町映画館 was removed from the catalog pending permission. Its site
+  policy requires an advance application before linking. Keep its pin
+  and links out of the export and map. Fetching remains off. The offline
+  parser and synthetic tests remain for possible restoration.
 - 落語場 京都伏見・笑亭 (`waratei`) is partial and manual. Its
   [local profile](https://fushimi-kyoto.mypl.net/shop/00000374917/)
   lists 京都市伏見区西柳町546-8 and @yu_luo80998. The pin (34.92832,
@@ -251,6 +248,6 @@ cannot load. Pages requiring additional requests need a separate review.
    filters, source links, coverage notices and stale warnings.
 6. **Done locally.** Add five plain cinema parsers, enable four and
    improve map marker spacing on desktop and mobile.
-7. **Next.** Resolve the linking question above. Start a private test
+7. **Next.** Start a private test
    for Ruslan and friends. Use `noindex` until public opening. Remove any
    venue and its listings immediately if it objects.

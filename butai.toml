@@ -197,21 +197,6 @@ schedule_url = "https://kyoto.uplink.co.jp/schedule"
 coverage = "partial"
 fetch_enabled = true
 
-# The site policy requires an advance application before linking.
-[[sites]]
-id = "motoei"
-name_ja = "元町映画館"
-name_en = "Motomachi Eigakan"
-category = "cinema"
-city = "神戸市"
-address = "〒650-0022 神戸市中央区元町通4-1-12"
-lat = 34.68664
-lon = 135.18398
-official_url = "https://www.motoei.com/"
-schedule_url = "https://www.motoei.com/post_schedule/"
-coverage = "partial"
-fetch_enabled = false
-
 [[sites]]
 id = "cine-libre-kobe"
 name_ja = "シネ・リーブル神戸"

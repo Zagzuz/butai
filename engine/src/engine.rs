@@ -336,7 +336,7 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
         let venues = json["venues"].as_array().unwrap();
-        assert_eq!(venues.len(), 19);
+        assert_eq!(venues.len(), 18);
         let find = |id: &str| venues.iter().find(|v| v["id"] == id).unwrap();
         assert_eq!(find("demachiza")["status"], "blocked");
         assert_eq!(find("kirakukan")["status"], "stale");
@@ -356,7 +356,7 @@ mod tests {
             assert_eq!(event["date"], tomorrow.to_string());
             assert_eq!(event["source_url"], local.schedule_url.as_str());
         }
-        assert_eq!(find("motoei")["status"], "disabled");
+        assert!(!json.to_string().contains("motoei"));
         let last = events.last().unwrap();
         assert_eq!(last["venue_id"], "waratei");
         assert_eq!(last["origin"], "manual");

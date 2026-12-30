@@ -84,7 +84,6 @@ mod tests {
                     "demachiza",
                     "kyoto-cinema",
                     "uplink-kyoto",
-                    "motoei",
                     "cine-libre-kobe",
                     "cinema-kobe",
                     "palcinema",
