@@ -1,0 +1,82 @@
+# butai rules and validation
+
+butai is a free web map of Kansai yose (rakugo and manzai) and
+Japanese-language mini-theater schedules. Keep the MVP small. It serves
+a few dozen people and earns no income.
+
+## Hard rules for collecting and displaying schedules
+
+- Collect only facts from public venue pages, such as dates, times, titles,
+  performers and program items (演目). Never collect synopses, images or
+  posters. Do not log whole pages or retain arbitrary text from them.
+- Always link each listing back to the venue's own schedule or event page.
+  A promoter or ticket link cannot replace that source.
+- Never copy another aggregator's database, including Tokujoroku, eiga.com
+  or Pia.
+- Check the venue's terms and respect `robots.txt` and all opt-outs. Stop
+  collection and remove affected listings on request. Check Yoshimoto
+  (NGK) and Shochiku terms specifically and prefer asking permission.
+- Identify every client honestly with a User-Agent naming butai and giving
+  the repository URL as contact information, for example
+  `butai/0.1 (+https://github.com/Zagzuz/butai)`.
+- Keep the request rate low. Use a per-host limiter shared across workers.
+  Never scrape behind a login or bypass access controls.
+
+## Why these rules matter in Japan
+
+[Copyright Act art. 47-5](https://www.bunka.go.jp/seisaku/chosakuken/hokaisei/h30_hokaisei)
+can allow qualifying locator services to show minor excerpts alongside
+links to sources. Use must be incidental, necessary and limited, and must
+not unfairly harm the rights holder. [Implementing rules](https://laws.e-gov.go.jp/law/345M50000080026/)
+also govern exclusions such as robot directives and opt-outs. A link alone
+does not establish permission. butai sticks to facts.
+
+- In [Tsubasa System (Tokyo District Court, 2001)](https://www.courts.go.jp/hanrei/34333/detail7/index.html),
+  wholesale copying and commercial reuse of database content amounted to a
+  tort in the circumstances of that case.
+- In the [Okazaki library incident (2010)](https://www.meti.go.jp/meti_lib/report/2022FY/000525.pdf#page=71),
+  the crawler operator was arrested after service outages. A
+  [session-management defect](https://www.nic.ad.jp/ja/materials/iw/2010/proceedings/d3/iw2010-d3-03.pdf#page=14)
+  contributed to the overload.
+- Bypassing logins can implicate the [Unauthorized Access Act](https://laws.e-gov.go.jp/law/411AC0000000128) and,
+  for protected data, the [Unfair Competition Prevention Act](https://www.meti.go.jp/policy/economy/chizai/chiteki/pdf/Chikujo.pdf#page=123).
+
+## Git and tests
+
+- Work on `dev`. Commit separate concerns separately using Conventional
+  Commits. Include a full `Changes:` body describing what changed and why.
+- Stage only the intended files. Never stage local agent configuration,
+  IDE folders or original venue page copies. Tests use synthetic fixtures
+  only. Never use saved real pages, even if they are ignored by Git.
+- Push work to `dev` only with authorization. The supervisor handles pushes.
+  At each milestone, ensure `main` is an ancestor of `dev`. If necessary,
+  rebase `dev` onto `main` first and revalidate the resulting tip.
+  Wait for green CI on that exact `dev` commit, then fast-forward `main`
+  with `git merge --ff-only dev` while on `main`. Never create a merge commit.
+
+## Before every commit
+
+Run the same checks as [CI](.github/workflows/ci.yml). Use stable Rust
+(edition 2024, tested locally with 1.88), rustfmt, Clippy, Bun 1.3.14 and
+`protoc` with the standard protobuf includes. Both jobs need `protoc`.
+On Ubuntu the package is `protobuf-compiler`.
+
+From the repository root run
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+```
+
+From `scout/` run
+
+```sh
+bun install --frozen-lockfile
+bun run generate
+bun run typecheck
+bun run build
+```
+
+The typecheck script runs `tsc --noEmit`. Fix failures before committing.
+Keep lints enabled and preserve test coverage. No check needs a live venue.
