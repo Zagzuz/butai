@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–9 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–10 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -87,29 +87,51 @@ optional loopback preview with Python 3. Use HTTP so the browser can load
 HTML, styles, JavaScript, MapLibre GL JS and its license. Keep `noindex`
 until public opening. It does not restrict access.
 
-- The map loads [GSI pale tiles](https://maps.gsi.go.jp/development/ichiran.html)
-  live with linked attribution. No key is needed. The site makes no requests
-  for venue pages. Source links open only on user action.
-- Select a numbered pin to choose among nearby venues. Both 森ノ宮 halls
-  and both 十三 cinemas remain individually selectable even at the same
-  coordinates. Pins regroup during zoom, with extra clearance for city labels,
-  tips and focus rings. 会場一覧 works without WebGL or tiles.
-- Categories filter venues and events together. Date filters affect events
-  only so venues without listings stay reachable. All times use Asia/Tokyo.
-  すべての予定 shows upcoming starts including the current minute. 今夜 starts
-  at 18:00 today. 今週末 covers the rest of this week's Saturday and Sunday.
-  Unknown start times remain visible except under 今夜.
-- The header shows the export time. Stale listings show a warning with
-  the last successful collection time if known. Check 出典 before visiting.
-  Partial and link-only venues carry the incomplete information notice.
-- The 2026-12-31 07:26 Tokyo export had 18 venues and 622 listings.
-  Seven HTML scrapes supplied 620 and 笑亭 supplied two manual events.
-  All four Yoshimoto venues had status `blocked` and zero listings.
-  An offline Chrome review at widths of 320, 390 and 1440 pixels checked
-  all 18 venues, the four hall links and the absence of 元町映画館.
-  All 33 opening labels fit on one line. Five untimed cinema listings
-  retained 未定. CI checks pin clearance on the synthetic build in Chrome.
-  See [validation](RULES-AND-VALIDATION.md).
+The light site uses Japanese system fonts and Asia/Tokyo time. Below
+900px, the bottom bar switches between 一覧, タイムライン and 地図.
+一覧 opens first on a new visit. Desktop shows the list and map together
+except when the timeline fills the width.
+
+- **一覧** groups upcoming starts by date and by 午前, 昼, 夜 and レイト.
+  公開日 and 時刻未定 come last each day. Open a venue name for details.
+  情報 contains the export time, incomplete-data explanation and correction
+  link. Stale events retain a warning and the last successful collection
+  time if known. Check 出典 before visiting.
+- **タイムライン** shows one day, including earlier starts today in muted
+  text. Switch dates using the strip. The current time line moves every
+  minute. Each timed block spans one hour for layout only. The data supplies
+  no end times. Close starts stack in separate lanes. Untimed entries
+  appear under their venue. Tap a block for the full title, billing,
+  notices and source. Link-only rows lead to official schedules.
+- **地図** loads [GSI pale tiles](https://maps.gsi.go.jp/development/ichiran.html)
+  with reduced saturation and linked attribution. No key is needed.
+  The site never requests venue pages automatically. Numbered clusters
+  open a venue chooser, including for both 森ノ宮 halls and both 十三
+  cinemas at shared coordinates. 会場一覧 works without WebGL or tiles.
+
+Date choices include all upcoming starts, today, tomorrow, 今夜 (today
+from 18:00), 今週末 (the remaining Saturday and Sunday this week) and a
+specific date. The current minute counts. The independent time chips
+select 昼 before 17:00, 夕 from 17:00 through 17:59 and 夜 from 18:00.
+Hover, focus or hold a chip to see its range. Selecting several includes
+any matching range. 今夜 and the time chips exclude unknown times.
+Search compares titles, performers and programme items after NFKC
+normalization, lowercasing and removing whitespace. All other filters
+combine by intersection.
+
+Categories apply to listings, pins and the directory. Date, time and
+search narrow the map to venues with matching starts. The directory
+keeps venues without listings reachable. Share the query parameters
+`view`, `date`, `cat`, `tod` and `q` under the same site path. An explicit
+view takes precedence over the saved `butai-view`. Back restores the
+previous view. Filter edits replace the current history entry.
+
+The local Chrome review of the 2026-12-31 14:26 Tokyo snapshot covered
+18 venues and 705 events across 64 days. The timeline rendered 667
+timed blocks without collisions and 38 untimed entries. All four blocked
+Yoshimoto halls retained official links. The synthetic Chrome smoke test
+checks pin clearance, mobile navigation, time hints, timeline stacking,
+dialogs, URL state and source safety. See [validation](RULES-AND-VALIDATION.md).
 
 ## Daily export
 
@@ -230,8 +252,8 @@ At 喜楽館, 出町座 and 京都シネマ, resolve yearless dates from one mon
 before the current Tokyo month through two months after it. For the
 十三 opening lists, extend that window to six months ahead. Record
 only the opening date of a run (`opening_date_only: true`, shown as 公開日).
-Individual dates and events without a confirmed start show 未定. Older
-snapshots without the flag also use 未定 until refreshed.
+Individual dates and events without a confirmed start show 時刻未定 in
+the list. Older snapshots without the flag also use this label until refreshed.
 No confirmed empty marker was found for the four newly enabled venues.
 Missing schedule structure or malformed rows fail the parse. Performer
 and 演目 extraction is conservative, especially for unlabelled lists and
@@ -355,3 +377,9 @@ or failed fetch ends the attempt for that venue.
    Remove any venue and its listings immediately if it objects.
 9. **Done locally.** Collect all four public Hanjotei tabs through
    the shared HTTP Fetcher and verify a complete export.
+10. **Done locally.** Redesign the light programme, add the daily
+    timeline and full-screen mobile map, and share filters and search
+    across views. Dark colour tokens are defined but inactive.
+11. **Next.** Add the night theme, system preference, saved theme
+    controls and dark map. Check legibility and camera preservation
+    across theme changes.
