@@ -49,6 +49,13 @@ try {
   await page.getByText("地理院タイル").waitFor();
   await firstTile;
   await checkPins();
+  const skip = $(".skip");
+  const resting = await skip.boundingBox();
+  await page.keyboard.press("Tab");
+  assert.ok(await skip.evaluate(el => el === document.activeElement && getComputedStyle(el).clipPath === "none"));
+  assert.deepEqual(await skip.boundingBox(), resting);
+  await page.keyboard.press("Enter");
+  assert.ok(await $("#results").evaluate(el => el === document.activeElement));
   assert.equal(await $(".pin[aria-label='見本市、2会場、休止中、未取得']").count(), 1);
   assert.equal(await page.getByText("地理院タイル").getAttribute("href"),
     "https://maps.gsi.go.jp/development/ichiran.html");
@@ -214,6 +221,19 @@ try {
   const label = phone.locator(".lane .venue").first();
   const left = (await label.boundingBox()).x;
   assert.ok(await grid.evaluate(el => el.scrollWidth > el.clientWidth));
+  const start = await firstBlock.evaluate(el => el.offsetLeft);
+  async function scrollToStart(offset, clipped) {
+    await grid.evaluate((el, x) => { el.scrollLeft = x; }, start + offset);
+    await phone.waitForFunction(expected =>
+      (getComputedStyle(document.querySelector(".block")).clipPath !== "none") === expected, clipped);
+  }
+  await scrollToStart(hour - 1, true);
+  await scrollToStart(0, false);
+  await scrollToStart(1, true);
+  assert.equal(await phone.locator(".block").nth(1).evaluate(el => getComputedStyle(el).clipPath), "none");
+  await firstBlock.focus();
+  await phone.waitForFunction(() => getComputedStyle(document.querySelector(".block")).clipPath === "none");
+  assert.ok((await firstBlock.boundingBox()).x >= left + (await label.boundingBox()).width);
   await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
   assert.equal((await label.boundingBox()).x, left);
   await phone.locator(".bottom [data-view=map]").tap();

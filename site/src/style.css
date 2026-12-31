@@ -105,11 +105,12 @@ details[open] > summary::before { content: "▾"; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 #results:focus-visible, .strip :focus-visible, .timeline:focus-visible, .block:focus-visible,
 .track :focus-visible, .bottom :focus-visible { outline-offset: -3px; }
-.sr, .skip:not(:focus) {
+.sr {
   position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0;
   padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.skip:focus { position: fixed; background: var(--surface); z-index: 20; padding: 8px; }
+.skip { position: fixed; top: 8px; left: 8px; background: var(--surface); z-index: 20; padding: 8px; }
+.skip:not(:focus) { clip-path: inset(50%); }
 .icon { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .yose { --color: var(--yose); --tint: var(--yose-tint); }
 .comedy { --color: var(--comedy); --tint: var(--comedy-tint); }
@@ -309,14 +310,17 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   position: absolute; height: calc(var(--lane) - 4px); padding: 0 4px;
   display: flex; flex-direction: column; gap: 0; align-items: start;
   font-size: var(--meta); text-align: left; background: var(--tint);
-  border: 1px solid var(--raised); border-left: 3px solid var(--color);
+  border: 1px solid var(--raised);
 }
+.block strong { color: var(--color); }
+.block.clipped { clip-path: inset(50%); }
 .block span {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   width: 100%; overflow: hidden; overflow-wrap: anywhere;
 }
-.block.old { border-left-color: var(--warning); }
 .block.past { color: var(--muted); background: var(--subtle); }
+.block.past strong { color: inherit; font-weight: 400; }
+.block.old strong { color: var(--warning); text-decoration: underline dotted; }
 .untimed { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .untimed button { background: var(--tint); }
 .now { position: absolute; z-index: 1; inset-block: 38px 0; width: 2px; background: var(--accent); pointer-events: none; }
@@ -372,7 +376,7 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   .venue button { max-width: 100%; text-wrap: balance; }
 }
 @media (width < 386px) {
-  :root[data-theme="dark"] #map .maplibregl-ctrl-attrib { font-family: Arial, sans-serif; letter-spacing: -.02em; }
+  :root[data-theme="dark"] #map .maplibregl-ctrl-attrib { letter-spacing: -.02em; }
   :root[data-theme="dark"] #map .maplibregl-ctrl-attrib a { font-size: .75rem; }
   header { gap: 4px; }
   h1 { gap: 4px; font-size: 1.5rem; }

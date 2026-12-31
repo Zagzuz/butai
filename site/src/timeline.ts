@@ -39,7 +39,8 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
   sheet.style.setProperty("--hours", String(end - start));
   const position = (minute: number) => `calc(var(--hour) * ${minute / 60 - start})`;
   const header = element("div", "", "axis");
-  header.append(element("span", "日本時間", "venue"));
+  const corner = element("span", "日本時間", "venue");
+  header.append(corner);
   for (let hour = start; hour < end; hour++) {
     const label = element("span", String(hour).padStart(2, "0") + ":00", "tick");
     header.append(label);
@@ -100,6 +101,22 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
     }
   }
 
+  // Hide fragments whose start time is under the sticky column. Measure
+  // before writing and keep clipped buttons in the keyboard tab order.
+  const timed = [...sheet.querySelectorAll<HTMLButtonElement>(".block")];
+  function clipStarts() {
+    const edge = corner.getBoundingClientRect().right;
+    const clipped = timed.map(node => node.getBoundingClientRect().left < edge);
+    timed.forEach((node, i) => node.classList.toggle("clipped", clipped[i]));
+  }
+  grid.addEventListener("scroll", clipStarts);
+  new ResizeObserver(clipStarts).observe(grid);
+  grid.addEventListener("focusin", event => {
+    const node = event.target;
+    if (node instanceof HTMLButtonElement && node.matches(".block.clipped"))
+      node.scrollIntoView({ block: "nearest", inline: "start" });
+  });
+
   const line = element("div", "", "now");
   const clock = element("span");
   line.append(clock);
@@ -107,7 +124,7 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
     const minute = minutes(time);
     line.style.left = `calc(var(--venue) + ${position(minute)})`;
     clock.textContent = time;
-    for (const node of sheet.querySelectorAll<HTMLElement>(".block"))
+    for (const node of timed)
       node.classList.toggle("past", Number(node.dataset.start) < minute);
   }
   if (current) {
@@ -118,11 +135,12 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
   function initialScroll() {
     const first = events.find(e => e.time)?.time;
     const hour = sheet.querySelector(".tick")!.getBoundingClientRect().width;
-    const available = grid.clientWidth - header.firstElementChild!.clientWidth;
+    const available = grid.clientWidth - corner.clientWidth;
     if (current || first) {
       const offset = (minutes(current ?? first!) / 60 - start) * hour;
       // Start on a whole tick, with room to read the current time on either side.
       grid.scrollLeft = Math.floor((offset - (current ? available / 3 : 0)) / hour) * hour;
+      clipStarts();
     }
   }
   return { grid, initialScroll, update };
