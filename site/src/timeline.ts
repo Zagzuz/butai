@@ -88,7 +88,6 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
       }
       if (untimed.length) {
         const chips = element("div", "", "untimed");
-        chips.append(element("strong", "時刻未定・公開日"));
         for (const show of untimed) {
           const chip = showButton(show);
           chip.textContent = timeLabel(show) + "　" + show.title;
@@ -96,7 +95,7 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
         }
         track.append(chips);
       }
-      if (linkOnly(v) && !blocks.length && !untimed.length) track.append(official(v, true));
+      if (linkOnly(v) && !blocks.length && !untimed.length) track.append(official(v));
       sheet.append(row);
     }
   }

@@ -48,7 +48,8 @@
         <div id="tools" hidden>
           <nav aria-label="表示切り替え">
             <div class="views track"></div>
-            <button id="venues">会場一覧 <span class="count"></span></button>
+            <button id="venues">会場一覧</button>
+            <span id="applied"></span>
             <button id="expand" aria-controls="filters" aria-expanded="false">絞り込み</button>
           </nav>
           <div id="filters">
@@ -64,9 +65,14 @@
               </div>
               <div id="hint" aria-hidden="true" hidden></div>
             </div>
-            <div id="category" class="strip" role="group" aria-label="ジャンル"></div>
+            <div class="genres">
+              <div id="category" class="strip" role="group" aria-label="ジャンル"></div>
+              <div id="active"><button disabled>条件解除</button></div>
+            </div>
           </div>
-          <div id="active" hidden><span></span><button>条件をクリア</button></div>
+          <div class="summary">
+            <time class="mobile"></time>
+          </div>
         </div>
         <div id="content">
           <div class="empty loading">予定を読み込み中…<div></div><div></div><div></div></div>
@@ -75,12 +81,7 @@
     </section>
     <section class="atlas" aria-label="関西の会場地図" hidden>
       <div id="map"></div>
-      <button id="reset" hidden>
-        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-          <path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/>
-        </svg>
-        全体を表示
-      </button>
+      <button id="reset" hidden>全体を表示</button>
       <div id="legend"></div>
       <div id="map-error" hidden>地図を表示できません。一覧から会場をご確認ください。
         <button class="outline">会場一覧を見る</button>

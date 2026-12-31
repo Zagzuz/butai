@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–11 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–13 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -93,7 +93,9 @@ The site uses Japanese system fonts and Asia/Tokyo time. Below
 except when the timeline fills the width.
 
 - **一覧** groups upcoming starts by date and by 午前, 昼, 夜 and レイト.
-  公開日 and 時刻未定 come last each day. Open a venue name for details.
+  公開日 and 時刻未定 come last each day. The first seven dates appear
+  together. 残りの日程を表示 reveals the rest. Open a row for the same
+  details as on the timeline, or a venue name for that venue's schedule.
   情報 contains the export time, incomplete-data explanation and correction
   link. Stale events retain a warning and the last successful collection
   time if known. Check 出典 before visiting.
@@ -399,3 +401,7 @@ or failed fetch ends the attempt for that venue.
     across views.
 11. **Done locally.** Add the night theme, device and saved theme
     controls, and a dark vector map with a filtered GSI fallback.
+12. **Done locally.** Improve time-range hints and mobile timeline labels.
+13. **Done locally.** Simplify filters and listings, show one update time
+    per view, clip timeline fragments at the venue column and ship a
+    project-relative favicon. Keep the hour grid and the desktop map divider.

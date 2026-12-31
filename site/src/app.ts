@@ -1,14 +1,14 @@
 import { controls, get } from "./controls";
 import { timelineDate } from "./layout";
 import { createMap } from "./map";
-import { about, empty, footer, place, programme, staleBanner, summary } from "./programme";
+import { about, disclosure, empty, footer, place, programme, staleBanner } from "./programme";
 import {
   filterSchedule, isDate, parseState, range, stateUrl, timestamp,
   type Schedule, type Show, type State, type Venue, type View,
 } from "./schedule";
 import { dateStrip, timeline } from "./timeline";
 import { themeControls } from "./theme";
-import { button, element, icon, linkOnly, official } from "./ui";
+import { button, element, linkOnly, official } from "./ui";
 
 const results = get("#results");
 const content = get("#content");
@@ -17,7 +17,6 @@ const desktop = matchMedia("(min-width: 900px)");
 let updated = "";
 let map: ReturnType<typeof createMap> | undefined;
 const themes = themeControls(get("#theme"), dark => map?.setDark(dark));
-get("#about").prepend(icon("info"));
 get("#about").onclick = () => about(updated, themes);
 get<HTMLAnchorElement>(".skip").onclick = e => {
   e.preventDefault();
@@ -29,6 +28,7 @@ interface Panel {
   directory?: boolean;
   nearby?: string[];
   fromMap?: boolean;
+  expanded?: boolean;
 }
 
 function position() {
@@ -46,6 +46,11 @@ function start(data: Schedule) {
   const stamp = timestamp(new Date(data.generated_at));
   updated = "最終更新 " + stamp + "（日本時間）";
   get("#updated").textContent = updated;
+  const compact = get<HTMLTimeElement>(".summary time");
+  compact.dateTime = stamp.replace(" ", "T") + "+09:00";
+  compact.ariaLabel = updated;
+  const notice = disclosure();
+  get(".summary").append(notice);
   const failed = data.venues.filter(v => v.status === "stale");
   let saved: string | null = null;
   try { saved = localStorage.getItem("butai-view"); } catch { /* Storage is optional. */ }
@@ -53,6 +58,7 @@ function start(data: Schedule) {
   if (!data.venues.some(v => v.category === state.cat)) state.cat = undefined;
   let panel: Panel = {};
   let listTop = 0;
+  let listExpanded = false;
   let mapFailed = false;
   let mapCategory: State["cat"];
   let highlight: Venue | undefined;
@@ -80,7 +86,11 @@ function start(data: Schedule) {
       results.scrollTop = 0;
       return;
     }
-    if (state.view === "list" && !panel.directory && !panel.venue) listTop = results.scrollTop;
+    if (state.view === "list" && !panel.directory && !panel.venue) {
+      listTop = results.scrollTop;
+      listExpanded = !!panel.expanded;
+    }
+    if (view === "list" && !next.directory && !next.venue) next.expanded = listExpanded;
     history.replaceState({ panel, position: position() }, "");
     state = { ...state, view };
     panel = next;
@@ -113,6 +123,8 @@ function start(data: Schedule) {
     if ("cat" in patch) panel = { directory: panel.directory };
     highlight = undefined;
     listTop = 0;
+    listExpanded = false;
+    panel.expanded = false;
     replace();
     const count = render();
     get("#status").textContent = "公演・上映 " + count + "件";
@@ -180,7 +192,11 @@ function start(data: Schedule) {
     rendered = today;
     board = undefined;
     document.body.dataset.view = state.view;
-    ui(state, visible.length, nearby.length, !!panel.directory);
+    ui(state, !!panel.directory);
+    compact.textContent = (stamp.startsWith(today) ? "" : stamp.slice(5, 10).replace("-", "/") + " ") +
+      stamp.slice(11) + "更新";
+    notice.hidden = !!panel.directory || !!selected || isTimeline;
+    notice.open = false;
     displayMap(pins, selected);
     content.replaceChildren();
     if (panel.directory || selected) {
@@ -192,7 +208,7 @@ function start(data: Schedule) {
         navigate("map");
       }, "mobile outline"));
       content.append(actions);
-    } else if (!isTimeline) content.append(summary(stamp, today, visible.length, browse));
+    }
 
     if (state.date === "tonight")
       content.append(element("p", "本日" + range("night").description + "（日本時間）", "helper"));
@@ -200,7 +216,7 @@ function start(data: Schedule) {
     if (panel.directory) {
       const city = nearby[0]?.city;
       const area = panel.nearby && city && nearby.every(v => v.city === city) ? city + "の会場" : "会場一覧";
-      const heading = element("h2", area + " " + nearby.length + "件", "directory");
+      const heading = element("h2", area, "directory");
       heading.tabIndex = -1;
       content.append(heading);
       if (panel.nearby) content.append(button("← すべての会場", browse, "back"));
@@ -234,9 +250,12 @@ function start(data: Schedule) {
         board.initialScroll();
         const chip = content.querySelector<HTMLElement>(".dates [aria-pressed=true]");
         if (chip) chip.parentElement!.scrollLeft = chip.offsetLeft - chip.parentElement!.clientWidth / 3;
-      } else content.append(programme(visible, byId, today, selected ? undefined : select));
+      } else {
+        content.append(programme(visible, byId, today, selected ? undefined : select,
+          panel.expanded ? undefined : () => { panel.expanded = true; replace(); }));
+      }
     }
-    if (!isTimeline) content.append(footer(updated));
+    if (!isTimeline) content.append(footer());
     results.scrollTop = top;
     return visible.length;
   }

@@ -23,7 +23,6 @@ const paths = {
   list: "M3 5H5 M9 5H21 M3 12H5 M9 12H21 M3 19H5 M9 19H21",
   timeline: "M3 3V21H22 M7 5H14V9H7Z M12 13H21V17H12Z",
   map: "M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21Z M9 3V19 M15 5V21",
-  info: "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M12 11V17 M12 7V7.5",
   moon: "M21 14A9.5 9.5 0 0 1 10 3A9.2 9.2 0 1 0 21 14Z",
   sun: "M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12 M12 1V3 M12 21V23 M1 12H3 M21 12H23 M4 4L6 6 M18 18L20 20 M4 20L6 18 M18 6L20 4",
   search: "M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10 M15 15L21 21",
@@ -66,16 +65,13 @@ export function linkOnly(v: Venue) {
   return v.coverage === "link_only" || v.status === "disabled" || v.status === "blocked";
 }
 
-export function official(v: Venue, timeline = false) {
-  const label = timeline ? "公式サイトで予定を確認" : "公式サイトで予定を見る";
-  const node = source(/^https:\/\/x\.com\//.test(v.schedule_url) ? "Xで予定を見る" : label,
+export function official(v: Venue) {
+  return source(/^https:\/\/x\.com\//.test(v.schedule_url) ? "Xで予定を見る" : "公式サイトで予定を見る",
     v.name_ja, v.schedule_url, v.official_url, v.source_url);
-  node.classList.add("outline");
-  return node;
 }
 
 export function incomplete(only = false) {
-  const badge = element("span", only ? "↗ リンクのみ" : "◐ 一部情報", "badge partial");
+  const badge = element("span", only ? "リンクのみ" : "一部情報", "badge partial");
   badge.append(element("span", "：" + notice, "sr notice"));
   return badge;
 }

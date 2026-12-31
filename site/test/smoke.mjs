@@ -73,11 +73,26 @@ try {
   const robots = await page.evaluate(async () => (await fetch("./robots.txt")).text());
   assert.deepEqual(robots.trim().split(/\r?\n/), ["User-agent: *", "Disallow: /"]);
   assert.match(await $("#updated").innerText(), /2032-01-02 14:00/);
+  assert.equal((await $("body").innerText()).match(/14:00/g)?.length, 1);
+  assert.ok(await $(".summary time").isHidden());
+  await $(".summary summary").click();
+  assert.match(await $(".summary details").innerText(), /公式情報/);
+  await $(".summary summary").click();
   assert.equal(await $("article").count(), 3);
   assert.equal(await $("article img, article script").count(), 0);
   assert.equal(await $("article h4").first().textContent(), "<img src=x onerror=alert(1)>");
   assert.equal(await $("article a").first().getAttribute("href"), "https://example.org/list");
   assert.equal(await $("article.cinema a").first().getAttribute("href"), "https://example.org/post");
+  // The time and title open details without swallowing the links or disclosure.
+  await $("article").first().click({ position: { x: 12, y: 24 } });
+  assert.equal(await $("dialog h2").innerText(), "<img src=x onerror=alert(1)>");
+  assert.equal(await $("dialog a").count(), 1);
+  assert.equal(await $("dialog a").getAttribute("href"), "https://example.org/list");
+  await page.keyboard.press("Escape");
+  await $("article.cinema .listing").first().click();
+  assert.deepEqual(await $("dialog a").evaluateAll(links => links.map(a => a.href)),
+    ["https://example.org/post", "https://example.org/list"]);
+  await page.keyboard.press("Escape");
   await $("article summary").first().click();
   assert.match(await $("article details").first().innerText(), /<script>/);
   assert.match(await $("article .warning").textContent(), /2031-12-31 23:59/);
@@ -97,9 +112,12 @@ try {
     assert.ok(hint.x >= 0 && hint.x + hint.width <= width && hint.y + hint.height <= height);
     assert.ok(hint.y >= fields.y + fields.height && hint.y + hint.height <= categories.y);
   }
+  await $("#results").evaluate(el => { el.scrollTop = 0; });
+  const categoryRow = await $("#category").boundingBox();
   for (const chip of await $("#tod button").all()) {
     await chip.hover();
     await checkHint(page);
+    assert.deepEqual(await $("#category").boundingBox(), categoryRow);
   }
   const night = $("[data-tod=night]");
   await night.hover();
@@ -113,6 +131,7 @@ try {
   await night.focus();
   assert.ok(await $("#hint").isVisible());
   await night.click();
+  assert.deepEqual(await $("#category").boundingBox(), categoryRow);
   assert.equal(await $("article").count(), 1);
   assert.equal(await $(".pin").count(), 1);
   await $("#active button").click();
@@ -172,6 +191,8 @@ try {
   await phone.goto("http://localhost/preview/index.html");
   const touchNight = phone.locator("[data-tod=night]");
   await touchNight.waitFor();
+  assert.equal(await phone.locator(".summary time").innerText(), "14:00更新");
+  assert.ok(await phone.locator("#updated").isHidden());
   assert.ok(await phone.locator("#tools nav").isHidden());
   assert.ok(await phone.locator("#category").evaluate(row => row.scrollWidth <= row.clientWidth));
   await phone.locator("#browse").tap();
@@ -261,6 +282,7 @@ try {
   await phone.locator(".bottom [data-view=list]").tap();
   assert.equal(await phone.locator("article").count(), 1);
   await phone.close();
+  await checkLongList(browser, serve, errors);
   await checkThemes(browser, serve, errors);
   await click("今夜");
   assert.equal(await $("article").count(), 1);
@@ -324,6 +346,32 @@ try {
   console.log("Static site smoke checks passed");
 } finally {
   await browser.close();
+}
+
+async function checkLongList(browser, serve, errors) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.on("pageerror", error => errors.push(error.message));
+  await page.route("**/*", serve);
+  await page.clock.setFixedTime(new Date("2032-01-02T05:00:00Z"));
+  await page.goto("http://localhost/preview/index.html");
+  const data = await page.evaluate(async () => (await fetch("./schedule.json")).json());
+  data.events = Array.from({ length: 8 }, (_, i) => ({
+    ...data.events[2], date: "2032-01-0" + (i + 2), title: "公演" + (i + 1),
+  }));
+  data.events.splice(7, 0, { ...data.events[6], title: "同日の追加公演", time: "19:00" });
+  await page.route("**/schedule.json", route => route.fulfill({ json: data }));
+  await page.reload();
+  const more = page.getByRole("button", { name: "残りの日程を表示" });
+  await more.waitFor();
+  assert.equal(await page.locator("article").count(), 8);
+  await more.click();
+  assert.equal(await page.locator("article").count(), 9);
+  assert.ok(await page.locator("#day-2032-01-09").evaluate(el => document.activeElement === el));
+  await page.locator(".venue-link").last().click();
+  await page.goBack();
+  await page.locator("#day-2032-01-09").waitFor();
+  assert.ok(await more.isHidden());
+  await page.close();
 }
 
 async function checkDarkMap(page) {

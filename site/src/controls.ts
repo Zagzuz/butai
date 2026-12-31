@@ -130,7 +130,7 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     expand.ariaExpanded = String(get("#tools").classList.toggle("expanded"));
   };
 
-  return (next: State, count: number, venues: number, directory: boolean) => {
+  return (next: State, directory: boolean) => {
     state = next;
     const date = state.date;
     const custom = isDate(date);
@@ -142,12 +142,11 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     erase.hidden = !search.value;
     const filters = [
       date === "all" ? "" : custom ? date : periods[date],
-      ...state.tod.map(b => labels[b]), state.cat && categories[state.cat], state.q,
+      ...state.tod.map(b => labels[b]), state.q,
     ].filter(Boolean);
-    get("#active").hidden = !filters.length;
-    get("#active span").textContent = filters.join(" ・ ") + "　" + count + "件";
+    get<HTMLButtonElement>("#active button").disabled = !filters.length && !state.cat;
+    get("#applied").textContent = filters.join(" ・ ");
     get("#browse").hidden = directory || state.view === "map";
-    get("#venues span").textContent = String(venues);
     get("#venues").ariaPressed = String(directory);
     for (const node of document.querySelectorAll<HTMLButtonElement>("button[data-view]"))
       node.ariaPressed = String(node.dataset.view === state.view);
