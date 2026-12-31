@@ -30,6 +30,7 @@ export interface Show {
   date: string;
   time: string | null;
   opening_date_only?: boolean;
+  poster_url?: string;
   performers: string[];
   program: string[];
   source_url: string;

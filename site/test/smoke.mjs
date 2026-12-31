@@ -299,6 +299,7 @@ try {
   assert.equal(await phone.locator("article").count(), 1);
   await phone.close();
   await checkLongList(browser, serve, errors);
+  await checkPosters(browser, serve, errors);
   await checkThemes(browser, serve, errors);
   await click("今夜");
   assert.equal(await $("article").count(), 1);
@@ -364,18 +365,23 @@ try {
   await browser.close();
 }
 
-async function checkLongList(browser, serve, errors) {
+async function fixturePage(browser, serve, errors) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/*", serve);
   await page.clock.setFixedTime(new Date("2032-01-02T05:00:00Z"));
   await page.goto("http://localhost/preview/index.html");
   const data = await page.evaluate(async () => (await fetch("./schedule.json")).json());
+  await page.route("**/schedule.json", route => route.fulfill({ json: data }));
+  return { page, data };
+}
+
+async function checkLongList(browser, serve, errors) {
+  const { page, data } = await fixturePage(browser, serve, errors);
   data.events = Array.from({ length: 8 }, (_, i) => ({
     ...data.events[2], date: "2032-01-0" + (i + 2), title: "公演" + (i + 1),
   }));
   data.events.splice(7, 0, { ...data.events[6], title: "同日の追加公演", time: "19:00" });
-  await page.route("**/schedule.json", route => route.fulfill({ json: data }));
   await page.reload();
   const more = page.getByRole("button", { name: "残りの日程を表示" });
   await more.waitFor();
@@ -387,6 +393,30 @@ async function checkLongList(browser, serve, errors) {
   await page.goBack();
   await page.locator("#day-2032-01-09").waitFor();
   assert.ok(await more.isHidden());
+  await page.close();
+}
+
+async function checkPosters(browser, serve, errors) {
+  const { page, data } = await fixturePage(browser, serve, errors);
+  const film = data.events.find(e => e.venue_id === "cinema");
+  const poster = "http://localhost/preview/poster.svg";
+  data.events = ["./poster.svg", "https://example.org/offsite.jpg", "javascript:alert(1)",
+    "http://[", "", "./missing.svg"].map(poster_url => ({ ...film, poster_url }));
+  data.events.push({ ...film, venue_id: "first", poster_url: poster });
+  await page.route(poster, route => route.fulfill({
+    contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>',
+  }));
+  await page.route("http://localhost/preview/missing.svg", route => route.fulfill({ status: 404 }));
+  await page.reload();
+  await page.locator("article.cinema").last().locator("svg.venue-tile").waitFor();
+  assert.equal(await page.locator("article svg.venue-tile").count(), 6);
+  const image = page.locator("article img");
+  assert.equal(await image.getAttribute("src"), poster);
+  assert.ok(await image.evaluate(img => img.naturalWidth === 2 && img.width === 64 &&
+    img.alt === "" && img.ariaHidden === "true"));
+  await page.locator("article.cinema .listing").first().click();
+  assert.equal((await page.locator("dialog img").boundingBox()).width, 160);
+  assert.equal(await page.locator("dialog svg.venue-tile").count(), 0);
   await page.close();
 }
 

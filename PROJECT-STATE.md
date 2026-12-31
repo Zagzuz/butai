@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–13 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–14 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -93,6 +93,8 @@ The site uses Japanese system fonts and Asia/Tokyo time. Below
 except when the timeline fills the width.
 
 - **一覧** groups upcoming starts by date and by 午前, 昼, 夜 and レイト.
+  Rows and show details use inline SVG venue characters. Corner badges
+  follow the 昼 / 夕 / 夜 filters and appear only for confirmed starts.
   公開日 and 時刻未定 come last each day. The first seven dates appear
   together. 残りの日程を表示 reveals the rest. Open a row for the same
   details as on the timeline, or a venue name for that venue's schedule.
@@ -405,3 +407,6 @@ or failed fetch ends the attempt for that venue.
 13. **Done locally.** Simplify filters and listings, show one update time
     per view, clip timeline fragments at the venue column and ship a
     project-relative favicon. Keep the hour grid and the desktop map divider.
+14. **Done locally.** Center the 18 venue monograms in both themes.
+    The site accepts an optional same-origin `poster_url` for matched films.
+    Only synthetic tests supply it. The export still contains no posters.

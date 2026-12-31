@@ -1,5 +1,5 @@
 import { bucket, categories, labels, type Bucket, type Show, type Venue } from "./schedule";
-import { svg } from "./ui";
+import { element, svg } from "./ui";
 
 export const monograms = new Map([
   ["hanjotei", "繁"], ["dorakutei", "動"], ["kirakukan", "喜"], ["waratei", "笑"],
@@ -90,4 +90,28 @@ export function venueTile(venue: Venue, show: Pick<Show, "time" | "opening_date_
   tile.append(frame, text);
   if (period) tile.append(badge(period, large));
   return tile;
+}
+
+// Only a confirmed cinema match may supply a local poster. No image lookup
+// or third-party requests are needed to display the schedule.
+export function eventTile(venue: Venue, show: Show, size: 64 | 160) {
+  const fallback = () => venueTile(venue, show, size, true);
+  if (venue.category !== "cinema" || typeof show.poster_url !== "string" || !show.poster_url.trim())
+    return fallback();
+  let url: URL;
+  try {
+    url = new URL(show.poster_url, document.baseURI);
+  } catch {
+    return fallback();
+  }
+  if (url.origin !== location.origin || url.protocol !== location.protocol || url.username || url.password)
+    return fallback();
+  const image = element("img", "", "venue-tile");
+  image.width = image.height = size;
+  image.alt = "";
+  image.ariaHidden = "true";
+  image.setAttribute("focusable", "false");
+  image.onerror = () => image.replaceWith(fallback());
+  image.src = url.href;
+  return image;
 }

@@ -267,6 +267,7 @@ footer { padding-block: 24px; justify-content: space-between; }
 article, .place { position: relative; margin-inline: var(--pad); }
 article + article, .place + .place { border-top: 1px solid var(--line); }
 .venue-tile { display: block; flex: none; fill: var(--color); }
+img.venue-tile { object-fit: contain; }
 .tile-body {
   fill: var(--tint); stroke: var(--color); stroke-width: 1.25; vector-effect: non-scaling-stroke; stroke-linejoin: round;
 }
