@@ -30,6 +30,25 @@ impl Scraper for OrixTheater {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum HanjoteiSlot {
+    Morning,
+    Night,
+    Itsuya,
+}
+
+impl HanjoteiSlot {
+    pub const ALL: [Self; 3] = [Self::Morning, Self::Night, Self::Itsuya];
+
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::Morning => "morning",
+            Self::Night => "night",
+            Self::Itsuya => "itsuya",
+        }
+    }
+}
+
 pub struct Hanjotei {
     #[cfg(feature = "grpc")]
     pub scout: butai_protocol::protos::scout::butai_scout_client::ButaiScoutClient<

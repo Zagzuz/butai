@@ -13,6 +13,7 @@ use html_scraper::{Element, Html, Selector};
 use regex::Regex;
 use tonic::async_trait;
 
+use self::hanjotei::hanjotei;
 use super::{element_text, lines, select_text, selector};
 use crate::site;
 
@@ -26,6 +27,7 @@ macro_rules! css {
 }
 
 mod cinema;
+mod hanjotei;
 mod juso;
 
 type Days = BTreeMap<NaiveDate, Vec<ScrapedEvent>>;
@@ -63,18 +65,22 @@ fn parse(parser: Parser, id: &str, document: &Document, now: NaiveDateTime) -> S
     if parser(&html, now, &mut days).is_none() {
         return ScrapeResult::Error;
     }
+    ScrapeResult::Ok(finish(days, id, document.url.as_str()))
+}
+
+fn finish(days: Days, id: &str, source_url: &str) -> ScrapedSchedule {
     let events_by_date = days
         .into_iter()
         .map(|(date, mut events)| {
             for event in &mut events {
                 event.venue_id = id.to_owned();
-                event.source_url = document.url.to_string();
+                event.source_url = source_url.to_owned();
             }
             events.sort_by_key(|e| e.starts_at);
             EventsByDate { date, events }
         })
         .collect();
-    ScrapeResult::Ok(ScrapedSchedule { events_by_date })
+    ScrapedSchedule { events_by_date }
 }
 
 fn event(title: &str) -> Option<ScrapedEvent> {
@@ -147,52 +153,6 @@ fn calendar_date(month: u32, day: u32, today: NaiveDate, months_ahead: i32) -> O
             _ => return None,
         };
     NaiveDate::from_ymd_opt(year, month, day)
-}
-
-fn hanjotei(html: &Html, _: NaiveDateTime, days: &mut Days) -> Option<()> {
-    let mut years = BTreeMap::new();
-    for tab in html.select(css!(".month_data[data-month][data-year]")) {
-        let year: i32 = tab.attr("data-year")?.parse().ok()?;
-        let month: u32 = tab.attr("data-month")?.parse().ok()?;
-        if !(1000..=9999).contains(&year)
-            || !(1..=12).contains(&month)
-            || years.insert(month, year).is_some_and(|old| old != year)
-        {
-            return None;
-        }
-    }
-    for list in html.select(css!(".performances_list")) {
-        let daytime =
-            billing::starts(&select_text(list, css!(".day_price p")).unwrap_or_default())?;
-        for row in list.select(css!(".performances_box")) {
-            let (month, day) = month_day(&select_text(row, css!(".date .time"))?)?;
-            let date = NaiveDate::from_ymd_opt(*years.get(&month)?, month, day)?;
-            let mut show = event(&select_text(row, css!(".text_in > h3"))?)?;
-            let description = row.select(css!(".post-description")).next()?;
-            let times = billing::showtimes(
-                &lines(description).join("\n"),
-                row.select(css!(".zone.day")).next().map(|_| &daytime),
-            )?;
-            // Some daytime entries omit the 出演落語家 heading.
-            for part in description.select(css!("p")) {
-                let heading = part
-                    .prev_sibling_element()
-                    .filter(|el| el.value().name() == "h3")
-                    .and_then(element_text);
-                for line in lines(part) {
-                    if heading.is_some()
-                        || line.contains(['／', '/'])
-                        || line.starts_with("出演")
-                        || line.starts_with("演目")
-                    {
-                        billing::line(&mut show, &line, heading.as_deref());
-                    }
-                }
-            }
-            add(days, date, show, times)?;
-        }
-    }
-    (!days.is_empty()).then_some(())
 }
 
 fn kirakukan(html: &Html, now: NaiveDateTime, days: &mut Days) -> Option<()> {
