@@ -27,16 +27,18 @@ function timeChips(toggle: (key: Bucket) => void) {
     chip.setAttribute("aria-describedby", desc.id);
     get("#tod").append(chip, desc);
     function show() {
-      const rect = chip.getBoundingClientRect();
       hint.textContent = labels[key] + " " + text.hint;
       hint.hidden = false;
-      hint.style.left = Math.max(4, rect.left + (rect.width - hint.offsetWidth) / 2) + "px";
-      hint.style.top = (rect.top - hint.offsetHeight - 4) + "px";
+      const row = hint.parentElement!;
+      const rect = chip.getBoundingClientRect();
+      const left = rect.left - row.getBoundingClientRect().left + (rect.width - hint.offsetWidth) / 2;
+      hint.style.left = Math.max(0, Math.min(left, row.clientWidth - hint.offsetWidth)) + "px";
     }
     chip.onpointerenter = e => { if (e.pointerType === "mouse") show(); };
     chip.onpointerleave = e => { if (e.pointerType === "mouse") hide(); };
     chip.onfocus = () => { if (chip.matches(":focus-visible") && !held) show(); };
-    chip.onblur = hide;
+    // Touch release can blur the previous chip after the new hint has opened.
+    chip.onblur = () => { if (!held || held === chip) hide(); };
     chip.onpointerdown = e => {
       if (e.pointerType === "mouse") return;
       chip.setPointerCapture(e.pointerId);
@@ -144,10 +146,9 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     ].filter(Boolean);
     get("#active").hidden = !filters.length;
     get("#active span").textContent = filters.join(" ・ ") + "　" + count + "件";
-    get("#shows span").textContent = String(count);
+    get("#browse").hidden = directory || state.view === "map";
     get("#venues span").textContent = String(venues);
     get("#venues").ariaPressed = String(directory);
-    get("#shows").ariaPressed = String(!directory && state.view === "list");
     for (const node of document.querySelectorAll<HTMLButtonElement>("button[data-view]"))
       node.ariaPressed = String(node.dataset.view === state.view);
     for (const node of period.querySelectorAll<HTMLButtonElement>("button[data-period]"))

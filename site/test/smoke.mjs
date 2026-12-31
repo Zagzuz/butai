@@ -74,6 +74,18 @@ try {
   await click("閉じる");
   assert.equal(await $("dialog[open]").count(), 0);
 
+  async function checkHint(target) {
+    const hint = await target.locator("#hint").boundingBox();
+    const { width, height } = target.viewportSize();
+    const fields = await target.locator(".query .fields").boundingBox();
+    const categories = await target.locator("#category").boundingBox();
+    assert.ok(hint.x >= 0 && hint.x + hint.width <= width && hint.y + hint.height <= height);
+    assert.ok(hint.y >= fields.y + fields.height && hint.y + hint.height <= categories.y);
+  }
+  for (const chip of await $("#tod button").all()) {
+    await chip.hover();
+    await checkHint(page);
+  }
   const night = $("[data-tod=night]");
   await night.hover();
   assert.equal(await $("#hint").innerText(), "夜 18:00〜");
@@ -143,15 +155,26 @@ try {
   await phone.goto("http://localhost/preview/index.html");
   const touchNight = phone.locator("[data-tod=night]");
   await touchNight.waitFor();
+  assert.ok(await phone.locator("#tools nav").isHidden());
+  assert.ok(await phone.locator("#category").evaluate(row => row.scrollWidth <= row.clientWidth));
+  await phone.locator("#browse").tap();
+  assert.equal(await phone.locator(".place").count(), 6);
+  await phone.locator(".back").tap();
+  await phone.locator("article").first().waitFor();
   assert.ok(await phone.locator(".atlas").isHidden());
   assert.equal(await phone.locator(".pin").count(), 0);
   const session = await phone.context().newCDPSession(phone);
-  const box = await touchNight.boundingBox();
-  await session.send("Input.dispatchTouchEvent", {
-    type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + 20 }],
-  });
-  await phone.locator("#hint").waitFor();
-  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  for (const chip of await phone.locator("#tod button").all()) {
+    const box = await chip.boundingBox();
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + 20 }],
+    });
+    await phone.locator("#hint").waitFor();
+    await checkHint(phone);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    assert.ok(await phone.locator("#hint").isVisible());
+    assert.equal(await chip.getAttribute("aria-pressed"), "false");
+  }
   await phone.locator("#hint").waitFor({ state: "hidden" });
   assert.equal(await touchNight.getAttribute("aria-pressed"), "false");
   await touchNight.tap();
@@ -159,6 +182,11 @@ try {
   await phone.locator("#active button").tap();
   await phone.locator(".bottom [data-view=timeline]").tap();
   const grid = phone.locator(".timeline");
+  await grid.waitFor();
+  assert.ok(await phone.locator("#tools nav").isHidden());
+  await phone.locator("#browse").tap();
+  assert.equal(await phone.locator(".place").count(), 6);
+  await phone.locator(".back").tap();
   await grid.waitFor();
   assert.ok(await phone.evaluate(() => document.body.scrollWidth <= innerWidth));
   const label = phone.locator(".lane .venue").first();
@@ -219,7 +247,8 @@ try {
   await $(".place.theater button").click();
   assert.match(await $("#results").innerText(), /掲載中の予定はありません/);
   await page.setViewportSize({ width: 360, height: 740 });
-  await $("#shows").click();
+  await view("list");
+  assert.equal(await $("article").count(), 3);
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   await view("map");
   await $("#reset").click();

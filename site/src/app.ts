@@ -30,11 +30,11 @@ interface Panel {
 
 function position() {
   const grid = content.querySelector(".timeline");
-  const scope = document.activeElement?.closest("#results, .atlas, .bottom");
+  const scope = ["header", "#results", ".atlas", ".bottom"].find(s => document.activeElement?.closest(s));
   return {
     top: results.scrollTop, x: grid?.scrollLeft, y: grid?.scrollTop,
-    scope: scope === atlas ? ".atlas" : scope === results ? "#results" : ".bottom",
-    focus: scope && [...scope.querySelectorAll("button, input, a, summary")].indexOf(document.activeElement!),
+    scope: scope ?? ".bottom",
+    focus: scope && [...get(scope).querySelectorAll("button, input, a, summary")].indexOf(document.activeElement!),
   };
 }
 
@@ -61,7 +61,7 @@ function start(data: Schedule) {
   const search = get<HTMLInputElement>("input[type=search]");
   get("#tools").hidden = false;
   results.ariaBusy = "false";
-  get("#shows").onclick = () => navigate("list");
+  get("#browse").onclick = browse;
   get("#venues").onclick = browse;
   get("#map-error button").onclick = browse;
 
@@ -112,8 +112,8 @@ function start(data: Schedule) {
     highlight = undefined;
     listTop = 0;
     replace();
-    render();
-    get("#status").textContent = "公演・上映 " + get("#shows span").textContent + "件";
+    const count = render();
+    get("#status").textContent = "公演・上映 " + count + "件";
   }
   function clear() {
     change({ date: "all", cat: undefined, tod: [], q: "" });
@@ -171,7 +171,7 @@ function start(data: Schedule) {
     if (tick && rendered === today && previous.length === visible.length &&
         previous.every((show, i) => visible[i] === show)) {
       if (day === today) board?.update(clock);
-      return;
+      return visible.length;
     }
     const top = tick ? results.scrollTop : 0;
     previous = visible;
@@ -236,6 +236,7 @@ function start(data: Schedule) {
     }
     if (!isTimeline) content.append(footer(updated));
     results.scrollTop = top;
+    return visible.length;
   }
 
   replace();
