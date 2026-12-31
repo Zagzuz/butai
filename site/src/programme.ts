@@ -13,10 +13,10 @@ function correction() {
   return link;
 }
 
-export function about(updated: string) {
+export function about(updated: string, themes: HTMLFieldSetElement) {
   openDialog("butaiについて",
     element("p", "butaiは関西の寄席・お笑い・ミニシアターをまとめた非公式の無料サイトです。"),
-    element("p", updated), element("p", explanation), correction());
+    element("p", updated), element("p", explanation), themes, correction());
 }
 
 export function footer(updated: string) {

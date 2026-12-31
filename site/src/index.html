@@ -7,6 +7,17 @@
   <meta name="robots" content="noindex">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <title>butai | 関西の公演・上映情報</title>
+  <meta name="theme-color" content="#F5F0E6">
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("butai-theme"); } catch (e) {}
+      var dark = saved === "dark" ||
+        (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.querySelector('meta[name="theme-color"]').content = dark ? "#171614" : "#F5F0E6";
+    })();
+  </script>
   <link rel="stylesheet" href="./maplibre-gl.css">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./maplibre-gl.js"></script>
@@ -26,6 +37,7 @@
     <span class="badge">非公式</span>
     <span id="updated"></span>
     <button id="browse" hidden>会場一覧</button>
+    <button id="theme" hidden></button>
     <button id="about">情報</button>
   </header>
   <main>

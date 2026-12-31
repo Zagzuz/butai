@@ -7,6 +7,7 @@ import {
   type Schedule, type Show, type State, type Venue, type View,
 } from "./schedule";
 import { dateStrip, timeline } from "./timeline";
+import { themeControls } from "./theme";
 import { button, element, icon, linkOnly, official } from "./ui";
 
 const results = get("#results");
@@ -14,8 +15,9 @@ const content = get("#content");
 const atlas = get(".atlas");
 const desktop = matchMedia("(min-width: 900px)");
 let updated = "";
+const themes = themeControls(get("#theme"));
 get("#about").prepend(icon("info"));
-get("#about").onclick = () => about(updated);
+get("#about").onclick = () => about(updated, themes);
 get<HTMLAnchorElement>(".skip").onclick = e => {
   e.preventDefault();
   results.focus();

@@ -1,4 +1,8 @@
 :root {
+  color-scheme: light;
+  --shadow: 0 2px 8px rgb(36 33 29 / .14);
+  --backdrop: rgb(36 33 29 / .42);
+  --zoom-icon: none;
   --bg: #F5F0E6;
   --surface: #FFFCF5;
   --raised: #FBF8F0;
@@ -29,6 +33,10 @@
   --sunday: #A93624;
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
+  --shadow: 0 2px 8px rgb(0 0 0 / .4);
+  --backdrop: rgb(0 0 0 / .6);
+  --zoom-icon: invert(1);
   --bg: #171614;
   --surface: #211F1C;
   --raised: #2B2824;
@@ -66,7 +74,6 @@
   --pad: 16px;
   --ui: .9375rem;
   --meta: .875rem;
-  --shadow: 0 2px 8px rgb(36 33 29 / .14);
   color: var(--ink);
   background: var(--bg);
   font: 100% var(--font-sans);
@@ -131,10 +138,16 @@ h1 { display: flex; align-items: center; gap: 8px; font: 700 1.75rem/1.1 Georgia
 h1 svg { width: 30px; height: 26px; color: var(--accent); }
 .subtitle { font-weight: 700; border-left: 1px solid var(--control); padding-left: 16px; }
 #updated { margin-left: auto; }
-#about { margin-left: auto; font-size: var(--ui); }
+#theme { width: 44px; height: 44px; }
+#theme .icon { width: 1.25rem; height: 1.25rem; }
+#about { font-size: var(--ui); }
 #about .icon, .views .icon, .face .icon { width: 1.125rem; height: 1.125rem; }
 dialog { width: min(440px, 92%); background: var(--surface); border: 1px solid var(--ink); color: var(--ink); padding: 24px; line-height: 1.75; }
-dialog::backdrop { background: rgb(36 33 29 / .42); }
+dialog::backdrop { background: var(--backdrop); }
+dialog fieldset { min-width: 0; margin-inline: 0; border: 1px solid var(--control); border-radius: 4px; }
+dialog legend { font-weight: 700; padding-inline: 4px; }
+dialog label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+dialog input { min-width: 0; min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
 dialog h2 { font: 700 1.375rem/1.5 var(--font-serif); }
 dialog > * + *, dialog .outline { margin-top: 12px; }
 dialog > button { display: flex; margin-left: auto; }
@@ -320,7 +333,10 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
 #map-error { bottom: 56px; right: 72px; width: fit-content; color: var(--danger); background: var(--danger-bg); }
 #map-error button { display: flex; margin-top: 8px; }
 #map .maplibregl-ctrl-group { margin: 16px; }
-#map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+#map .maplibregl-ctrl-group button { width: 44px; height: 44px; border-color: var(--line); color: var(--ink); }
+#map .maplibregl-ctrl-group button:hover:not(:disabled) { background: var(--raised); }
+#map .maplibregl-ctrl-group button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; box-shadow: none; }
+#map .maplibregl-ctrl-icon { filter: var(--zoom-icon); }
 #map .maplibregl-ctrl-attrib { background: var(--surface); color: var(--ink); }
 #map .maplibregl-ctrl-attrib a { color: inherit; font-size: var(--meta); text-decoration: underline; }
 .pin { width: 44px; height: 44px; color: var(--on-pin); font: 700 var(--meta)/1 var(--font-sans); }
@@ -339,7 +355,8 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
 
 @media (width < 900px) {
   #browse { margin-left: auto; font-size: var(--ui); }
-  #browse:not([hidden]) + #about { margin-left: 0; }
+  #browse[hidden] + #theme { margin-left: auto; }
+  header { gap: 6px; }
   body:not([data-view=map]) #tools > nav { display: none; }
   #category { flex-wrap: wrap; }
   body[data-view=map] main { grid-template-rows: auto minmax(0, 1fr); }
@@ -353,9 +370,16 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   .dates .outline { display: none; }
   .venue button { max-width: 100%; text-wrap: balance; }
 }
+@media (width < 386px) {
+  header { gap: 4px; }
+  h1 { gap: 4px; font-size: 1.5rem; }
+  header .badge { padding-inline: 4px; }
+  #about .icon { display: none; }
+}
 @media (width < 360px) {
   :root { --pad: 12px; }
-  header { gap: 6px; }
+  h1 { font-size: 1.375rem; }
+  h1 svg { width: 24px; }
   .fields, #tod { gap: 4px; }
   #category button { padding-inline: 6px; }
   .summary .badge { padding-inline: 4px; }
@@ -366,7 +390,6 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   header { min-height: 64px; gap: 16px; }
   h1 { font-size: 2rem; }
   h1 svg { width: 36px; height: 30px; }
-  #about { margin-left: 0; }
   .mobile, #browse, .bottom { display: none; }
   .desktop, .subtitle, #updated { display: inline; }
   #legend, .views.track { display: flex; }
@@ -394,7 +417,7 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   .venue button { font-size: .9375rem; }
 }
 @media (hover: hover) {
-  article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover { background: var(--raised); }
+  article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover, #theme:hover { background: var(--raised); }
   a:hover, .venue-link:hover, .name:hover, .back:hover, summary:hover, #about:hover { color: var(--accent); }
   .block:hover { outline: 2px solid var(--color); outline-offset: -2px; }
   .pin:hover .face { outline: 2px solid var(--ink); }

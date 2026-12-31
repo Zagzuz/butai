@@ -25,8 +25,13 @@ if (!result.success) {
 const html = await Bun.file("src/index.html").text();
 await Bun.write(`${outdir}/index.html`,
   pages ? html.replace('<base href="./">', '<base href="/butai/">') : html);
-for (const file of ["style.css", "robots.txt"])
-  await copyFile(`src/${file}`, `${outdir}/${file}`);
+// Reuse the dark tokens if the early theme script is blocked.
+const css = await Bun.file("src/style.css").text();
+const dark = css.match(/:root\[data-theme="dark"\]\s*(\{[^}]+\})/)?.[1];
+if (!dark) throw new Error("Missing dark theme tokens");
+await Bun.write(`${outdir}/style.css`, css +
+  `\n@media (prefers-color-scheme: dark) { :root:not([data-theme]) ${dark} }\n`);
+await copyFile("src/robots.txt", `${outdir}/robots.txt`);
 for (const file of ["maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt"])
   await copyFile(`node_modules/maplibre-gl/dist/${file}`, `${outdir}/${file}`);
 await Bun.write(`${outdir}/schedule.json`, snapshot);

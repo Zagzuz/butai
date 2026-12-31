@@ -233,6 +233,7 @@ try {
   await phone.locator(".bottom [data-view=list]").tap();
   assert.equal(await phone.locator("article").count(), 1);
   await phone.close();
+  await checkThemes(browser, serve, errors);
   await click("今夜");
   assert.equal(await $("article").count(), 1);
   await click("今週末");
@@ -294,4 +295,74 @@ try {
   console.log("Static site smoke checks passed");
 } finally {
   await browser.close();
+}
+
+async function checkThemes(browser, serve, errors) {
+  const context = await browser.newContext({ colorScheme: "dark", viewport: { width: 320, height: 568 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", error => errors.push(error.message));
+  await page.context().route("**/*", serve);
+  const url = "http://localhost/preview/index.html";
+  const toggle = page.locator("#theme");
+  const radio = name => page.getByRole("radio", { name, exact: true });
+  const saved = () => page.evaluate(() => localStorage.getItem("butai-theme"));
+  async function check(theme) {
+    const dark = theme === "dark";
+    await page.locator(`html[data-theme="${theme}"] #theme`).waitFor();
+    assert.equal(await toggle.getAttribute("aria-label"), (dark ? "ライト" : "ダーク") + "表示に切り替える");
+    assert.equal(await page.locator("html").evaluate(el => getComputedStyle(el).colorScheme), theme);
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), dark ? "#171614" : "#F5F0E6");
+  }
+  // Observe the bootstrap separately from the module, even with a saved override.
+  const early = [];
+  await page.route("**/app.js", async route => {
+    await page.waitForFunction(() => document.readyState !== "loading");
+    early.push(await page.evaluate(() => document.documentElement.dataset.theme));
+    await route.fallback();
+  });
+  await page.goto(url);
+  await check("dark");
+  await page.locator("#browse").waitFor();
+  assert.equal(await saved(), null);
+  assert.ok(await page.locator("header").evaluate(el => el.offsetHeight === 56 && el.scrollWidth <= innerWidth));
+  await page.emulateMedia({ colorScheme: "light" });
+  await check("light");
+  await toggle.click();
+  assert.equal(await saved(), "dark");
+  await page.reload();
+  await check("dark");
+  assert.deepEqual(early, ["dark", "dark"]);
+  await page.locator("#about").click();
+  assert.ok(await radio("ダーク").isChecked());
+  assert.ok(await page.locator("fieldset label").evaluateAll(rows =>
+    rows.length === 3 && rows.every(row => row.offsetHeight >= 44)));
+  await radio("ライト").check();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await check("light");
+  assert.equal(await saved(), "light");
+  await radio("端末に合わせる").check();
+  await check("dark");
+  assert.equal(await saved(), null);
+  const other = await page.context().newPage();
+  await other.goto(url);
+  await other.evaluate(() => localStorage.setItem("butai-theme", "light"));
+  await check("light");
+  assert.ok(await radio("ライト").isChecked());
+  await other.evaluate(() => localStorage.setItem("butai-theme", "invalid"));
+  await check("dark");
+  assert.ok(await radio("端末に合わせる").isChecked());
+  await other.close();
+  await page.addInitScript(() => Object.defineProperty(window, "localStorage", {
+    get() { throw new DOMException("Blocked", "SecurityError"); },
+  }));
+  await page.reload();
+  await check("dark");
+  await toggle.click();
+  await check("light");
+  await page.locator("#about").click();
+  assert.ok(await radio("ライト").isChecked());
+  await radio("端末に合わせる").check();
+  await check("dark");
+  await context.close();
 }
