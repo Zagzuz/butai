@@ -1,5 +1,6 @@
 import { bucket, categories, labels, type Bucket, type Show, type Venue } from "./schedule";
 import { element, svg } from "./ui";
+import { posterSource } from "./poster";
 
 export const monograms = new Map([
   ["hanjotei", "繁"], ["dorakutei", "動"], ["kirakukan", "喜"], ["waratei", "笑"],
@@ -123,26 +124,14 @@ export function venueTile(venue: Venue, show: Pick<Show, "time" | "opening_date_
 export function eventTile(venue: Venue, show: Show, size: 64 | 160) {
   const fallback = () => venueTile(venue, show, size, true);
   if (venue.category !== "cinema" || typeof show.poster_url !== "string") return fallback();
-  const src = show.poster_url.trim();
-  // Reject ambiguous paths and incomplete schemes before URL can repair them.
-  if (!src || src.startsWith("//") || /[\x00-\x20\\]|%(?![\da-f]{2})/i.test(src)) return fallback();
-  const absolute = /^https?:\/\/[^/?#]/i.test(src);
-  if (!absolute && /^[a-z][a-z0-9+.-]*:/i.test(src)) return fallback();
-  let url: URL;
-  try {
-    url = new URL(src, document.baseURI);
-  } catch {
-    return fallback();
-  }
-  if (url.username || url.password) return fallback();
-  if (url.origin !== location.origin && !(absolute && url.protocol === "https:")) return fallback();
+  const src = posterSource(show.poster_url, size === 160);
+  if (!src) return fallback();
   const image = element("img", "", "venue-tile");
   image.width = image.height = size;
-  image.alt = "";
-  image.ariaHidden = "true";
-  image.setAttribute("focusable", "false");
+  image.alt = show.title + "のポスター";
+  image.loading = "lazy";
   image.referrerPolicy = "no-referrer";
   image.onerror = () => image.replaceWith(fallback());
-  image.src = url.href;
+  image.src = src;
   return image;
 }

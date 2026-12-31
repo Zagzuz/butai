@@ -9,7 +9,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const assets = ["index.html", "app.js", "style.css", "schedule.json", "maplibre-gl.js", "maplibre-gl.css",
-    "robots.txt", "favicon.svg"];
+    "robots.txt", "favicon.svg", "tmdb.svg"];
   const tilePattern = "https://cyberjapandata.gsi.go.jp/xyz/pale/";
   const firstTile = page.waitForRequest(request => request.url().startsWith(tilePattern));
   function serve(route) {
@@ -106,6 +106,10 @@ try {
   assert.match(await $("article .warning").textContent(), /2031-12-31 23:59/);
   await click("情報");
   assert.match(await $("dialog").innerText(), /非公式の無料サイト/);
+  assert.match(await $("dialog").innerText(), /TMDB API.*推薦・認定は受けていません/);
+  assert.equal(await $("dialog p[lang=en]").innerText(),
+    "This product uses the TMDB API but is not endorsed or certified by TMDB.");
+  await $('dialog img[alt=TMDB][src="tmdb.svg"]').evaluate(img => img.decode());
   await page.keyboard.press("Escape");
   assert.ok(await $("#about").evaluate(el => el === document.activeElement));
   await click("情報");
@@ -428,17 +432,20 @@ async function checkTileInk(browser, serve, errors) {
 async function checkPosters(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors);
   const film = data.events.find(e => e.venue_id === "cinema");
-  const local = "http://localhost/preview/poster.svg";
-  const remote = "https://posters.example.org/film.svg";
-  const missing = "https://posters.example.org/missing.svg";
+  const base = "https://image.tmdb.org/t/p/";
+  const remote = base + "w185/film.jpg";
+  const large = base + "w342/film.jpg";
+  const missing = base + "w185/missing.jpg";
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>';
   const invalid = ["javascript:alert(1)", "data:image/svg+xml," + encodeURIComponent(svg), "http://example.org/film.svg",
     "//example.org/film.svg", "https://user@example.org/film.svg", "https://[", "https:/film.svg",
-    "https://example.org/%zz", ""];
-  data.events = ["./poster.svg", remote, ...invalid, missing].map(poster_url => ({ ...film, poster_url }));
-  data.events.push({ ...film, venue_id: "first", poster_url: remote });
+    "https://example.org/%zz", "", "./poster.svg", "https://example.org/film.jpg",
+    remote.replace("https:", "http:"), remote.replace(".org", ".org.example.org"),
+    remote + "?x", remote + "#x", base + "w185/../film.jpg", base + "w185/%2ffilm.jpg", large];
+  data.events = [remote, missing, ...invalid].map(poster_url => ({ ...film, time: "18:00", poster_url }));
+  for (const venue_id of ["first", "second"]) data.events.push({ ...film, venue_id, poster_url: remote });
   const requests = [];
-  for (const url of [local, remote, missing]) {
+  for (const url of [remote, large, missing]) {
     await page.route(url, route => {
       requests.push({ url, referer: route.request().headers().referer });
       if (url === missing) return route.fulfill({ status: 404 });
@@ -446,21 +453,24 @@ async function checkPosters(browser, serve, errors) {
     });
   }
   await page.reload();
-  await page.locator("article.cinema").last().locator("svg.venue-tile").waitFor();
+  await page.locator("article.cinema").nth(1).locator("svg.venue-tile .time-icon").waitFor();
   assert.equal(await page.locator("article.cinema svg.venue-tile").count(), invalid.length + 1);
   assert.equal(await page.locator("article.yose svg.venue-tile").count(), 1);
+  assert.equal(await page.locator("article.comedy svg.venue-tile").count(), 1);
   const images = page.locator("article img");
-  assert.deepEqual(await images.evaluateAll(nodes => nodes.map(img => img.src)), [local, remote]);
-  await images.evaluateAll(nodes => Promise.all(nodes.map(img => img.decode())));
-  assert.ok(await images.evaluateAll(nodes => nodes.every(img => img.naturalWidth === 2 &&
-    img.width === 64 && img.alt === "" && img.ariaHidden === "true" && img.referrerPolicy === "no-referrer")));
-  assert.deepEqual(requests.map(r => r.url).sort(), [local, remote, missing].sort());
-  await page.locator("article.cinema .listing").nth(1).click();
-  const detail = page.locator("dialog img");
-  assert.equal((await detail.boundingBox()).width, 160);
-  assert.equal(await detail.getAttribute("src"), remote);
-  assert.equal(await detail.getAttribute("referrerpolicy"), "no-referrer");
-  await detail.evaluate(img => img.decode());
+  async function checkImage(image, src, size) {
+    await image.evaluate(img => img.decode());
+    assert.equal(await image.getAttribute("src"), src);
+    assert.equal(await image.getAttribute("alt"), film.title + "のポスター");
+    assert.equal(await image.getAttribute("loading"), "lazy");
+    assert.equal(await image.getAttribute("referrerpolicy"), "no-referrer");
+    assert.ok(await image.evaluate((img, size) => img.naturalWidth === 2 && img.naturalHeight === 3 &&
+      img.width === size && img.height === size && getComputedStyle(img).objectFit === "contain", size));
+  }
+  await checkImage(images, remote, 64);
+  await page.locator("article.cinema .listing").first().click();
+  await checkImage(page.locator("dialog img"), large, 160);
+  assert.deepEqual(requests.map(r => r.url).sort(), [remote, large, missing].sort());
   assert.ok(requests.every(r => r.referer === undefined));
   assert.equal(await page.locator("dialog svg.venue-tile").count(), 0);
   await page.close();

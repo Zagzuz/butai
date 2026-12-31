@@ -14,10 +14,23 @@ function correction() {
   return link;
 }
 
+function posterCredit() {
+  const credit = element("div", "", "notice");
+  const logo = element("img");
+  logo.src = "tmdb.svg";
+  logo.alt = "TMDB";
+  logo.width = 92;
+  logo.height = 12;
+  const english = element("p", "This product uses the TMDB API but is not endorsed or certified by TMDB.");
+  english.lang = "en";
+  credit.append(logo, element("p", "当サイトはTMDB APIを使用していますが、TMDBの推薦・認定は受けていません。"), english);
+  return credit;
+}
+
 export function about(updated: string, themes: HTMLFieldSetElement) {
   openDialog("butaiについて",
     element("p", "butaiは関西の寄席・お笑い・ミニシアターをまとめた非公式の無料サイトです。"),
-    element("p", updated), element("p", explanation), themes, correction());
+    element("p", updated), element("p", explanation), themes, correction(), posterCredit());
 }
 
 export function footer() {
