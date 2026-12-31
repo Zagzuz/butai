@@ -1,0 +1,108 @@
+import { categories, safeUrl, timestamp, type Category, type Venue } from "./schedule";
+
+export const notice = "情報が不完全な場合があります";
+
+export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", css = "") {
+  const node = document.createElement(tag);
+  node.className = css;
+  node.textContent = text;
+  return node;
+}
+
+export function button(label: string, click: () => void, css = "") {
+  const node = element("button", label, css);
+  node.onclick = click;
+  return node;
+}
+
+const paths = {
+  yose: "M2 8Q12 -2 22 8L12 19Z M7 5L12 19 17 5 M12 3V19 M10 21L14 17 M10 17L14 21",
+  comedy: "M3 4H16V13H9L5 16V13H3Z M18 9H21V18H19V21L15 18H10V15",
+  cinema: "M2 4H22V20H2Z M6 4V20 M18 4V20 M6 12H18 M2 9H6 M2 15H6 M18 9H22 M18 15H22",
+  theater: "M2 5H22V10A2 2 0 0 0 22 14V19H2V14A2 2 0 0 0 2 10Z M15 5V8 M15 11V13 M15 16V19",
+  list: "M3 5H5 M9 5H21 M3 12H5 M9 12H21 M3 19H5 M9 19H21",
+  timeline: "M3 3V21H22 M7 5H14V9H7Z M12 13H21V17H12Z",
+  map: "M3 5L9 3 15 5 21 3V19L15 21 9 19 3 21Z M9 3V19 M15 5V21",
+  info: "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M12 11V17 M12 7V7.5",
+  search: "M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10 M15 15L21 21",
+  clock: "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M12 6V12L16 14",
+};
+
+export function icon(key: keyof typeof paths) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "icon");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", paths[key]);
+  svg.append(path);
+  return svg;
+}
+
+export function tag(category: Category) {
+  const node = element("span", categories[category], "tag " + category);
+  node.prepend(icon(category));
+  return node;
+}
+
+export function source(label: string, title: string, ...urls: string[]) {
+  const href = urls.map(safeUrl).find(Boolean);
+  if (!href) return element("span", "リンクなし");
+  const link = element("a", label, "external");
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.setAttribute("aria-label", title + "の" + label + "（新しいタブで開きます）");
+  const arrow = element("span", "↗");
+  arrow.ariaHidden = "true";
+  link.append(arrow);
+  return link;
+}
+
+export function linkOnly(v: Venue) {
+  return v.coverage === "link_only" || v.status === "disabled" || v.status === "blocked";
+}
+
+export function official(v: Venue, timeline = false) {
+  const label = timeline ? "公式サイトで予定を確認" : "公式サイトで予定を見る";
+  const node = source(/^https:\/\/x\.com\//.test(v.schedule_url) ? "Xで予定を見る" : label,
+    v.name_ja, v.schedule_url, v.official_url, v.source_url);
+  node.classList.add("outline");
+  return node;
+}
+
+export function incomplete(only = false) {
+  const badge = element("span", only ? "↗ リンクのみ" : "◐ 一部情報", "badge partial");
+  badge.append(element("span", "：" + notice, "sr notice"));
+  return badge;
+}
+
+export function lastSuccess(v: Venue) {
+  return v.last_success_at ? "最終取得 " + timestamp(new Date(v.last_success_at)) + "（日本時間）" : "取得履歴なし";
+}
+
+export function stale(v: Venue) {
+  const node = element("span", "更新されていません", "badge warning");
+  node.prepend(icon("clock"));
+  node.append(element("span", lastSuccess(v), "sr"));
+  return node;
+}
+
+export function openDialog(title: string, ...nodes: HTMLElement[]) {
+  const dialog = element("dialog");
+  dialog.setAttribute("aria-labelledby", "dialog-title");
+  const heading = element("h2", title);
+  heading.id = "dialog-title";
+  const close = button("閉じる", () => dialog.close(), "outline");
+  close.autofocus = true;
+  dialog.append(heading, ...nodes, close);
+  dialog.onclick = event => {
+    const box = dialog.getBoundingClientRect();
+    if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom)) dialog.close();
+  };
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}

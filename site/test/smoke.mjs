@@ -11,7 +11,7 @@ try {
   const assets = ["index.html", "app.js", "style.css", "schedule.json", "maplibre-gl.js", "maplibre-gl.css", "robots.txt"];
   const tilePattern = "https://cyberjapandata.gsi.go.jp/xyz/pale/";
   const firstTile = page.waitForRequest(request => request.url().startsWith(tilePattern));
-  await page.route("**/*", route => {
+  function serve(route) {
     const url = new URL(route.request().url());
     if (url.href.startsWith(tilePattern)) {
       return route.fulfill({
@@ -24,10 +24,12 @@ try {
       return route.fulfill({ path: "dist-test/" + path });
     errors.push(url.href);
     return route.abort();
-  });
+  }
+  await page.route("**/*", serve);
   await page.clock.setFixedTime(new Date("2032-01-02T05:00:00Z"));
   await page.goto("http://localhost/preview/index.html");
   const $ = selector => page.locator(selector);
+  const view = name => $("button[data-view=" + name + "]:visible").click();
   const click = name => page.getByRole("button", { name, exact: true }).click();
   async function checkPins() {
     const pins = await $(".pin").evaluateAll(nodes => nodes.map(node => ({
@@ -47,34 +49,151 @@ try {
   await page.getByText("地理院タイル").waitFor();
   await firstTile;
   await checkPins();
-  assert.equal(await $(".pin[aria-label='休止中、未取得']").count(), 1);
+  assert.equal(await $(".pin[aria-label='見本市、2会場、休止中、未取得']").count(), 1);
   assert.equal(await page.getByText("地理院タイル").getAttribute("href"),
     "https://maps.gsi.go.jp/development/ichiran.html");
   assert.equal(await $(".correction").getAttribute("href"), "https://github.com/Zagzuz/butai/issues");
-  assert.equal(await $(".badge").innerText(), "非公式");
+  assert.equal(await $("header .badge").innerText(), "非公式");
   assert.equal(await $('meta[name="robots"]').getAttribute("content"), "noindex");
   const robots = await page.evaluate(async () => (await fetch("./robots.txt")).text());
   assert.deepEqual(robots.trim().split(/\r?\n/), ["User-agent: *", "Disallow: /"]);
   assert.match(await $("#updated").innerText(), /2032-01-02 14:00/);
   assert.equal(await $("article").count(), 3);
   assert.equal(await $("article img, article script").count(), 0);
-  assert.equal(await $("h3").first().textContent(), "<img src=x onerror=alert(1)>");
+  assert.equal(await $("article h4").first().textContent(), "<img src=x onerror=alert(1)>");
   assert.equal(await $("article a").first().getAttribute("href"), "https://example.org/list");
   assert.equal(await $("article.cinema a").first().getAttribute("href"), "https://example.org/post");
   await $("article summary").first().click();
   assert.match(await $("article details").first().innerText(), /<script>/);
-  assert.match(await $(".warning").innerText(), /2031-12-31 23:59/);
+  assert.match(await $("article .warning").textContent(), /2031-12-31 23:59/);
+  await click("情報");
+  assert.match(await $("dialog").innerText(), /非公式の無料サイト/);
+  await page.keyboard.press("Escape");
+  assert.ok(await $("#about").evaluate(el => el === document.activeElement));
+  await click("情報");
+  await click("閉じる");
+  assert.equal(await $("dialog[open]").count(), 0);
+
+  const night = $("[data-tod=night]");
+  await night.hover();
+  assert.equal(await $("#hint").innerText(), "夜 18:00〜");
+  assert.equal(await $("#hint").getAttribute("aria-hidden"), "true");
+  assert.equal(await night.evaluate(el => document.getElementById(el.ariaDescribedByElements[0].id).textContent),
+    "18:00以降");
+  await page.keyboard.press("Escape");
+  assert.ok(await $("#hint").isHidden());
+  await page.mouse.move(1, 1);
+  await night.focus();
+  assert.ok(await $("#hint").isVisible());
+  await night.click();
+  assert.equal(await $("article").count(), 1);
+  assert.equal(await $(".pin").count(), 1);
+  await $("#active button").click();
+  await view("timeline");
+  assert.ok(await $(".atlas").isHidden());
+  assert.equal(await $(".now span").innerText(), "14:00");
+  assert.equal(await $(".block.past").count(), 2);
+  assert.equal(await $(".block").count(), 3);
+  const [earlier, later] = await $(".block.past").evaluateAll(nodes =>
+    nodes.map(node => node.getBoundingClientRect().toJSON()));
+  assert.ok(earlier.right > later.left && earlier.bottom <= later.top);
+  assert.equal(await $(".lane.comedy .external").getAttribute("href"), "https://example.org/list");
+  assert.match(await $(".lane.comedy .partial").textContent(), /一部情報.*情報が不完全な場合があります/);
+  const block = $(".block:not(.past)");
+  await block.click();
+  assert.equal(await $("dialog h2").innerText(), "<img src=x onerror=alert(1)>");
+  assert.match(await $("dialog").innerText(), /出演.*<script>/);
+  assert.match(await $("dialog").innerText(), /更新されていません/);
+  assert.equal(await $("dialog .links a").getAttribute("href"), "https://example.org/list");
+  await page.keyboard.press("Escape");
+  assert.ok(await block.evaluate(el => el === document.activeElement));
+  await click("次の開催日");
+  assert.equal(await $(".now").count(), 0);
+  assert.equal(await $(".untimed button").innerText(), "未定　映画の会");
+  await $(".untimed button").click();
+  assert.match(await $("dialog").innerText(), /手動掲載/);
+  await page.keyboard.press("Escape");
+  await page.getByRole("searchbox").fill("　演 目");
+  await page.waitForURL(url => url.searchParams.get("q") === "　演 目");
+  await click("映画");
+  const sharedUrl = page.url();
+  assert.equal(new URL(sharedUrl).searchParams.get("date"), "2032-01-03");
+  assert.equal(new URL(sharedUrl).searchParams.get("cat"), "cinema");
+  await view("map");
+  assert.equal(await $(".pin").count(), 1);
+  await page.goBack();
+  await $(".timeline").waitFor();
+  assert.equal(page.url(), sharedUrl);
+  await page.reload();
+  await $(".untimed").waitFor();
+  assert.equal(await page.getByRole("searchbox").inputValue(), "　演 目");
+  assert.equal(await $("#category [aria-pressed=true]").innerText(), "映画");
+  await page.goto("http://localhost/preview/index.html");
+  await $(".timeline").waitFor();
+  assert.equal(await page.getByRole("searchbox").inputValue(), "");
+  await view("list");
+  await page.waitForSelector("article");
+
+  // Real touch input, including Chrome's synthesized click after release.
+  const phone = await browser.newPage({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } });
+  phone.setDefaultTimeout(5000);
+  phone.on("pageerror", error => errors.push(error.message));
+  await phone.route("**/*", serve);
+  await phone.clock.setFixedTime(new Date("2032-01-02T05:00:00Z"));
+  await phone.goto("http://localhost/preview/index.html");
+  const touchNight = phone.locator("[data-tod=night]");
+  await touchNight.waitFor();
+  assert.ok(await phone.locator(".atlas").isHidden());
+  assert.equal(await phone.locator(".pin").count(), 0);
+  const session = await phone.context().newCDPSession(phone);
+  const box = await touchNight.boundingBox();
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + 20 }],
+  });
+  await phone.locator("#hint").waitFor();
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await phone.locator("#hint").waitFor({ state: "hidden" });
+  assert.equal(await touchNight.getAttribute("aria-pressed"), "false");
+  await touchNight.tap();
+  assert.equal(await touchNight.getAttribute("aria-pressed"), "true");
+  await phone.locator("#active button").tap();
+  await phone.locator(".bottom [data-view=timeline]").tap();
+  const grid = phone.locator(".timeline");
+  await grid.waitFor();
+  assert.ok(await phone.evaluate(() => document.body.scrollWidth <= innerWidth));
+  const label = phone.locator(".lane .venue").first();
+  const left = (await label.boundingBox()).x;
+  assert.ok(await grid.evaluate(el => el.scrollWidth > el.clientWidth));
+  await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  assert.equal((await label.boundingBox()).x, left);
+  await phone.locator(".bottom [data-view=map]").tap();
+  const cluster = phone.locator(".pin[title*=第一ホール]");
+  await cluster.waitFor();
+  const camera = await cluster.boundingBox();
+  await cluster.tap();
+  assert.match(await phone.locator(".directory").innerText(), /見本市の会場/);
+  await phone.getByRole("button", { name: "地図に戻る" }).tap();
+  await cluster.waitFor();
+  const restored = await cluster.boundingBox();
+  // MapLibre rounds fractional marker positions at the end of a redraw.
+  assert.ok(Math.abs(restored.x - camera.x) < 1 && Math.abs(restored.y - camera.y) < 1);
+  await phone.locator("#expand").tap();
+  await touchNight.tap();
+  assert.equal(await phone.locator(".pin").count(), 1);
+  await phone.locator(".bottom [data-view=list]").tap();
+  assert.equal(await phone.locator("article").count(), 1);
+  await phone.close();
   await click("今夜");
   assert.equal(await $("article").count(), 1);
   await click("今週末");
-  assert.equal(await $("h3").innerText(), "映画の会");
-  assert.equal(await $(".when strong").innerText(), "未定");
+  assert.equal(await $("article h4").innerText(), "映画の会");
+  assert.equal(await $(".when strong").innerText(), "時刻未定");
   await click("寄席");
   assert.equal(await $("article").count(), 0);
   assert.equal(await $(".pin[aria-label*=第二ホール]").count(), 0);
-  await click("すべて");
-  await click("すべての予定");
-  const shared = $(".pin[aria-label='第一ホール、第二ホール']");
+  await $('#category [data-category=""]').click();
+  await $('[data-period=all]').click();
+  const shared = $(".pin[aria-label='見本市、2会場、第一ホール、第二ホール']");
   await shared.click();
   assert.equal(await $(".place").count(), 2);
   await $(".place.comedy button").click();
@@ -96,21 +215,24 @@ try {
   await $(".place.comedy button").click();
   assert.match(await $("#results").innerText(), /リンクのみ/);
   await $(".back").click();
+  await $(".place.theater button").waitFor();
   await $(".place.theater button").click();
-  assert.match(await $("#results").innerText(), /取得した日程に公演・上映はありません/);
+  assert.match(await $("#results").innerText(), /掲載中の予定はありません/);
   await page.setViewportSize({ width: 360, height: 740 });
   await $("#shows").click();
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await view("map");
   await $("#reset").click();
   await checkPins();
-  await $(".pin[aria-label='第三映画館']").click();
+  await $(".pin[aria-label='映画、第三映画館']").click();
   assert.equal(await $(".place h2").innerText(), "第三映画館");
-  assert.deepEqual(await $(".when strong").allInnerTexts(), ["未定", "公開日"]);
+  assert.deepEqual(await $(".when strong").allInnerTexts(), ["時刻未定", "公開日"]);
   assert.ok(await $(".when strong").last().evaluate(el =>
     el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)) && el.scrollWidth <= el.clientWidth));
   assert.equal(await $(".notice").count(), 0);
   await page.route("**/maplibre-gl.js", route => route.abort());
   await page.reload();
+  await view("map");
   await $("#map-error").waitFor();
   await $("#venues").click();
   assert.equal(await $(".place").count(), 6);

@@ -1,0 +1,200 @@
+import {
+  safeUrl, shiftDate, slot, slots, timeLabel, type Show, type Venue,
+} from "./schedule";
+import {
+  button, element, icon, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag,
+} from "./ui";
+
+const explanation = "掲載内容は一部の会場で不完全な場合があります。お出かけ前に各会場の公式情報をご確認ください。";
+
+function correction() {
+  const link = element("a", "掲載内容の修正・削除はこちら", "correction");
+  link.href = "https://github.com/Zagzuz/butai/issues";
+  return link;
+}
+
+export function about(updated: string) {
+  openDialog("butaiについて",
+    element("p", "butaiは関西の寄席・お笑い・ミニシアターをまとめた非公式の無料サイトです。"),
+    element("p", updated), element("p", explanation), correction());
+}
+
+export function footer(updated: string) {
+  const node = element("footer", updated);
+  node.append(correction());
+  return node;
+}
+
+export function summary(stamp: string, today: string, count: number, browse: () => void) {
+  const row = element("div", "", "summary");
+  const short = (stamp.startsWith(today) ? "" : stamp.slice(5, 10).replace("-", "/") + " ") +
+    stamp.slice(11) + "更新";
+  const full = stamp.slice(5, 10).replace("-", "月") + "日 " + stamp.slice(11) + "更新（日本時間）";
+  const time = element("time");
+  time.dateTime = stamp.replace(" ", "T") + "+09:00";
+  time.setAttribute("aria-label", stamp + "更新（日本時間）");
+  time.append(element("span", short, "mobile"), element("span", full, "desktop"));
+  const details = element("details");
+  const label = element("summary");
+  const badge = element("span", notice, "badge disclosure");
+  badge.prepend(icon("info"));
+  label.append(badge);
+  details.append(label, element("p", explanation), button("会場一覧を見る", browse, "outline"));
+  row.append(element("span", count + "件", "count desktop"), time, details);
+  return row;
+}
+
+export function staleBanner(venues: Venue[]) {
+  const banner = element("details", "", "banner warning");
+  banner.append(element("summary", venues.length + "件の会場で更新に失敗しました。前回取得した情報を表示しています。"));
+  for (const v of venues) banner.append(element("p", v.name_ja + "　" + lastSuccess(v)));
+  return banner;
+}
+
+export function empty(title: string, text: string, ...actions: HTMLElement[]) {
+  const node = element("div", "", "empty");
+  node.append(element("h2", title));
+  if (text) node.append(element("p", text));
+  node.append(...actions);
+  return node;
+}
+
+function coverage() {
+  const node = element("span", notice, "badge disclosure notice");
+  node.prepend(icon("info"));
+  return node;
+}
+
+export function place(v: Venue, select?: () => void) {
+  const row = element("div", "", "place " + v.category);
+  row.append(tag(v.category));
+  if (!select) {
+    const heading = element("h2", v.name_ja);
+    heading.tabIndex = -1;
+    row.append(heading);
+    if (v.name_en) {
+      const english = element("p", v.name_en);
+      english.lang = "en";
+      row.append(english);
+    }
+  } else {
+    const name = button(v.name_ja, select, "name");
+    const chevron = element("span", "›");
+    chevron.ariaHidden = "true";
+    name.append(chevron);
+    row.append(name);
+  }
+  row.append(element("p", v.address));
+  const links = element("div", "", "links");
+  const only = linkOnly(v);
+  if (v.coverage !== "full" || only) links.append(select ? incomplete(only) : coverage());
+  if (v.status === "manual") links.append(element("span", "手動掲載", "badge"));
+  if (v.status === "blocked") links.append(element("span", "掲載停止中", "badge"));
+  if (v.status === "stale") links.append(stale(v), element("span", lastSuccess(v)));
+  if (only) {
+    if (select) links.append(official(v));
+    else links.append(element("span", "リンクのみ", "badge"));
+  } else {
+    const href = [v.source_url, v.schedule_url, v.official_url].map(safeUrl).find(Boolean);
+    links.append(source("出典", v.name_ja, href ?? ""));
+    if (safeUrl(v.official_url) && safeUrl(v.official_url) !== href)
+      links.append(source("公式サイト", v.name_ja, v.official_url));
+  }
+  row.append(links);
+  return row;
+}
+
+function when(show: Show) {
+  if (!show.time) return element("strong", show.opening_date_only ? timeLabel(show) : "時刻未定");
+  const node = element("time", show.time, "time");
+  node.dateTime = show.date + "T" + show.time + "+09:00";
+  return node;
+}
+
+function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => void, expanded = false) {
+  const links = element("div", "", "links");
+  links.append(tag(venue.category));
+  if (select) links.append(button(venue.name_ja, select, "venue-link"));
+  if (show.origin === "manual") links.append(element("span", "手動掲載", "badge"));
+  links.append(source("出典", show.title, show.source_url, venue.source_url, venue.schedule_url, venue.official_url));
+  body.append(links);
+  const program = show.program.filter(item => item !== show.title);
+  if (show.performers.length || program.length) {
+    const details = element("details");
+    details.open = expanded;
+    details.append(element("summary", venue.category === "cinema" ? "上映情報" : "出演・演目"));
+    if (show.performers.length) details.append(element("p", "出演　" + show.performers.join("、")));
+    if (program.length) details.append(element("p", program.join("、")));
+    body.append(details);
+  }
+  if (venue.status === "stale") body.append(stale(venue));
+}
+
+export function showDetail(show: Show, v: Venue, select: () => void) {
+  const body = element("div");
+  body.append(show.date + "　", when(show));
+  eventInfo(body, show, v, () => {
+    body.closest("dialog")?.close();
+    select();
+  }, true);
+  if (v.coverage !== "full") body.append(coverage());
+  if (v.status === "stale") body.append(element("p", lastSuccess(v)));
+  body.append(official(v));
+  openDialog(show.title, body);
+}
+
+export function weekday(date: string, full = false) {
+  const day = new Date(date).getUTCDay();
+  return element("span", "日月火水木金土"[day] + (full ? "曜日" : ""),
+    day === 0 ? "sun" : day === 6 ? "sat" : "");
+}
+
+function dayHeading(date: string, today: string) {
+  const heading = element("h2", "", "day");
+  heading.id = "day-" + date;
+  const d = new Date(date);
+  const year = date.slice(0, 4) !== today.slice(0, 4) || date.endsWith("-01-01")
+    ? d.getUTCFullYear() + "年" : "";
+  const time = element("time", year + (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日 ");
+  time.dateTime = date;
+  time.append(weekday(date, true));
+  heading.append(time);
+  if (date === today || date === shiftDate(today, 1))
+    heading.append(element("span", date === today ? "今日" : "明日", "today badge"));
+  return heading;
+}
+
+export function programme(events: Show[], byId: Map<string, Venue>, today: string,
+    select?: (v: Venue) => void) {
+  const list = document.createDocumentFragment();
+  // Export order is chronological except that null starts may precede timed starts.
+  const days = new Map<string, Show[]>();
+  for (const show of events) {
+    if (!days.has(show.date)) days.set(show.date, []);
+    days.get(show.date)!.push(show);
+  }
+  for (const [date, shows] of days) {
+    const section = element("section", "", "day-group");
+    const heading = dayHeading(date, today);
+    section.setAttribute("aria-labelledby", heading.id);
+    section.append(heading);
+    for (const label of slots) {
+      const group = shows.filter(s => slot(s.time) === label);
+      if (!group.length) continue;
+      section.append(element("h3", label, "slot"));
+      for (const show of group) {
+        const venue = byId.get(show.venue_id)!;
+        const row = element("article", "", venue.category);
+        const time = element("div", "", "when");
+        time.append(when(show));
+        const body = element("div");
+        body.append(element("h4", show.title));
+        eventInfo(body, show, venue, select && (() => select(venue)));
+        row.append(time, body);
+        section.append(row);
+      }
+    }
+    list.append(section);
+  }
+  return list;
+}

@@ -1,0 +1,160 @@
+import {
+  buckets, categories, isDate, labels, periods, range, views,
+  type Bucket, type Category, type Schedule, type State, type View,
+} from "./schedule";
+import { button, element, icon, tag } from "./ui";
+
+export const get = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector)!;
+
+function timeChips(toggle: (key: Bucket) => void) {
+  const hint = get("#hint");
+  let timer: number | undefined;
+  let held: HTMLButtonElement | undefined;
+  function hide() {
+    clearTimeout(timer);
+    hint.hidden = true;
+  }
+  document.addEventListener("pointerdown", () => { hide(); held = undefined; }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+  get("#results").addEventListener("scroll", hide);
+  for (const key of buckets) {
+    const text = range(key);
+    const desc = element("span", text.description, "sr");
+    desc.id = "range-" + key;
+    const chip = element("button", labels[key]);
+    chip.dataset.tod = key;
+    chip.setAttribute("aria-describedby", desc.id);
+    get("#tod").append(chip, desc);
+    function show() {
+      const rect = chip.getBoundingClientRect();
+      hint.textContent = labels[key] + " " + text.hint;
+      hint.hidden = false;
+      hint.style.left = Math.max(4, rect.left + (rect.width - hint.offsetWidth) / 2) + "px";
+      hint.style.top = (rect.top - hint.offsetHeight - 4) + "px";
+    }
+    chip.onpointerenter = e => { if (e.pointerType === "mouse") show(); };
+    chip.onpointerleave = e => { if (e.pointerType === "mouse") hide(); };
+    chip.onfocus = () => { if (chip.matches(":focus-visible") && !held) show(); };
+    chip.onblur = hide;
+    chip.onpointerdown = e => {
+      if (e.pointerType === "mouse") return;
+      chip.setPointerCapture(e.pointerId);
+      timer = window.setTimeout(() => { held = chip; show(); }, 500);
+    };
+    chip.oncontextmenu = e => e.preventDefault();
+    chip.onpointercancel = hide;
+    chip.onpointerup = () => {
+      clearTimeout(timer);
+      if (held === chip) timer = window.setTimeout(hide, 1500);
+    };
+    chip.onclick = e => {
+      // A new pointerdown clears held. Keyboard activation has detail zero.
+      if (held !== chip || !e.detail) toggle(key);
+    };
+  }
+}
+
+export function controls(data: Schedule, change: (patch: Partial<State>) => void,
+    switchView: (view: View) => void, clear: () => void) {
+  for (const group of document.querySelectorAll(".views")) {
+    for (const key of Object.keys(views) as View[]) {
+      const node = button(views[key], () => switchView(key));
+      node.prepend(icon(key));
+      node.dataset.view = key;
+      group.append(node);
+    }
+  }
+
+  const period = get("#period");
+  for (const key of Object.keys(periods) as (keyof typeof periods)[]) {
+    const node = button(periods[key], () => change({ date: key }));
+    node.dataset.period = key;
+    period.append(node);
+  }
+  const input = element("input");
+  input.type = "date";
+  input.setAttribute("aria-label", "日付を選ぶ");
+  const dates = data.events.map(e => e.date).sort();
+  input.min = dates[0] ?? "";
+  input.max = dates.at(-1) ?? "";
+  input.onchange = () => {
+    if (isDate(input.value) && input.validity.valid) change({ date: input.value });
+  };
+  const picker = button("日付を選ぶ", () => {
+    if (input.showPicker) input.showPicker();
+    else {
+      input.classList.remove("sr");
+      input.tabIndex = 0;
+      input.focus();
+    }
+  });
+  input.className = "sr";
+  input.tabIndex = -1;
+  period.append(picker, input);
+
+  let state: State;
+  timeChips(key => {
+    const selected = new Set(state.tod);
+    if (selected.has(key)) selected.delete(key);
+    else selected.add(key);
+    change({ tod: buckets.filter(b => selected.has(b)) });
+  });
+  const search = get<HTMLInputElement>("input[type=search]");
+  get(".search").prepend(icon("search"));
+  let timer: number | undefined;
+  const erase = get("#erase");
+  search.oninput = () => {
+    erase.hidden = !search.value;
+    clearTimeout(timer);
+    timer = window.setTimeout(() => change({ q: search.value }), 150);
+  };
+  erase.onclick = () => { change({ q: "" }); search.focus(); };
+  const category = get("#category");
+  const all = button("すべて", () => change({ cat: undefined }));
+  all.dataset.category = "";
+  category.append(all);
+  for (const key of Object.keys(categories) as Category[]) {
+    if (!data.venues.some(v => v.category === key)) continue;
+    const node = button(categories[key], () => change({ cat: key }), key);
+    node.prepend(icon(key));
+    node.dataset.category = key;
+    category.append(node);
+    get("#legend").append(tag(key));
+  }
+  get("#active button").onclick = clear;
+  const expand = get("#expand");
+  expand.onclick = () => {
+    expand.ariaExpanded = String(get("#tools").classList.toggle("expanded"));
+  };
+
+  return (next: State, count: number, venues: number, directory: boolean) => {
+    state = next;
+    const date = state.date;
+    const custom = isDate(date);
+    picker.ariaPressed = String(custom);
+    picker.textContent = custom ? date : "日付を選ぶ";
+    input.value = custom ? date : "";
+    clearTimeout(timer);
+    if (search.value !== state.q) search.value = state.q;
+    erase.hidden = !search.value;
+    const filters = [
+      date === "all" ? "" : custom ? date : periods[date],
+      ...state.tod.map(b => labels[b]), state.cat && categories[state.cat], state.q,
+    ].filter(Boolean);
+    get("#active").hidden = !filters.length;
+    get("#active span").textContent = filters.join(" ・ ") + "　" + count + "件";
+    get("#shows span").textContent = String(count);
+    get("#venues span").textContent = String(venues);
+    get("#venues").ariaPressed = String(directory);
+    get("#shows").ariaPressed = String(!directory && state.view === "list");
+    for (const node of document.querySelectorAll<HTMLButtonElement>("button[data-view]"))
+      node.ariaPressed = String(node.dataset.view === state.view);
+    for (const node of period.querySelectorAll<HTMLButtonElement>("button[data-period]"))
+      node.ariaPressed = String(node.dataset.period === date);
+    for (const node of category.querySelectorAll("button"))
+      node.ariaPressed = String(node.dataset.category === (state.cat ?? ""));
+    for (const node of document.querySelectorAll<HTMLButtonElement>("#tod button"))
+      node.ariaPressed = String(state.tod.includes(node.dataset.tod as Bucket));
+  };
+}

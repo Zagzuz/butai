@@ -1,13 +1,14 @@
-import type { Venue } from "./schedule";
+import { categories, type Venue } from "./schedule";
+import { element, icon } from "./ui";
 
 declare const maplibregl: typeof import("maplibre-gl");
 
 // A few dozen pins. Merge overlapping footprints during zoom, including
 // exact coordinate ties at maximum zoom. Keep catalog order in the chooser.
 function groups(map: maplibregl.Map, venues: Venue[], labels: boolean) {
-  // Allow for the bottom tip, focus ring, shadow and pixel rounding.
+  // Allow for the 44px hit area, focus ring, shadow and pixel rounding.
   // At overview scale reserve room for a city label and a two-digit count.
-  const spacing = labels ? { x: 112, y: 72 } : { x: 54, y: 60 };
+  const spacing = labels ? { x: 112, y: 72 } : { x: 56, y: 64 };
   const pins = venues.map(venue => {
     const { x, y } = map.project([venue.lon, venue.lat]);
     return { x, y, venues: [venue] };
@@ -42,7 +43,7 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
   };
   function padding() {
     const side = container.clientWidth >= 680 ? 90 : 58;
-    return { top: 70, bottom: 34, left: side, right: side };
+    return { top: 88, bottom: 88, left: side, right: side };
   }
   const map = new Map({
     container, bounds: bounds(all), fitBoundsOptions: { padding: padding(), maxZoom: 15 },
@@ -58,10 +59,16 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
         gsi: {
           type: "raster", tileSize: 256, minzoom: 9, maxzoom: 18,
           tiles: ["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"],
-          attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>',
+          attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>（加工）',
         },
       },
-      layers: [{ id: "base", type: "raster", source: "gsi", paint: { "raster-opacity": 0.82 } }],
+      layers: [
+        { id: "paper", type: "background", paint: {
+          "background-color": getComputedStyle(container).getPropertyValue("--bg").trim(),
+        } },
+        { id: "base", type: "raster", source: "gsi",
+          paint: { "raster-opacity": 1, "raster-saturation": -0.65 } },
+      ],
     },
   });
   map.touchZoomRotate.disableRotation();
@@ -92,43 +99,51 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
       const node = document.createElement("button");
       const names = pin.venues.map(v => v.name_ja).join("、");
       node.className = "pin";
+      const face = element("span", "", "face");
+      node.append(face);
       if (pin.venues.length > 1) {
         node.classList.add("cluster");
-        if (labels && pin.venues.every(v => v.city === first.city)) {
+        const city = pin.venues.every(v => v.city === first.city) ? first.city : "";
+        if (labels && city) {
           node.classList.add("labelled");
-          node.textContent = first.city;
+          face.textContent = city.replace(/市$/, "");
         }
-        const count = document.createElement("span");
-        count.textContent = String(pin.venues.length);
-        node.append(count);
+        face.append(element("span", String(pin.venues.length)));
+        node.ariaLabel = (city ? city + "、" : "") + pin.venues.length + "会場、" + names;
       } else {
         node.classList.add(first.category);
+        face.append(icon(first.category));
+        node.ariaLabel = categories[first.category] + "、" + names;
       }
-      if (selected && pin.venues.includes(selected)) node.classList.add("selected");
+      node.ariaPressed = String(!!selected && pin.venues.includes(selected));
       node.title = names;
-      node.setAttribute("aria-label", names);
       node.onclick = () => choose(visible.filter(v => pin.venues.includes(v)));
-      markers.push(new Marker({ element: node, anchor: "bottom" })
+      markers.push(new Marker({ element: node, anchor: "center" })
         .setLngLat(map.unproject([pin.x, pin.y])).addTo(map));
     }
   }
 
   function fit(venues: Venue[]) {
-    map.fitBounds(bounds(venues), { padding: padding(), maxZoom: 15, duration: 0 });
+    if (venues.length) map.fitBounds(bounds(venues), { padding: padding(), maxZoom: 15, duration: 0 });
   }
   overview.hidden = false;
-  overview.onclick = () => { reset(); fit(visible); };
+  overview.onclick = () => {
+    reset();
+    selected = undefined;
+    fit(visible);
+    draw();
+  };
   map.on("zoom", () => draw(true));
-  map.on("resize", () => fit(visible));
   draw();
   return {
-    update(venues: Venue[], venue?: Venue) {
+    resize() { map.resize(); },
+    update(venues: Venue[], venue?: Venue, refit = false) {
       const changed = visible.length !== venues.length || venues.some((v, i) => v !== visible[i]);
-      if (!changed && selected === venue) return;
+      if (!changed && selected === venue && !refit) return;
       visible = venues;
       selected = venue;
       if (selected) fit([selected]);
-      else if (changed) fit(visible);
+      else if (refit) fit(visible);
       draw();
     },
     fit,

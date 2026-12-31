@@ -9,7 +9,7 @@ import { fixture } from "./fixture";
 const now = new Date(fixture.generated_at);
 const today = "2032-01-02";
 const show = (time: string | null, extra: Partial<Show> = {}): Show =>
-  ({ ...fixture.events[1]!, time, ...extra });
+  ({ ...fixture.events.find(e => e.time === "18:00")!, time, ...extra });
 
 test("all JST minutes belong to one quick filter and one independent programme section", () => {
   const counts = { noon: 0, evening: 0, night: 0 };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <base href="./">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <title>butai | 関西の公演・上映情報</title>
@@ -13,6 +13,7 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <a class="skip" href="#results">予定へ移動</a>
   <header>
     <h1>
       <svg aria-hidden="true" width="44" height="36" viewBox="0 0 44 36" fill="currentColor">
@@ -24,10 +25,38 @@
     <span class="subtitle">関西の公演・上映情報</span>
     <span class="badge">非公式</span>
     <span id="updated"></span>
-    <a class="correction" href="https://github.com/Zagzuz/butai/issues">掲載内容の修正・削除はこちら</a>
+    <button id="about">情報</button>
   </header>
   <main>
-    <section class="atlas" aria-label="関西の会場地図">
+    <section class="panel" aria-label="スケジュール">
+      <div id="results" tabindex="-1" aria-label="検索結果" aria-busy="true">
+        <div id="tools" hidden>
+          <nav aria-label="表示切り替え">
+            <div class="views track"></div>
+            <button id="shows">公演・上映 <span class="count"></span></button>
+            <button id="venues">会場一覧 <span class="count"></span></button>
+            <button id="expand" aria-controls="filters" aria-expanded="false">絞り込み</button>
+          </nav>
+          <div id="filters">
+            <div id="period" class="track strip" role="group" aria-label="日程（日本時間）"></div>
+            <div class="query">
+              <div id="tod" role="group" aria-label="時間帯（日本時間）"></div>
+              <label class="search">
+                <input type="search" placeholder="作品名・出演者でさがす" aria-label="検索">
+                <span aria-hidden="true">検索</span>
+              </label>
+              <button id="erase" aria-label="検索を消去" hidden>×</button>
+            </div>
+            <div id="category" class="strip" role="group" aria-label="ジャンル"></div>
+          </div>
+          <div id="active" hidden><span></span><button>条件をクリア</button></div>
+        </div>
+        <div id="content">
+          <div class="empty loading">予定を読み込み中…<div></div><div></div><div></div></div>
+        </div>
+      </div>
+    </section>
+    <section class="atlas" aria-label="関西の会場地図" hidden>
       <div id="map"></div>
       <button id="reset" hidden>
         <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -35,25 +64,14 @@
         </svg>
         全体を表示
       </button>
-      <p id="map-error" hidden>地図を表示できません。会場一覧をご利用ください。</p>
-    </section>
-    <section class="panel" aria-label="スケジュール">
-      <nav aria-label="表示切り替え">
-        <button id="shows" aria-pressed="true">公演・上映 <span></span></button>
-        <button id="venues" aria-pressed="false">会場一覧 <span></span></button>
-      </nav>
-      <div class="filters">
-        <div id="period" role="group" aria-label="日程（日本時間）">
-          <button data-period="all" aria-pressed="true">すべての予定</button>
-          <button data-period="tonight" aria-pressed="false" title="本日18時以降">今夜</button>
-          <button data-period="weekend" aria-pressed="false" title="今週の土・日">今週末</button>
-        </div>
-        <div id="category" role="group" aria-label="ジャンル"></div>
-      </div>
-      <div id="results" tabindex="-1" aria-label="検索結果">
-        <p role="status">読み込み中…</p>
+      <div id="legend"></div>
+      <div id="map-error" hidden>地図を表示できません。一覧から会場をご確認ください。
+        <button class="outline">会場一覧を見る</button>
       </div>
     </section>
   </main>
+  <nav class="views bottom" aria-label="表示切り替え"></nav>
+  <div id="status" class="sr" role="status" aria-live="polite"></div>
+  <div id="hint" aria-hidden="true" hidden></div>
 </body>
 </html>

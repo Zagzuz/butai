@@ -29,6 +29,7 @@ export const fixture: Schedule = {
     { ...base, id: "failure", name_ja: "未取得", lat: 34.745, lon: 135.78, last_success_at: null },
   ],
   events: [
+    { ...show, time: "13:30", title: "昼席" },
     { ...show, time: "13:59", title: "終了" },
     show,
     { ...show, venue_id: "cinema", date: "2032-01-03", time: null, title: "映画の会",

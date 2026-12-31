@@ -1,236 +1,267 @@
-import { categories, dateLabel, safeUrl, timeFilter, timeLabel, timestamp } from "./schedule";
-import type { Category, Period, Schedule, Show, Venue } from "./schedule";
+import { controls, get } from "./controls";
+import { timelineDate } from "./layout";
 import { createMap } from "./map";
+import { about, empty, footer, place, programme, staleBanner, summary } from "./programme";
+import {
+  filterSchedule, isDate, parseState, range, stateUrl, timestamp,
+  type Schedule, type Show, type State, type Venue, type View,
+} from "./schedule";
+import { dateStrip, timeline } from "./timeline";
+import { button, element, icon, linkOnly, official } from "./ui";
 
-const results = document.querySelector<HTMLElement>("#results")!;
-const notice = "情報が不完全な場合があります";
+const results = get("#results");
+const content = get("#content");
+const atlas = get(".atlas");
+const desktop = matchMedia("(min-width: 900px)");
+let updated = "";
+get("#about").prepend(icon("info"));
+get("#about").onclick = () => about(updated);
+get<HTMLAnchorElement>(".skip").onclick = e => {
+  e.preventDefault();
+  results.focus();
+};
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", css = "") {
-  const node = document.createElement(tag);
-  node.className = css;
-  node.textContent = text;
-  return node;
+interface Panel {
+  venue?: string;
+  directory?: boolean;
+  nearby?: string[];
+  fromMap?: boolean;
 }
 
-function button(label: string, click: () => void, css = "") {
-  const node = element("button", label, css);
-  node.onclick = click;
-  return node;
-}
-
-function source(label: string, ...urls: string[]) {
-  const href = urls.map(safeUrl).find(Boolean);
-  if (!href) return element("span", "リンクなし");
-  const link = element("a", label, "external");
-  link.href = href;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  return link;
-}
-
-function addStatus(node: HTMLElement, venue: Venue) {
-  if (venue.status === "stale") {
-    const last = venue.last_success_at
-      ? "最終取得 " + timestamp(new Date(venue.last_success_at)) + "（日本時間）"
-      : "取得履歴なし";
-    node.append(element("p", `更新失敗 ・ 情報が古い可能性があります。\n${last}`, "warning"));
-  }
-}
-
-function venueInfo(venue: Venue) {
-  const info = element("div", "", "info");
-  const links = element("div", "", "links");
-  links.append(source("出典", venue.source_url, venue.schedule_url, venue.official_url));
-  if (venue.official_url !== venue.source_url)
-    links.append(source("公式サイト", venue.official_url));
-  if (venue.status === "manual") links.append(element("span", "手動掲載"));
-  if (venue.status === "disabled" || venue.status === "blocked")
-    links.append(element("span", venue.status === "blocked" ? "掲載停止中" : "リンクのみ"));
-  info.append(element("p", venue.address), links);
-  if (venue.coverage !== "full") info.append(element("p", notice, "notice"));
-  addStatus(info, venue);
-  return info;
-}
-
-function showRow(show: Show, venue: Venue, select: () => void, inDetail: boolean) {
-  const row = element("article", "", venue.category);
-  const when = element("div", "", "when");
-  when.append(element("strong", timeLabel(show)), element("span", categories[venue.category], "tag"));
-  const body = element("div");
-  body.append(element("h3", show.title));
-  const meta = element("div", "", "links");
-  if (!inDetail) meta.append(button(venue.name_ja, select, "venue-link"));
-  if (show.origin === "manual") meta.append(element("span", "手動掲載"));
-  meta.append(source("出典", show.source_url, venue.source_url, venue.schedule_url, venue.official_url));
-  body.append(meta);
-  const program = show.program.filter(item => item !== show.title);
-  if (show.performers.length || program.length) {
-    const details = element("details");
-    details.append(element("summary", venue.category === "cinema" ? "上映情報" : "出演・演目"));
-    if (show.performers.length) details.append(element("p", "出演　" + show.performers.join("、")));
-    if (program.length) details.append(element("p", program.join("、")));
-    body.append(details);
-  }
-  if (!inDetail) addStatus(body, venue);
-  row.append(when, body);
-  return row;
+function position() {
+  const grid = content.querySelector(".timeline");
+  const scope = document.activeElement?.closest("#results, .atlas, .bottom");
+  return {
+    top: results.scrollTop, x: grid?.scrollLeft, y: grid?.scrollTop,
+    scope: scope === atlas ? ".atlas" : scope === results ? "#results" : ".bottom",
+    focus: scope && [...scope.querySelectorAll("button, input, a, summary")].indexOf(document.activeElement!),
+  };
 }
 
 function start(data: Schedule) {
   const byId = new Map(data.venues.map(v => [v.id, v]));
-  const shows = document.querySelector<HTMLButtonElement>("#shows")!;
-  const venues = document.querySelector<HTMLButtonElement>("#venues")!;
-  const periods = document.querySelector<HTMLElement>("#period")!;
-  const genres = document.querySelector<HTMLElement>("#category")!;
-  document.querySelector("#updated")!.textContent =
-    "最終更新 " + timestamp(new Date(data.generated_at)) + " JST";
-
-  let category: Category | undefined;
-  let period: Period = "all";
-  let selected: Venue | undefined;
-  let directory = false;
-  let nearby: Venue[] | undefined;
+  const stamp = timestamp(new Date(data.generated_at));
+  updated = "最終更新 " + stamp + "（日本時間）";
+  get("#updated").textContent = updated;
+  const failed = data.venues.filter(v => v.status === "stale");
+  let saved: string | null = null;
+  try { saved = localStorage.getItem("butai-view"); } catch { /* Storage is optional. */ }
+  let state = parseState(location.search, saved);
+  if (!data.venues.some(v => v.category === state.cat)) state.cat = undefined;
+  let panel: Panel = {};
+  let listTop = 0;
   let map: ReturnType<typeof createMap> | undefined;
-  let returnPosition = 0;
+  let mapFailed = false;
+  let mapCategory: State["cat"];
+  let highlight: Venue | undefined;
+  let board: ReturnType<typeof timeline> | undefined;
+  let rendered = "";
+  let previous: Show[] = [];
+  const ui = controls(data, change, view => navigate(view), clear);
+  const search = get<HTMLInputElement>("input[type=search]");
+  get("#tools").hidden = false;
+  results.ariaBusy = "false";
+  get("#shows").onclick = () => navigate("list");
+  get("#venues").onclick = browse;
+  get("#map-error button").onclick = browse;
 
-  function select(venue?: Venue) {
-    if (venue && !selected) returnPosition = results.scrollTop;
-    selected = venue;
-    render();
-    results.focus({ preventScroll: true });
+  function remember() {
+    try { localStorage.setItem("butai-view", state.view); } catch { /* Keep in memory. */ }
   }
-
-  function tab(list: boolean) {
-    directory = list;
-    selected = undefined;
-    nearby = undefined;
-    render();
+  function replace() {
+    history.replaceState({ panel }, "", stateUrl(location.href, state));
   }
-  shows.onclick = () => tab(false);
-  venues.onclick = () => tab(true);
-  for (const node of periods.querySelectorAll("button")) {
-    node.onclick = () => {
-      period = node.dataset.period as Period;
-      render();
-    };
-  }
-
-  function genre(label: string, key?: Category) {
-    const node = button(label, () => {
-      category = key;
-      selected = undefined;
-      nearby = undefined;
-      render();
-    }, key);
-    node.dataset.category = key ?? "";
-    genres.append(node);
-  }
-  genre("すべて");
-  for (const key of Object.keys(categories) as Category[]) {
-    if (data.venues.some(v => v.category === key)) genre(categories[key], key);
-  }
-
-  let visible: Show[] = [];
-  let renderedDate = "";
-  function render(tick = false) {
-    const now = new Date();
-    const today = timestamp(now).slice(0, 10);
-    const filtered = data.venues.filter(v => !category || v.category === category);
-    const ids = new Set(filtered.map(v => v.id));
-    const events = data.events.filter(timeFilter(period, now))
-      .filter(e => ids.has(e.venue_id) && (!selected || e.venue_id === selected.id));
-    if (tick && today === renderedDate && visible.length === events.length &&
-        visible.every((e, i) => events[i] === e)) return;
-    visible = events;
-    renderedDate = today;
-
-    const listing = directory && !selected;
-    venues.ariaPressed = String(listing);
-    shows.ariaPressed = String(!listing);
-    venues.querySelector("span")!.textContent = String(nearby?.length ?? filtered.length);
-    shows.querySelector("span")!.textContent = String(events.length);
-    periods.hidden = listing;
-    for (const node of periods.querySelectorAll("button"))
-      node.ariaPressed = String(node.dataset.period === period);
-    for (const node of genres.querySelectorAll("button"))
-      node.ariaPressed = String(node.dataset.category === (category ?? ""));
-
-    map?.update(filtered, selected);
-    results.replaceChildren();
-    results.scrollTop = 0;
-    if (listing) {
-      if (nearby) results.append(button("← すべての会場", () => tab(true), "back"));
-      for (const venue of nearby ?? filtered) {
-        const item = element("div", "", "place " + venue.category);
-        const name = button(venue.name_ja, () => select(venue), "name");
-        name.prepend(element("span", categories[venue.category], "tag"));
-        item.append(name, venueInfo(venue));
-        results.append(item);
-      }
+  function navigate(view: View, next: Panel = {}) {
+    // A switch within the debounce window should carry the latest search along.
+    if (search.value !== state.q) change({ q: search.value });
+    if (state.view === view && !next.directory && !next.venue && !panel.directory && !panel.venue) {
+      results.scrollTop = 0;
       return;
     }
-
-    if (selected) {
-      const detail = element("div", "", "place");
-      const back = button("← 戻る", () => {
-        select();
-        results.scrollTop = returnPosition;
-      }, "back");
-      detail.append(back, element("h2", selected.name_ja), venueInfo(selected));
-      results.append(detail);
-    } else if (filtered.some(v => v.coverage !== "full")) {
-      results.append(element("p", notice, "notice"));
+    if (state.view === "list" && !panel.directory && !panel.venue) listTop = results.scrollTop;
+    history.replaceState({ panel, position: position() }, "");
+    state = { ...state, view };
+    panel = next;
+    if (view !== "map") highlight = undefined;
+    history.pushState({ panel }, "", stateUrl(location.href, state));
+    remember();
+    render();
+    if (panel.directory || panel.venue) {
+      content.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+    } else if (view === "list") results.scrollTop = listTop;
+  }
+  window.onpopstate = e => {
+    state = parseState(location.search);
+    panel = e.state?.panel ?? {};
+    highlight = undefined;
+    remember();
+    render();
+    const pos = e.state?.position;
+    if (!pos) return;
+    results.scrollTop = pos.top;
+    if (board && pos.x !== undefined) {
+      board.grid.scrollLeft = pos.x;
+      board.grid.scrollTop = pos.y;
     }
-
-    if (!events.length) {
-      const empty = selected?.status === "fresh" && !data.events.some(e => e.venue_id === selected?.id)
-        ? "取得した日程に公演・上映はありません。"
-        : "条件に合う掲載情報はありません。";
-      results.append(element("p", empty, "empty"));
-      if (!selected) results.append(button("会場一覧で公式情報を確認", () => tab(true), "browse"));
-    }
-    let lastDate = "";
-    for (const show of events) {
-      if (lastDate !== show.date) {
-        const label = element("h2", dateLabel(show.date), "day");
-        if (today === show.date) label.prepend(element("span", "今日"));
-        results.append(label);
-        lastDate = show.date;
-      }
-      const venue = byId.get(show.venue_id)!;
-      results.append(showRow(show, venue, () => select(venue), !!selected));
-    }
+    const target = get(pos.scope).querySelectorAll<HTMLElement>("button, input, a, summary")[pos.focus];
+    target?.focus({ preventScroll: true });
+  };
+  function change(patch: Partial<State>) {
+    state = { ...state, q: search.value, ...patch };
+    if ("cat" in patch) panel = { directory: panel.directory };
+    highlight = undefined;
+    listTop = 0;
+    replace();
+    render();
+    get("#status").textContent = "公演・上映 " + get("#shows span").textContent + "件";
+  }
+  function clear() {
+    change({ date: "all", cat: undefined, tod: [], q: "" });
+    get<HTMLButtonElement>("[data-period=all]").focus();
+    if (document.activeElement === document.body) get("#expand").focus();
+  }
+  function browse() { navigate("list", { directory: true }); }
+  function select(v: Venue) { navigate("list", { venue: v.id }); }
+  function choose(group: Venue[]) {
+    const one = group.length === 1;
+    navigate("list", one ? { venue: group[0]!.id, fromMap: true }
+      : { directory: true, nearby: group.map(v => v.id), fromMap: true });
+    if (!one && desktop.matches) map?.fit(group);
   }
 
-  if (data.venues.length) {
+  function displayMap(pins: Venue[], selected?: Venue) {
+    const mobileMap = !desktop.matches && state.view === "map";
+    content.hidden = mobileMap;
+    content.inert = mobileMap;
+    atlas.hidden = !(mobileMap || (desktop.matches && state.view !== "timeline"));
+    atlas.inert = atlas.hidden;
+    if (atlas.hidden || mapFailed) return;
     try {
-      map = createMap(data.venues, group => {
-        if (group.length === 1) {
-          nearby = undefined;
-          select(group[0]);
-        } else {
-          nearby = group;
-          directory = true;
-          select();
-          map?.fit(group);
-        }
-      }, () => tab(false));
+      const first = !map;
+      if (!map && data.venues.length) map = createMap(data.venues, choose, () => {
+        highlight = undefined;
+        if (panel.directory || panel.venue) navigate("list");
+      });
+      map?.resize();
+      const active = selected ?? highlight;
+      // An explicit 地図で見る still works for a hall with no matching starts.
+      const shown = active && !pins.includes(active) ? [...pins, active] : pins;
+      map?.update(shown, active, first || mapCategory !== state.cat);
+      mapCategory = state.cat;
     } catch {
-      // The directory and listings also work on devices without WebGL.
-      document.querySelector<HTMLElement>("#map-error")!.hidden = false;
+      mapFailed = true;
+      get("#map-error").hidden = false;
     }
   }
+
+  function render(tick = false) {
+    const now = new Date();
+    const local = timestamp(now);
+    const today = local.slice(0, 10);
+    const clock = local.slice(11);
+    const { venues, pins, events, dates } = filterSchedule(data, state, now);
+    const selected = panel.venue ? byId.get(panel.venue) : undefined;
+    const group = panel.nearby;
+    const nearby = group ? venues.filter(v => group.includes(v.id)) : venues;
+    const day = timelineDate(state.date, events, today);
+    const isTimeline = state.view === "timeline";
+    const visible = isTimeline ? events.filter(e => e.date === day)
+      : selected ? events.filter(e => e.venue_id === selected.id) : events;
+
+    if (tick && rendered === today && previous.length === visible.length &&
+        previous.every((show, i) => visible[i] === show)) {
+      if (day === today) board?.update(clock);
+      return;
+    }
+    const top = tick ? results.scrollTop : 0;
+    previous = visible;
+    rendered = today;
+    board = undefined;
+    document.body.dataset.view = state.view;
+    ui(state, visible.length, nearby.length, !!panel.directory);
+    displayMap(pins, selected);
+    content.replaceChildren();
+    if (panel.directory || selected) {
+      const actions = element("div", "", "actions");
+      actions.append(button(panel.fromMap && !desktop.matches ? "地図に戻る" : "← 戻る",
+        () => history.back(), "back"));
+      if (selected) actions.append(button("地図で見る", () => {
+        highlight = selected;
+        navigate("map");
+      }, "mobile outline"));
+      content.append(actions);
+    } else if (!isTimeline) content.append(summary(stamp, today, visible.length, browse));
+
+    if (state.date === "tonight")
+      content.append(element("p", "本日" + range("night").description + "（日本時間）", "helper"));
+    if (failed.length) content.append(staleBanner(failed));
+    if (panel.directory) {
+      const city = nearby[0]?.city;
+      const area = panel.nearby && city && nearby.every(v => v.city === city) ? city + "の会場" : "会場一覧";
+      const heading = element("h2", area + " " + nearby.length + "件", "directory");
+      heading.tabIndex = -1;
+      content.append(heading);
+      if (panel.nearby) content.append(button("← すべての会場", browse, "back"));
+      for (const v of nearby) content.append(place(v, () => select(v)));
+    } else {
+      if (selected) content.append(place(selected));
+      if (isTimeline && dates.length) {
+        content.append(dateStrip(dates, day, today, date => {
+          if (!isDate(date)) return;
+          change({ date });
+          content.querySelector<HTMLElement>("[aria-pressed=true]")?.focus({ preventScroll: true });
+        }));
+      }
+      if (!visible.length) {
+        if (selected && linkOnly(selected)) {
+          content.append(empty("この会場の予定は公式サイトでご確認ください", "", official(selected)));
+        } else if (selected && !data.events.some(e => e.venue_id === selected.id)) {
+          content.append(empty("掲載中の予定はありません",
+            "公演・上映がないとは限りません。公式情報もご確認ください。", official(selected)));
+        } else {
+          const next = dates.find(d => d > day);
+          const actions = [button("すべての予定を見る", clear, "outline")];
+          if (isTimeline && next && isDate(next))
+            actions.unshift(button("次の開催日へ", () => change({ date: next }), "outline"));
+          content.append(empty("条件に合う予定はありません", "別の日程やジャンルをお試しください。", ...actions));
+        }
+      }
+      if (isTimeline) {
+        board = timeline(venues, visible, day === today ? clock : undefined, select);
+        content.append(board.grid);
+        board.initialScroll();
+        const chip = content.querySelector<HTMLElement>(".dates [aria-pressed=true]");
+        if (chip) chip.parentElement!.scrollLeft = chip.offsetLeft - chip.parentElement!.clientWidth / 3;
+      } else content.append(programme(visible, byId, today, selected ? undefined : select));
+    }
+    if (!isTimeline) content.append(footer(updated));
+    results.scrollTop = top;
+  }
+
+  replace();
+  remember();
   render();
+  desktop.onchange = () => {
+    const { pins } = filterSchedule(data, state, new Date());
+    displayMap(pins, panel.venue ? byId.get(panel.venue) : undefined);
+  };
   setInterval(() => render(true), 60_000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) render(true); });
 }
 
 async function load() {
-  const response = await fetch("./schedule.json");
-  if (!response.ok) throw new Error("Schedule unavailable");
-  start(await response.json());
+  results.ariaBusy = "true";
+  try {
+    const response = await fetch("./schedule.json");
+    if (!response.ok) throw new Error("Schedule unavailable");
+    start(await response.json());
+  } catch {
+    results.ariaBusy = "false";
+    const error = empty("予定を読み込めませんでした", "通信状況を確認して、もう一度お試しください。",
+      button("再読み込み", load, "outline"));
+    error.classList.add("danger");
+    content.replaceChildren(error);
+  }
 }
 
-load().catch(() => {
-  results.replaceChildren(element("p", "日程を読み込めませんでした。再読み込みしてください。", "empty"));
-});
+void load();
