@@ -97,6 +97,7 @@ impl Row {
             origin: Origin::Manual,
             venue_id: self.venue_id,
             title: self.title.split_whitespace().collect::<Vec<_>>().join(" "),
+            poster_url: None,
             date,
             time: self.time,
             opening_date_only: false,

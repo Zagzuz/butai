@@ -7,7 +7,7 @@ use std::{
 };
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, Utc};
-use common::venue::Venue;
+use common::venue::{Category, Venue};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tempfile::NamedTempFile;
 use url::Url;
@@ -59,6 +59,9 @@ struct Event {
     origin: Origin,
     venue_id: String,
     title: String,
+    // Only the separate poster step may publish this, including on stale rows.
+    #[serde(skip_serializing)]
+    poster_url: Option<String>,
     date: NaiveDate,
     time: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -125,6 +128,11 @@ impl Snapshot {
             }
             if event.title.trim().is_empty() || !valid_time(event.time.as_deref()) {
                 return Err(invalid("invalid event title or time"));
+            }
+            if let Some(url) = &event.poster_url
+                && (state.venue.category != Category::Cinema || !valid_poster(url))
+            {
+                return Err(invalid("invalid cinema poster"));
             }
         }
         Ok(())
@@ -221,6 +229,7 @@ impl Snapshot {
                                 origin: Origin::Scraped,
                                 venue_id: venue.id.clone(),
                                 title: show.title.unwrap_or(show.name),
+                                poster_url: None,
                                 date: day.date,
                                 time: show.starts_at.map(|t| t.format("%H:%M").to_string()),
                                 opening_date_only: show.opening_date_only,
@@ -279,6 +288,17 @@ impl Snapshot {
         temp.persist(path).map_err(|err| err.error)?;
         Ok(())
     }
+}
+
+fn valid_poster(url: &str) -> bool {
+    url.strip_prefix("https://image.tmdb.org/t/p/w185/")
+        .and_then(|file| file.strip_suffix(".jpg"))
+        .is_some_and(|id| {
+            (1..=128).contains(&id.len())
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        })
 }
 
 fn valid_time(time: Option<&str>) -> bool {

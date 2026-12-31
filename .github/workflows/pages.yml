@@ -59,18 +59,35 @@ jobs:
               ;;
           esac
 
-      - name: Export and validate the new schedule
+      - name: Restore the optional published poster cache
+        run: |
+          cache="$RUNNER_TEMP/poster-cache.json"
+          if ! status=$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
+            --max-filesize 2097152 --output "$cache" --write-out '%{http_code}' \
+            --user-agent 'butai/0.1 (+https://github.com/Zagzuz/butai)' \
+            "https://zagzuz.github.io/butai/poster-cache.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT") ||
+            [ "$status" != 200 ]; then
+            echo "::notice::Starting without a published poster cache."
+            printf '{}\n' > "$cache"
+          fi
+      - name: Export the new schedule
         run: |
           cargo run --locked -p engine -- export
-          cargo run --locked -p engine -- check-snapshot data/schedule.json
           if cmp -s "$RUNNER_TEMP/previous.json" data/schedule.json; then
             echo "::error::Export did not replace the previous snapshot."
             exit 1
           fi
+      - name: Match cinema posters
+        env:
+          TMDB_API_TOKEN: ${{ secrets.TMDB_API_TOKEN }}
+        run: bun site/scripts/posters.ts "$RUNNER_TEMP/poster-cache.json"
+      - name: Validate the new schedule
+        run: cargo run --locked -p engine -- check-snapshot data/schedule.json
       - name: Build and check the Pages artifact
         working-directory: site
         run: |
           bun run build --pages
+          cp "$RUNNER_TEMP/poster-cache.json" dist/poster-cache.json
           cmp ../data/schedule.json dist/schedule.json
           cmp src/robots.txt dist/robots.txt
           grep -Fq '<base href="/butai/">' dist/index.html

@@ -359,6 +359,41 @@ fn checks_published_snapshots_without_requiring_todays_catalog_or_any_events() {
 }
 
 #[test]
+fn only_cinemas_accept_canonical_posters_and_exports_require_fresh_enrichment() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("schedule.json");
+    let mut value = serde_json::to_value(previous(&venue("https://a.invalid/"))).unwrap();
+    let check = |value: &Value| {
+        fs::write(&path, serde_json::to_vec(value).unwrap()).unwrap();
+        Snapshot::check(&path)
+    };
+    let base = "https://image.tmdb.org/t/p/w185/";
+    value["events"][0]["poster_url"] = json!(format!("{base}Ab_1-2.jpg"));
+    for category in ["yose", "comedy", "theater", "cinema"] {
+        value["venues"][0]["category"] = json!(category);
+        assert_eq!(check(&value).is_ok(), category == "cinema");
+    }
+    let snapshot = Snapshot::read(&path).unwrap().unwrap();
+    assert!(
+        serde_json::to_value(snapshot).unwrap()["events"][0]
+            .get("poster_url")
+            .is_none()
+    );
+    for url in [
+        "http://image.tmdb.org/t/p/w185/a.jpg",
+        "https://image.tmdb.org.example.org/t/p/w185/a.jpg",
+        "https://image.tmdb.org/t/p/w342/a.jpg",
+        &format!("{base}../a.jpg"),
+        &format!("{base}.jpg"),
+        &format!("{base}a.jpg?x"),
+        &format!("{base}{}.jpg", "a".repeat(129)),
+    ] {
+        value["events"][0]["poster_url"] = json!(url);
+        assert!(check(&value).is_err(), "{url}");
+    }
+}
+
+#[test]
 fn replaces_a_complete_file_and_rejects_damaged_or_oversized_history() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("data/schedule.json");

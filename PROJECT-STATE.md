@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–15 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–16 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -54,11 +54,17 @@ including a dispatch on `dev`. Pushes and pull requests only run CI.
    butai User-Agent. Temporary failures retain eligible future listings
    as `stale`. Refusals clear them. The four Yoshimoto halls stay as
    pins with official links and fetching disabled.
-3. Publication stops if the export fails or the output file is missing,
+3. Pages restores the optional published `poster-cache.json` alongside
+   schedule history. After the export replaces the old file, the
+   [poster step](site/scripts/posters.ts) adds cinema poster URLs before
+   the final snapshot check. Only that step receives `TMDB_API_TOKEN`.
+   With an empty secret it skips matching. See [film posters](#film-posters).
+4. Publication stops if the export fails or the output file is missing,
    unchanged or invalid. The schedule needs at least one venue and can
    have zero events.
    The job runs `bun run build --pages` in `site/`. Its `/butai/` base
-   works at both `/butai` and `/butai/`. It checks the copied schedule,
+   works at both `/butai` and `/butai/`. It copies the refreshed poster
+   cache into `dist/` and checks the copied schedule,
    crawler file and base path before uploading `site/dist/`.
    Only the deploy job has Pages write and OIDC permissions. If a check
    fails, the previous site stays live.
@@ -93,7 +99,8 @@ The site uses Japanese system fonts and Asia/Tokyo time. Below
 except when the timeline fills the width.
 
 - **一覧** groups upcoming starts by date and by 午前, 昼, 夜 and レイト.
-  Rows and show details use inline SVG venue characters. Corner badges
+  Rows and show details use inline SVG venue characters or a matched
+  cinema poster. Corner badges on venue tiles
   follow the 昼 / 夕 / 夜 filters and appear only for confirmed starts.
   公開日 and 時刻未定 come last each day. The first seven dates appear
   together. 残りの日程を表示 reveals the rest. Open a row for the same
@@ -153,6 +160,30 @@ dialogs, URL state, source safety, theme persistence and map failures.
 The local review covered both themes at 1440×900, 390×844 and 320×568,
 including a selected Osaka venue across theme changes and a simulated
 OpenFreeMap outage. See [validation](RULES-AND-VALIDATION.md).
+
+## Film posters
+
+The Pages postprocessor searches TMDB movies in Japanese for Japan. It
+skips talks, festival blocks and possible multi-film listings. Only a
+unique normalized title or original title on a complete results page
+qualifies. Explicit film years allow one year either way for differences
+in release dates. Screening dates never supply a year. A namesake without
+artwork still counts toward ambiguity. Display titles stay unchanged.
+
+The public cache contains only hashed title/year keys, timestamps and
+validated JPG paths or null. Hits last 180 days and misses 14 days.
+Missing or damaged cache data is dispensable. Searches run serially with
+a one-second pause, an eight-second timeout per search and a budget of
+200 searches or five minutes. HTTP or network errors stop new searches.
+Malformed responses are skipped, with searches stopping after three.
+Failures are retried on a later run. Cached matches still apply.
+
+The browser loads posters directly from `image.tmdb.org` without a
+referrer. The list uses w185 and the dialog uses w342. Posters leave
+the artwork uncovered and show the time separately. An image error
+restores the venue tile and its usual badge. 情報 includes both notices
+and the unmodified [TMDB Alt short (blue) logo](https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg).
+See the [non-commercial terms](RULES-AND-VALIDATION.md#tmdb-film-poster-licensing).
 
 ## Daily export
 
@@ -409,7 +440,7 @@ or failed fetch ends the attempt for that venue.
     project-relative favicon. Keep the hour grid and the desktop map divider.
 14. **Done locally.** Add the 18 venue monograms and time badges in both themes.
 15. **Done locally.** Center each monogram using its painted pixels, with
-    centered SVG anchors as the fallback. For matched films only, the site
-    accepts an optional `poster_url` on the same origin or an absolute HTTPS
-    URL. It sends no referrer and restores the tile on load failure.
-    Only synthetic tests supply posters. The export still contains none.
+    centered SVG anchors as the fallback.
+16. **Done locally.** Add optional TMDB cinema posters and attribution.
+    Both the snapshot check and site restrict `poster_url` to canonical
+    TMDB list URLs. The first live Pages run is pending.
