@@ -31,7 +31,8 @@ const dark = css.match(/:root\[data-theme="dark"\]\s*(\{[^}]+\})/)?.[1];
 if (!dark) throw new Error("Missing dark theme tokens");
 await Bun.write(`${outdir}/style.css`, css +
   `\n@media (prefers-color-scheme: dark) { :root:not([data-theme]) ${dark} }\n`);
-await copyFile("src/robots.txt", `${outdir}/robots.txt`);
+for (const file of ["robots.txt", "favicon.svg"])
+  await copyFile(`src/${file}`, `${outdir}/${file}`);
 for (const file of ["maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt"])
   await copyFile(`node_modules/maplibre-gl/dist/${file}`, `${outdir}/${file}`);
 await Bun.write(`${outdir}/schedule.json`, snapshot);
