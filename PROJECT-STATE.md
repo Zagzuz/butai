@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–16 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–17 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -27,7 +27,8 @@ adding a venue.
 ## GitHub Pages private test
 
 Ruslan chose [GitHub Pages](https://zagzuz.github.io/butai/) for the
-test with friends. Deployment and hosted verification are pending. After
+test with friends. Daily Pages run 52940068968 deployed successfully, but
+the first TMDB search failed. Hosted poster matching remains unverified. After
 promotion to the default branch `main`, the supervisor selects
 **GitHub Actions** as the [publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 in **Settings → Pages → Build and deployment**. Restrict deployments
@@ -162,6 +163,12 @@ including a selected Osaka venue across theme changes and a simulated
 OpenFreeMap outage. See [validation](RULES-AND-VALIDATION.md).
 
 ## Film posters
+
+The poster step trims whitespace, removes matching quotes and strips a
+leading Bearer prefix from `TMDB_API_TOKEN`. It sends a 32-character hex
+key as the v3 `api_key` parameter and other nonempty values as bearer tokens.
+The log shows format flags and, on failure, the HTTP status or a known
+error identifier. Redirects stop the search without forwarding credentials.
 
 The Pages postprocessor searches TMDB movies in Japanese for Japan. It
 skips talks, festival blocks and possible multi-film listings. Only a
@@ -443,4 +450,7 @@ or failed fetch ends the attempt for that venue.
     centered SVG anchors as the fallback.
 16. **Done locally.** Add optional TMDB cinema posters and attribution.
     Both the snapshot check and site restrict `poster_url` to canonical
-    TMDB list URLs. The first live Pages run is pending.
+    TMDB list URLs.
+17. **Done locally.** Normalize TMDB credentials and diagnose search failures.
+    The first run recorded no status or network error code, so its exact
+    cause remains unknown.

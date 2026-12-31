@@ -75,6 +75,7 @@ test("only allow simple TMDB JPG paths", () => {
 });
 
 const token = "synthetic.bearer.value";
+const apiKey = "aB09".repeat(8);
 const start = Date.parse(fixture.generated_at);
 const noDelay = async () => {};
 let dir: string;
@@ -92,7 +93,7 @@ async function files() {
   return { schedule, cache, write, read };
 }
 
-test("deduplicate screenings, separate years, exclude all other categories and use header auth only", async () => {
+test("deduplicate screenings, separate years, exclude all other categories and keep JWTs in the header", async () => {
   const { schedule, cache, write, read } = await files();
   const events = [show(), show("見本の映画 ４Ｋ"), show("見本の映画（1999）"),
     ...["first", "second", "theater", "missing"].map(id => show(movie.title, id)), show("見本の映画【特集】")];
@@ -112,7 +113,7 @@ test("deduplicate screenings, separate years, exclude all other categories and u
     expect(url.searchParams.get("region")).toBe("JP");
     expect(url.searchParams.get("query")).toBe(movie.title);
     expect(url.href).not.toContain(token);
-    expect(options.redirect).toBe("error");
+    expect(options.redirect).toBe("manual");
     expect(options.signal).toBeInstanceOf(AbortSignal);
     expect(new Headers(options.headers).get("Authorization")).toBe("Bearer " + token);
     expect(new Headers(options.headers).get("User-Agent")).toBe("butai/0.1 (+https://github.com/Zagzuz/butai)");
@@ -121,6 +122,88 @@ test("deduplicate screenings, separate years, exclude all other categories and u
   expect(await Bun.file(schedule).text()).not.toContain(token);
   const publicCache = await Bun.file(cache).text();
   for (const excluded of [token, movie.title, "overview", "ignored"]) expect(publicCache).not.toContain(excluded);
+});
+
+test("normalize quoted and prefixed credentials and report only format flags", async () => {
+  const { schedule, cache, write } = await files();
+  const logs = spyOn(console, "log").mockImplementation(() => {});
+  try {
+    for (const [raw, value, flags] of [
+      [token, token, []],
+      [` \t${token}\r\n`, token, ["whitespace"]],
+      [`"Bearer ${token}"\n`, token, ["whitespace", "quotes", "prefix"]],
+      [`bEaReR  ' ${token} '`, token, ["quotes", "prefix"]],
+      [`'${apiKey}'`, apiKey, ["quotes"]],
+      [` Bearer "${apiKey}" `, apiKey, ["whitespace", "quotes", "prefix"]],
+      ...[apiKey.slice(1), apiKey + "a", apiKey.slice(1) + "z", "part..part"].map(value => [value, value, []] as const),
+    ] as const) {
+      const expected = new Set<string>(flags);
+      const hex = value === apiKey;
+      await write([show()]);
+      await Bun.write(cache, "{}");
+      logs.mockClear();
+      const calls: [URL, RequestInit][] = [];
+      const result = await addPosters(schedule, cache, raw, async (url, options) => {
+        calls.push([url, options]);
+        return Response.json(page(movie));
+      }, noDelay);
+      expect(result).toEqual({ requests: 1, matched: 1 });
+      const [request, options] = calls[0]!;
+      expect(options.redirect).toBe("manual");
+      expect(request.searchParams.getAll("api_key")).toEqual(hex ? [value] : []);
+      expect(new Headers(options.headers).get("Authorization")).toBe(hex ? null : "Bearer " + value);
+      expect(logs.mock.calls).toEqual([[
+        `TMDB credential format: surrounding whitespace=${expected.has("whitespace")}, quotes=${expected.has("quotes")}, ` +
+        `Bearer prefix=${expected.has("prefix")}, JWT-like=${value === token}, 32-hex key=${hex}`,
+      ]]);
+      for (const file of [schedule, cache]) expect(await Bun.file(file).text()).not.toContain(value);
+    }
+    await write([show()]);
+    for (const empty of [" \n", "''", "Bearer ", ' "Bearer  " ', "Bearer ''"]) {
+      expect(await addPosters(schedule, cache, empty, async () => Response.json(page(movie)), noDelay))
+        .toEqual({ requests: 0, matched: 0 });
+    }
+  } finally {
+    logs.mockRestore();
+  }
+});
+
+test("diagnose HTTP and network failures without leaking a key, URL, headers or response", async () => {
+  const { schedule, cache, write } = await files();
+  await write([show(), show("別の新作")]);
+  const warnings = spyOn(console, "warn").mockImplementation(() => {});
+  const errors = spyOn(console, "error").mockImplementation(() => {});
+  const logs = spyOn(console, "log").mockImplementation(() => {});
+  try {
+    for (const [reason, fail] of [
+      ...[302, 401, 403, 429, 500].map(status => [`HTTP ${status}`, (url: URL) =>
+        new Response(url.href, { status, statusText: apiKey, headers: { Location: url.href } })] as const),
+      ["HTTP 200 without a body", () => new Response(null)],
+      ["HTTP 200 oversized response", () => new Response(" ".repeat(512 * 1024 + 1))],
+      ["TimeoutError", (url: URL) => { throw new DOMException(url.href, "TimeoutError"); }],
+      ["Error ConnectionRefused", (url: URL) => {
+        throw Object.assign(new Error(url.href), { code: "ConnectionRefused" });
+      }],
+      ["TypeError ECONNRESET", (url: URL) => { throw new TypeError(url.href, { cause: { code: "ECONNRESET" } }); }],
+      ["Error", (url: URL) => { throw Object.assign(new Error(url.href), { name: apiKey, code: url.href }); }],
+    ] as const) {
+      warnings.mockClear();
+      const result = await addPosters(schedule, cache, apiKey, async url => fail(url), noDelay);
+      expect(result).toEqual({ requests: 1, matched: 0 });
+      expect(warnings.mock.calls).toEqual([[`TMDB search unavailable (${reason}). Using cached posters only.`]]);
+      expect(await Bun.file(cache).text()).toBe("{}");
+    }
+    await write([show()]);
+    const reflected = { ...movie, poster_path: "/" + apiKey + ".jpg" };
+    expect(await addPosters(schedule, cache, apiKey, async () => Response.json(page(reflected)), noDelay))
+      .toEqual({ requests: 1, matched: 0 });
+    expect(await Bun.file(cache).text()).toBe("{}");
+    expect(await Bun.file(schedule).text()).not.toContain(apiKey);
+    expect(errors).not.toHaveBeenCalled();
+    for (const spy of [logs, warnings]) expect(spy.mock.calls.flat().join(" ")).not.toContain(apiKey);
+  } finally {
+    for (const spy of [warnings, errors, logs]) spy.mockRestore();
+  }
 });
 
 test("daily cache hits, miss expiry at 14 days, hit expiry at 180 days, empty secret", async () => {
