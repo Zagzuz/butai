@@ -165,6 +165,20 @@ mod tests {
     }
 
     #[test]
+    fn billing_notes_and_quoted_segments_are_not_performers() {
+        let content = Html::parse_fragment(
+            "<h3>出演落語家</h3>
+            <p>オープニング『春』／星野光「川」他一席／月亭例子「空」ほか二席<br>
+            音曲漫才『夏』／桂見本 他／『秋』／他／星野光 ほか</p>
+            <h3>演目</h3><p>『冬』</p>
+            <h3>詳細</h3><p>前売『特別券』</p>",
+        );
+        let show = performance("見本", content.root_element()).unwrap();
+        assert_eq!(show.performers, ["星野光", "月亭例子", "桂見本"]);
+        assert_eq!(show.program, ["春", "川", "空", "夏", "秋", "冬"]);
+    }
+
+    #[test]
     fn only_the_confirmed_message_means_no_shows() {
         for slot in HanjoteiSlot::ALL {
             assert!(

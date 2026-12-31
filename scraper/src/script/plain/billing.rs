@@ -89,7 +89,12 @@ fn clock(parts: regex::Captures<'_>) -> Option<NaiveTime> {
 
 pub(super) fn line(show: &mut ScrapedEvent, line: &str, heading: Option<&str>) {
     static QUOTED: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"「([^「」\n]{1,60})」").unwrap());
+        LazyLock::new(|| Regex::new(r"「([^「」\n]{1,60})」|『([^『』\n]{1,60})』").unwrap());
+    // A count after a quoted title often runs straight into the performer's name
+    // once the title has been removed.
+    static MORE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?:他|ほか)(?:\s*[一二三四五六七八九十0-9０-９]+席)?$").unwrap()
+    });
     static NAME: LazyLock<Regex> = LazyLock::new(|| {
         // Unlabelled entries need a spaced name, a stage-name prefix or a group suffix.
         Regex::new(
@@ -121,9 +126,9 @@ pub(super) fn line(show: &mut ScrapedEvent, line: &str, heading: Option<&str>) {
             continue;
         }
         if program {
-            if part.chars().count() <= 60 {
-                show.program
-                    .push(part.trim_matches(['「', '」']).to_owned());
+            let item = part.trim_matches(['「', '」', '『', '』']).trim();
+            if !item.is_empty() && part.chars().count() <= 60 {
+                show.program.push(item.to_owned());
             }
             continue;
         }
@@ -133,6 +138,12 @@ pub(super) fn line(show: &mut ScrapedEvent, line: &str, heading: Option<&str>) {
             continue;
         }
         let name = name.strip_prefix("開演前の一席 ").unwrap_or(name);
+        let name = MORE.replace(name, "");
+        let name = name.trim_end();
+        let name = match name {
+            "オープニング" | "音曲漫才" if QUOTED.is_match(part) => "",
+            _ => name,
+        };
         let name = name
             .rsplit_once(' ')
             .filter(|(_, tail)| tail.ends_with('席'))
@@ -140,8 +151,11 @@ pub(super) fn line(show: &mut ScrapedEvent, line: &str, heading: Option<&str>) {
         if !(name.is_empty() || NAME.is_match(name) || named && name.chars().count() <= 24) {
             continue;
         }
-        for item in QUOTED.captures_iter(part) {
-            show.program.push(item[1].split_whitespace().collect());
+        for captures in QUOTED.captures_iter(part) {
+            let (_, [item]) = captures.extract();
+            if !item.trim().is_empty() {
+                show.program.push(item.split_whitespace().collect());
+            }
         }
         if !name.is_empty() && !show.performers.iter().any(|s| s == name) {
             show.performers.push(name.to_owned());
