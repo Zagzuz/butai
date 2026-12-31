@@ -299,6 +299,7 @@ try {
   assert.equal(await phone.locator("article").count(), 1);
   await phone.close();
   await checkLongList(browser, serve, errors);
+  await checkTileInk(browser, serve, errors);
   await checkPosters(browser, serve, errors);
   await checkThemes(browser, serve, errors);
   await click("今夜");
@@ -396,26 +397,71 @@ async function checkLongList(browser, serve, errors) {
   await page.close();
 }
 
+async function checkTileInk(browser, serve, errors) {
+  const { page } = await fixturePage(browser, serve, errors);
+  await page.addInitScript(() => {
+    // Paint a known asymmetric footprint independent of installed fonts.
+    CanvasRenderingContext2D.prototype.fillText = function () {
+      this.fillRect(20, 16, 28, 30); // Center (34, 31) on a 64px tile.
+      this.globalAlpha = 0.01;
+      this.fillRect(0, 0, 1, 1);
+    };
+  });
+  await page.reload();
+  const text = page.locator("article.yose .venue-tile text");
+  assert.equal(await text.getAttribute("dx"), String(-2 * 100 / 64));
+  assert.equal(await text.getAttribute("dy"), String(100 / 64));
+  await page.evaluate(() => {
+    CanvasRenderingContext2D.prototype.getImageData = () => {
+      throw new DOMException("Blocked", "SecurityError");
+    };
+  });
+  await page.locator("article.yose .listing").click();
+  const detail = page.locator("dialog .venue-tile text");
+  assert.equal(await detail.getAttribute("x"), "50");
+  assert.equal(await detail.getAttribute("y"), "50");
+  assert.equal(await detail.getAttribute("dx"), "0");
+  assert.equal(await detail.getAttribute("dy"), "0");
+  await page.close();
+}
+
 async function checkPosters(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors);
   const film = data.events.find(e => e.venue_id === "cinema");
-  const poster = "http://localhost/preview/poster.svg";
-  data.events = ["./poster.svg", "https://example.org/offsite.jpg", "javascript:alert(1)",
-    "http://[", "", "./missing.svg"].map(poster_url => ({ ...film, poster_url }));
-  data.events.push({ ...film, venue_id: "first", poster_url: poster });
-  await page.route(poster, route => route.fulfill({
-    contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>',
-  }));
-  await page.route("http://localhost/preview/missing.svg", route => route.fulfill({ status: 404 }));
+  const local = "http://localhost/preview/poster.svg";
+  const remote = "https://posters.example.org/film.svg";
+  const missing = "https://posters.example.org/missing.svg";
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>';
+  const invalid = ["javascript:alert(1)", "data:image/svg+xml," + encodeURIComponent(svg), "http://example.org/film.svg",
+    "//example.org/film.svg", "https://user@example.org/film.svg", "https://[", "https:/film.svg",
+    "https://example.org/%zz", ""];
+  data.events = ["./poster.svg", remote, ...invalid, missing].map(poster_url => ({ ...film, poster_url }));
+  data.events.push({ ...film, venue_id: "first", poster_url: remote });
+  const requests = [];
+  for (const url of [local, remote, missing]) {
+    await page.route(url, route => {
+      requests.push({ url, referer: route.request().headers().referer });
+      if (url === missing) return route.fulfill({ status: 404 });
+      return route.fulfill({ contentType: "image/svg+xml", body: svg });
+    });
+  }
   await page.reload();
   await page.locator("article.cinema").last().locator("svg.venue-tile").waitFor();
-  assert.equal(await page.locator("article svg.venue-tile").count(), 6);
-  const image = page.locator("article img");
-  assert.equal(await image.getAttribute("src"), poster);
-  assert.ok(await image.evaluate(img => img.naturalWidth === 2 && img.width === 64 &&
-    img.alt === "" && img.ariaHidden === "true"));
-  await page.locator("article.cinema .listing").first().click();
-  assert.equal((await page.locator("dialog img").boundingBox()).width, 160);
+  assert.equal(await page.locator("article.cinema svg.venue-tile").count(), invalid.length + 1);
+  assert.equal(await page.locator("article.yose svg.venue-tile").count(), 1);
+  const images = page.locator("article img");
+  assert.deepEqual(await images.evaluateAll(nodes => nodes.map(img => img.src)), [local, remote]);
+  await images.evaluateAll(nodes => Promise.all(nodes.map(img => img.decode())));
+  assert.ok(await images.evaluateAll(nodes => nodes.every(img => img.naturalWidth === 2 &&
+    img.width === 64 && img.alt === "" && img.ariaHidden === "true" && img.referrerPolicy === "no-referrer")));
+  assert.deepEqual(requests.map(r => r.url).sort(), [local, remote, missing].sort());
+  await page.locator("article.cinema .listing").nth(1).click();
+  const detail = page.locator("dialog img");
+  assert.equal((await detail.boundingBox()).width, 160);
+  assert.equal(await detail.getAttribute("src"), remote);
+  assert.equal(await detail.getAttribute("referrerpolicy"), "no-referrer");
+  await detail.evaluate(img => img.decode());
+  assert.ok(requests.every(r => r.referer === undefined));
   assert.equal(await page.locator("dialog svg.venue-tile").count(), 0);
   await page.close();
 }

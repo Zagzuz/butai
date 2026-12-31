@@ -38,27 +38,54 @@ function badge(period: Bucket, large: boolean) {
   return group;
 }
 
-// SVG central aligns the font box. Measure the ink inside it once per glyph
-// and size, since even the vertical bearing differs between system Minchos.
+function paintedOffset(letter: string, size: number, fontSize: number) {
+  // Sample at double resolution so edges can land between CSS pixels.
+  const canvas = document.createElement("canvas");
+  const width = size * 2;
+  canvas.width = canvas.height = width;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const family = getComputedStyle(document.documentElement).getPropertyValue("--font-serif");
+  ctx.scale(2, 2);
+  ctx.font = `700 ${fontSize * size / 100}px ${family}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  // Use the font box only to reproduce SVG's central baseline.
+  const m = ctx.measureText(letter);
+  const baseline = size / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+  if (!Number.isFinite(baseline)) return;
+  ctx.fillText(letter, size / 2, baseline);
+  const { data } = ctx.getImageData(0, 0, width, width);
+  let left = width, top = width, right = 0, bottom = 0;
+  for (let y = 0; y < width; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3]! < 16) continue;
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x + 1);
+      bottom = Math.max(bottom, y + 1);
+    }
+  }
+  if (!right) return;
+  // Convert the displacement from pixel edges to the 100-unit viewBox.
+  return {
+    dx: (width - left - right) * 50 / width,
+    dy: (width - top - bottom) * 50 / width,
+  };
+}
+
 const offsets = new Map<string, { dx: number; dy: number }>();
-let canvas: CanvasRenderingContext2D | null;
 function inkOffset(letter: string, size: number, fontSize: number) {
   const key = size + letter;
   const cached = offsets.get(key);
   if (cached) return cached;
-  canvas ??= document.createElement("canvas").getContext("2d");
-  if (!canvas) return {};
-  const family = getComputedStyle(document.documentElement).getPropertyValue("--font-serif");
-  const scale = size / 100;
-  canvas.font = `700 ${fontSize * scale}px ${family}`;
-  canvas.textAlign = "center";
-  const m = canvas.measureText(letter);
-  if (!Number.isFinite(m.fontBoundingBoxAscent)) return {};
-  const offset = {
-    dx: (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / (2 * scale),
-    dy: (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent
-      - m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / (2 * scale),
-  };
+  let offset;
+  try {
+    offset = paintedOffset(letter, size, fontSize);
+  } catch {
+    // Browsers can block canvas pixel access. Keep the SVG anchors centered.
+  }
+  offset ??= { dx: 0, dy: 0 };
   offsets.set(key, offset);
   return offset;
 }
@@ -92,25 +119,29 @@ export function venueTile(venue: Venue, show: Pick<Show, "time" | "opening_date_
   return tile;
 }
 
-// Only a confirmed cinema match may supply a local poster. No image lookup
-// or third-party requests are needed to display the schedule.
+// Only a confirmed cinema match may supply a poster. The site does no lookup.
 export function eventTile(venue: Venue, show: Show, size: 64 | 160) {
   const fallback = () => venueTile(venue, show, size, true);
-  if (venue.category !== "cinema" || typeof show.poster_url !== "string" || !show.poster_url.trim())
-    return fallback();
+  if (venue.category !== "cinema" || typeof show.poster_url !== "string") return fallback();
+  const src = show.poster_url.trim();
+  // Reject ambiguous paths and incomplete schemes before URL can repair them.
+  if (!src || src.startsWith("//") || /[\x00-\x20\\]|%(?![\da-f]{2})/i.test(src)) return fallback();
+  const absolute = /^https?:\/\/[^/?#]/i.test(src);
+  if (!absolute && /^[a-z][a-z0-9+.-]*:/i.test(src)) return fallback();
   let url: URL;
   try {
-    url = new URL(show.poster_url, document.baseURI);
+    url = new URL(src, document.baseURI);
   } catch {
     return fallback();
   }
-  if (url.origin !== location.origin || url.protocol !== location.protocol || url.username || url.password)
-    return fallback();
+  if (url.username || url.password) return fallback();
+  if (url.origin !== location.origin && !(absolute && url.protocol === "https:")) return fallback();
   const image = element("img", "", "venue-tile");
   image.width = image.height = size;
   image.alt = "";
   image.ariaHidden = "true";
   image.setAttribute("focusable", "false");
+  image.referrerPolicy = "no-referrer";
   image.onerror = () => image.replaceWith(fallback());
   image.src = url.href;
   return image;

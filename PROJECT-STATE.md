@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–14 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–15 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -407,6 +407,9 @@ or failed fetch ends the attempt for that venue.
 13. **Done locally.** Simplify filters and listings, show one update time
     per view, clip timeline fragments at the venue column and ship a
     project-relative favicon. Keep the hour grid and the desktop map divider.
-14. **Done locally.** Center the 18 venue monograms in both themes.
-    The site accepts an optional same-origin `poster_url` for matched films.
-    Only synthetic tests supply it. The export still contains no posters.
+14. **Done locally.** Add the 18 venue monograms and time badges in both themes.
+15. **Done locally.** Center each monogram using its painted pixels, with
+    centered SVG anchors as the fallback. For matched films only, the site
+    accepts an optional `poster_url` on the same origin or an absolute HTTPS
+    URL. It sends no referrer and restores the tile on load failure.
+    Only synthetic tests supply posters. The export still contains none.
