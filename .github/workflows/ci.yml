@@ -56,6 +56,7 @@ jobs:
       - run: bun run build --fixture
       - run: bun run smoke
       - name: Impeccable design detector
+        working-directory: .
         env:
           IMPECCABLE_OFFLINE: "1"
           DO_NOT_TRACK: "1"
