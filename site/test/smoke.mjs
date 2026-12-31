@@ -36,7 +36,7 @@ try {
       names: node.title.split("、"), rect: node.getBoundingClientRect().toJSON(),
     })));
     assert.deepEqual(pins.flatMap(pin => pin.names).sort(),
-      ["第一ホール", "第二ホール", "第三映画館", "劇場", "休止中", "未取得"].sort());
+      ["第一ホール", "市民館第二ホール", "第三映画館", "劇場", "休止中", "未取得"].sort());
     for (const [i, { rect: a }] of pins.entries()) {
       for (const { rect: b } of pins.slice(i + 1)) {
         assert.ok(a.right + 10 <= b.left || b.right + 10 <= a.left ||
@@ -109,6 +109,8 @@ try {
   const [earlier, later] = await $(".block.past").evaluateAll(nodes =>
     nodes.map(node => node.getBoundingClientRect().toJSON()));
   assert.ok(earlier.right > later.left && earlier.bottom <= later.top);
+  assert.ok(earlier.width >= 96);
+  assert.equal(earlier.width, (await $(".tick").first().boundingBox()).width);
   assert.equal(await $(".lane.comedy .external").getAttribute("href"), "https://example.org/list");
   assert.match(await $(".lane.comedy .partial").textContent(), /一部情報.*情報が不完全な場合があります/);
   const block = $(".block:not(.past)");
@@ -189,6 +191,26 @@ try {
   await phone.locator(".back").tap();
   await grid.waitFor();
   assert.ok(await phone.evaluate(() => document.body.scrollWidth <= innerWidth));
+  const firstBlock = phone.locator(".block").first();
+  const hour = (await phone.locator(".tick").first().boundingBox()).width;
+  assert.ok(hour >= 72);
+  assert.equal((await firstBlock.boundingBox()).width, hour);
+  assert.match(await firstBlock.getAttribute("aria-label"), /13:30 新春特別公演の昼席 第一ホール/);
+  assert.ok(await firstBlock.locator("span").evaluate(title => {
+    const range = document.createRange();
+    range.setStart(title.firstChild, 0);
+    range.setEnd(title.firstChild, 6);
+    const box = title.getBoundingClientRect();
+    return [...range.getClientRects()].every(r => r.right <= box.right && r.bottom <= box.bottom);
+  }), "the first six characters fit inside the title");
+  const comedy = phone.locator(".lane.comedy .venue");
+  assert.ok(await comedy.locator(".partial").isVisible());
+  assert.ok(await comedy.locator("button").evaluate(button => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const lines = [...range.getClientRects()];
+    return lines.length <= 2 && lines.at(-1).width >= 2 * parseFloat(getComputedStyle(button).fontSize);
+  }), "the venue name fits within two lines without an orphan");
   const label = phone.locator(".lane .venue").first();
   const left = (await label.boundingBox()).x;
   assert.ok(await grid.evaluate(el => el.scrollWidth > el.clientWidth));
@@ -221,11 +243,11 @@ try {
   assert.equal(await $(".pin[aria-label*=第二ホール]").count(), 0);
   await $('#category [data-category=""]').click();
   await $('[data-period=all]').click();
-  const shared = $(".pin[aria-label='見本市、2会場、第一ホール、第二ホール']");
+  const shared = $(".pin[aria-label='見本市、2会場、第一ホール、市民館第二ホール']");
   await shared.click();
   assert.equal(await $(".place").count(), 2);
   await $(".place.comedy button").click();
-  assert.equal(await $(".place h2").innerText(), "第二ホール");
+  assert.equal(await $(".place h2").innerText(), "市民館第二ホール");
   assert.equal(await $(".place .notice").innerText(), "情報が不完全な場合があります");
   await shared.click();
   await $(".place.yose button").click();
