@@ -1,6 +1,7 @@
 import { copyFile, mkdir } from "node:fs/promises";
 
-const fixture = process.argv[2] === "--fixture";
+const fixture = process.argv.includes("--fixture");
+const pages = process.argv.includes("--pages");
 const outdir = fixture ? "dist-test" : "dist";
 const source = "../data/schedule.json";
 const snapshot = fixture
@@ -20,8 +21,12 @@ if (!result.success) {
   for (const message of result.logs) console.error(message);
   process.exit(1);
 }
-await copyFile("src/index.html", `${outdir}/index.html`);
-await copyFile("src/style.css", `${outdir}/style.css`);
+// A document served directly at /butai would resolve ./ against the host root.
+const html = await Bun.file("src/index.html").text();
+await Bun.write(`${outdir}/index.html`,
+  pages ? html.replace('<base href="./">', '<base href="/butai/">') : html);
+for (const file of ["style.css", "robots.txt"])
+  await copyFile(`src/${file}`, `${outdir}/${file}`);
 for (const file of ["maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt"])
   await copyFile(`node_modules/maplibre-gl/dist/${file}`, `${outdir}/${file}`);
 await Bun.write(`${outdir}/schedule.json`, snapshot);

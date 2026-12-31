@@ -8,7 +8,7 @@ try {
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const assets = ["index.html", "app.js", "style.css", "schedule.json", "maplibre-gl.js", "maplibre-gl.css"];
+  const assets = ["index.html", "app.js", "style.css", "schedule.json", "maplibre-gl.js", "maplibre-gl.css", "robots.txt"];
   const tilePattern = "https://cyberjapandata.gsi.go.jp/xyz/pale/";
   const firstTile = page.waitForRequest(request => request.url().startsWith(tilePattern));
   await page.route("**/*", route => {
@@ -53,6 +53,8 @@ try {
   assert.equal(await $(".correction").getAttribute("href"), "https://github.com/Zagzuz/butai/issues");
   assert.equal(await $(".badge").innerText(), "非公式");
   assert.equal(await $('meta[name="robots"]').getAttribute("content"), "noindex");
+  const robots = await page.evaluate(async () => (await fetch("./robots.txt")).text());
+  assert.deepEqual(robots.trim().split(/\r?\n/), ["User-agent: *", "Disallow: /"]);
   assert.match(await $("#updated").innerText(), /2032-01-02 14:00/);
   assert.equal(await $("article").count(), 3);
   assert.equal(await $("article img, article script").count(), 0);
