@@ -55,3 +55,8 @@ jobs:
       - run: bun test
       - run: bun run build --fixture
       - run: bun run smoke
+      - name: Impeccable design detector
+        env:
+          IMPECCABLE_OFFLINE: "1"
+          DO_NOT_TRACK: "1"
+        run: npx --yes impeccable@4.13.22 detect --github site --report-unused-ignores

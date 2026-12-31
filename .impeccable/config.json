@@ -1,0 +1,27 @@
+{
+  "telemetry": false,
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "site/**"
+        ],
+        "createdAt": "2026-12-31T07:26:16.018Z",
+        "reason": "Approved warm paper background from the design brief; deliberate, not a default"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "site/**"
+        ],
+        "createdAt": "2026-12-31T07:26:36.314Z",
+        "reason": "MapLibre vendor stylesheet linked from the page; the site does not show a user-location dot"
+      }
+    ]
+  }
+}
