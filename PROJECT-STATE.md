@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–7 are complete locally on `dev` with the Yoshimoto limitation
+Tasks 1–8 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -22,6 +22,51 @@ adding a venue.
   path for the four Yoshimoto halls. Those halls are disabled after a
   robots refusal. The loopback Hanjotei handler is still a stub.
   Runtime hints stay in memory. The static site reads the exported snapshot.
+
+## GitHub Pages private test
+
+Ruslan chose [GitHub Pages](https://zagzuz.github.io/butai/) for the
+test with friends. Deployment and hosted verification are pending. After
+promotion to the default branch `main`, the supervisor selects
+**GitHub Actions** as the [publishing source](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+in **Settings → Pages → Build and deployment**. Restrict deployments
+in the `github-pages` environment to `main` as an additional safeguard.
+
+[Daily Pages](.github/workflows/pages.yml) runs at **19:17 UTC daily**
+(**04:17 JST the next day**, cron `17 19 * * *`). For a [manual run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow),
+open **Actions → Daily Pages → Run workflow**, select `main` and click
+**Run workflow**, or run `gh workflow run pages.yml --ref main` from
+the checkout. Both paths perform a live collection. Skip local exports
+while Actions is in charge. Both jobs skip every ref except `main`,
+including a dispatch on `dev`. Pushes and pull requests only run CI.
+
+1. Only one run on `main` proceeds at a time, from restoring data to
+   deploying the site. The build job downloads the
+   [published schedule](https://zagzuz.github.io/butai/schedule.json) into a
+   temporary file. HTTP 404 starts a run without history and logs a
+   notice. Investigate that notice if the site has already launched.
+   Any other non-200 status, transfer error or invalid file stops the run.
+2. The offline `cargo run -p engine -- check-snapshot PATH` command
+   checks the 16 MiB limit, schema, venue list and event references.
+   Only a valid download seeds the ignored `data/schedule.json`. The
+   usual engine export runs once with its existing fetch policy and
+   butai User-Agent. Temporary failures retain eligible future listings
+   as `stale`. Refusals clear them. The four Yoshimoto halls stay as
+   pins with official links and fetching disabled.
+3. Publication stops if the export fails or the output file is missing,
+   unchanged or invalid. The schedule needs at least one venue and can
+   have zero events.
+   The job runs `bun run build --pages` in `site/`. Its `/butai/` base
+   works at both `/butai` and `/butai/`. It checks the copied schedule,
+   crawler file and base path before uploading `site/dist/`.
+   Only the deploy job has Pages write and OIDC permissions. If a check
+   fails, the previous site stays live.
+
+Keep `noindex` and the all-crawlers disallow rule in `/butai/robots.txt`
+until public opening. Anyone with the URL may still have access.
+[Crawlers consult the host root](https://www.rfc-editor.org/rfc/rfc9309.html#section-2.3).
+To exclude this project there, the host owner would need to disallow
+`/butai/` in `https://zagzuz.github.io/robots.txt`.
 
 ## Static map
 
@@ -67,9 +112,10 @@ until public opening. It does not restrict access.
 
 ## Daily export
 
-From the root run `cargo run -p engine -- export` once a day. It reads
-`butai.toml`, collects once and exits. The default destination is the
-ignored `data/schedule.json`. Pass `export --output PATH` to change it.
+For a standalone run without Actions, use `cargo run -p engine -- export`
+from the root once a day. It reads `butai.toml`, collects once and exits.
+The default destination is the ignored `data/schedule.json`.
+Pass `export --output PATH` to change it.
 Reuse that file between runs. Without a subcommand the engine still runs
 its in-memory loop at the configured interval.
 
@@ -289,6 +335,6 @@ or failed fetch ends the attempt for that venue.
 7. **Done locally.** Add controlled browser rendering, retain four
    Yoshimoto pins after a robots refusal, distinguish cinema openings
    and remove 元町映画館 pending linking permission.
-8. **Next.** Start a private test for Ruslan and friends. Use `noindex`
-   until public opening. Remove any venue and its listings immediately
-   if it objects.
+8. **Done locally.** Prepare daily export and Pages deployment for
+   Ruslan and friends. The supervisor will launch and verify the test.
+   Remove any venue and its listings immediately if it objects.

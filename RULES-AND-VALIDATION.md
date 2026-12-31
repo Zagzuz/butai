@@ -58,6 +58,30 @@ does not establish permission. butai sticks to facts.
   fast-forward `main` with `git merge --ff-only dev` while on `main` and
   push `main`. Never create a merge commit.
 
+## Private test on GitHub Pages
+
+- Publish [butai](https://zagzuz.github.io/butai/) through
+  [Daily Pages](.github/workflows/pages.yml) on GitHub Actions. The
+  schedule is 19:17 UTC daily (04:17 JST the next day). Both jobs
+  require `main`. Other refs skip collection and deployment. Keep live
+  collection out of push and pull request CI.
+- Use the engine export once. Keep the four Yoshimoto halls as pins with
+  official links and fetching disabled. Keep 元町映画館 out of the catalog.
+- Restore the published schedule first. Only HTTP 404 allows a first
+  run without history. Validate the download and the new output with
+  `check-snapshot`. Temporary failures retain eligible listings as
+  `stale`. Refusals still clear listings. Stop on other download errors,
+  export failure, missing or invalid output, or zero venues. Never commit
+  `data/schedule.json`.
+- Keep `noindex` and ship `robots.txt` with `User-agent: *` and
+  `Disallow: /` until public opening. The project file does not control
+  the host root. Neither measure restricts access.
+- For a live manual export and deployment, the supervisor opens
+  **Actions → Daily Pages → Run workflow**, chooses `main` and clicks
+  **Run workflow**, or runs `gh workflow run pages.yml --ref main` from
+  the repository. Avoid extra runs. See the
+  [hosting notes](PROJECT-STATE.md#github-pages-private-test).
+
 ## Before every commit
 
 Run the same checks as [CI](.github/workflows/ci.yml). Use stable Rust
