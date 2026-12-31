@@ -35,6 +35,12 @@ pub(super) struct Engine;
 
 impl Engine {
     pub(super) async fn start(opts: Opts) -> Result<(), Error> {
+        if let Some(Command::CheckSnapshot { path }) = &opts.command {
+            return Snapshot::check(path).map_err(|source| Error::InvalidSnapshot {
+                path: path.clone(),
+                source,
+            });
+        }
         info!("Starting Butai Engine v{VERSION}...");
 
         info!("Loading configuration...");

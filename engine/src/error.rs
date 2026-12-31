@@ -6,6 +6,11 @@ use crate::browser::BrowserError;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("Invalid snapshot {}: {source}", path.display())]
+    InvalidSnapshot {
+        path: std::path::PathBuf,
+        source: io::Error,
+    },
     #[error("Invalid manual events file {}: {source}", path.display())]
     Manual {
         path: std::path::PathBuf,

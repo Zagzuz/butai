@@ -6,7 +6,7 @@ use std::{
     path::Path,
 };
 
-use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
+use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, Utc};
 use common::venue::Venue;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tempfile::NamedTempFile;
@@ -81,6 +81,55 @@ pub(crate) fn tokyo_date(instant: DateTime<Utc>) -> NaiveDate {
 }
 
 impl Snapshot {
+    // Validate against the snapshot's own catalog. The current catalog may
+    // legitimately have changed since the last deployment.
+    pub fn check(path: &Path) -> io::Result<()> {
+        let snapshot: Self = read_json(File::open(path)?, MAX_SNAPSHOT)?;
+        let invalid = |reason| io::Error::new(io::ErrorKind::InvalidData, reason);
+        if snapshot.venues.is_empty() {
+            return Err(invalid("no venues"));
+        }
+        let mut venues = HashMap::new();
+        for state in &snapshot.venues {
+            let venue = &state.venue;
+            venue.validate().map_err(invalid)?;
+            if venues.insert(&venue.id, state).is_some() {
+                return Err(invalid("duplicate venue id"));
+            }
+            if !venue_source(venue, &state.source_url) {
+                return Err(invalid("invalid venue source"));
+            }
+            if matches!(state.status, Status::Fresh | Status::Manual)
+                && state.last_success_at.is_none()
+            {
+                return Err(invalid("missing last success timestamp"));
+            }
+        }
+        for event in &snapshot.events {
+            let state = venues
+                .get(&event.venue_id)
+                .ok_or_else(|| invalid("unknown event venue"))?;
+            let allowed = match event.origin {
+                Origin::Scraped => {
+                    matches!(state.status, Status::Fresh | Status::Stale)
+                        && state.last_success_at.is_some()
+                        && event.source_url == state.source_url
+                }
+                Origin::Manual => {
+                    matches!(state.status, Status::Fresh | Status::Stale | Status::Manual)
+                        && venue_source(&state.venue, &event.source_url)
+                }
+            };
+            if !allowed {
+                return Err(invalid("invalid event source or venue status"));
+            }
+            if event.title.trim().is_empty() || !valid_time(event.time.as_deref()) {
+                return Err(invalid("invalid event title or time"));
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn attempted_on(&self, venue: &Venue, day: NaiveDate) -> bool {
         tokyo_date(self.generated_at) == day
             && self.venues.iter().any(|old| {
@@ -230,6 +279,13 @@ impl Snapshot {
         temp.persist(path).map_err(|err| err.error)?;
         Ok(())
     }
+}
+
+fn valid_time(time: Option<&str>) -> bool {
+    time.is_none_or(|time| {
+        NaiveTime::parse_from_str(time, "%H:%M")
+            .is_ok_and(|t| t.format("%H:%M").to_string() == time)
+    })
 }
 
 fn venue_source(venue: &Venue, url: &Url) -> bool {

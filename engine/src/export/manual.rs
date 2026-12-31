@@ -1,13 +1,13 @@
 //! Local, facts-only input. URLs are provenance, never fetch targets.
 use std::{collections::HashMap, fs::File, io, path::Path};
 
-use chrono::{Datelike, NaiveDate, NaiveTime};
+use chrono::{Datelike, NaiveDate};
 use common::venue::Venue;
 use serde::Deserialize;
 use tracing::warn;
 use url::Url;
 
-use super::{Event, Origin, read_json, venue_source};
+use super::{Event, Origin, read_json, valid_time, venue_source};
 
 const MAX_MANUAL: u64 = 1024 * 1024;
 
@@ -72,10 +72,7 @@ impl Row {
         if !(1..=9999).contains(&date.year()) || self.date != date.to_string() {
             return Err("expected YYYY-MM-DD");
         }
-        if let Some(time) = &self.time
-            && !NaiveTime::parse_from_str(time, "%H:%M")
-                .is_ok_and(|t| t.format("%H:%M").to_string() == *time)
-        {
+        if !valid_time(self.time.as_deref()) {
             return Err("expected HH:MM or null");
         }
         for text in std::iter::once(&self.title)

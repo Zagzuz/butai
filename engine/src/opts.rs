@@ -50,6 +50,8 @@ pub(super) struct Opts {
 
 #[derive(clap::Subcommand, Debug)]
 pub(super) enum Command {
+    /// Validate a published schedule offline, without collecting or writing anything.
+    CheckSnapshot { path: PathBuf },
     /// Collect once, replace the static schedule and exit.
     Export {
         /// Previous schedule and destination for the new snapshot.

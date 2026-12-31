@@ -316,6 +316,49 @@ fn refusal_and_disabled_collection_clear_history_even_after_a_later_failure() {
 }
 
 #[test]
+fn checks_published_snapshots_without_requiring_todays_catalog_or_any_events() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("schedule.json");
+    let site = venue("https://a.invalid/");
+    assert_eq!(Snapshot::check(&path).unwrap_err().kind(), io::ErrorKind::NotFound);
+    let check = |value: &Value| {
+        fs::write(&path, serde_json::to_vec(value).unwrap()).unwrap();
+        Snapshot::check(&path)
+    };
+    let valid = serde_json::to_value(previous(&site)).unwrap();
+    check(&valid).unwrap();
+    let mut empty = valid.clone();
+    empty["events"] = json!([]);
+    check(&empty).unwrap();
+    empty["venues"] = json!([]);
+    assert!(check(&empty).is_err());
+    for (field, value) in [
+        ("/generated_at", json!("invalid")),
+        ("/venues", json!([valid["venues"][0], valid["venues"][0]])),
+        ("/venues/0/lat", json!(91)),
+        ("/venues/0/source_url", json!("https://other.invalid/")),
+        ("/venues/0/last_success_at", Value::Null),
+        ("/events", Value::Null),
+        ("/events/0/venue_id", json!("unknown")),
+        ("/events/0/source_url", json!("https://a.invalid/other")),
+        ("/events/0/title", json!(" ")),
+        ("/events/0/time", json!("24:00")),
+    ] {
+        let mut bad = valid.clone();
+        *bad.pointer_mut(field).unwrap() = value;
+        assert!(check(&bad).is_err(), "{field}");
+    }
+    for status in ["fresh", "stale", "manual", "blocked", "disabled"] {
+        let mut value = valid.clone();
+        value["venues"][0]["status"] = json!(status);
+        value["events"].as_array_mut().unwrap().truncate(1);
+        assert_eq!(check(&value).is_ok(), matches!(status, "fresh" | "stale"));
+        value["events"][0]["origin"] = json!("manual");
+        assert_eq!(check(&value).is_ok(), matches!(status, "fresh" | "stale" | "manual"));
+    }
+}
+
+#[test]
 fn replaces_a_complete_file_and_rejects_damaged_or_oversized_history() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("data/schedule.json");
@@ -338,6 +381,7 @@ fn replaces_a_complete_file_and_rejects_damaged_or_oversized_history() {
 
     fs::write(&path, b"{").unwrap();
     assert!(Snapshot::read(&path).is_err());
+    assert!(Snapshot::check(&path).is_err());
     assert_eq!(fs::read(&path).unwrap(), b"{");
     assert!(check_size(MAX_SNAPSHOT, MAX_SNAPSHOT).is_ok());
     File::create(&path)
@@ -345,6 +389,7 @@ fn replaces_a_complete_file_and_rejects_damaged_or_oversized_history() {
         .set_len(MAX_SNAPSHOT + 1)
         .unwrap();
     assert!(Snapshot::read(&path).is_err());
+    assert!(Snapshot::check(&path).is_err());
 }
 
 #[cfg(windows)]
