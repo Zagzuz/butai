@@ -4,6 +4,8 @@ import {
   timeFilter, views, type Period, type Show,
 } from "../src/schedule";
 import { axis, layout, timelineDate } from "../src/layout";
+import { badgePeriod, monograms } from "../src/tiles";
+import catalog from "../../butai.toml";
 import { fixture } from "./fixture";
 
 const now = new Date(fixture.generated_at);
@@ -11,12 +13,30 @@ const today = "2032-01-02";
 const show = (time: string | null, extra: Partial<Show> = {}): Show =>
   ({ ...fixture.events.find(e => e.time === "18:00")!, time, ...extra });
 
+test("every catalog venue has a distinct single character from its Japanese name", () => {
+  const sites: { id: string; name_ja: string }[] = catalog.sites;
+  expect([...monograms.keys()].sort()).toEqual(sites.map(v => v.id).sort());
+  expect(new Set(monograms.values()).size).toBe(sites.length);
+  for (const venue of sites) {
+    const letter = monograms.get(venue.id)!;
+    expect(Array.from(letter)).toHaveLength(1);
+    expect(venue.name_ja).toContain(letter);
+  }
+});
+
+test("opening dates, missing and invalid starts never get badges", () => {
+  for (const time of [null, "", "9:00", "17:60", "24:00", "12:30:00", "12:3", "xx:yy"])
+    expect(badgePeriod({ time })).toBeNull();
+  expect(badgePeriod({ time: "17:00", opening_date_only: true })).toBeNull();
+});
+
 test("all JST minutes belong to one quick filter and one independent programme section", () => {
   const counts = { noon: 0, evening: 0, night: 0 };
   const tonight = timeFilter("tonight", now);
   for (let i = 0; i < 1440; i++) {
     const time = new Date(i * 60000).toISOString().slice(11, 16);
     counts[bucket(time)]++;
+    expect(badgePeriod({ time })).toBe(bucket(time));
     expect(bucket(time)).toBe(i < 1020 ? "noon" : i < 1080 ? "evening" : "night");
     expect(tonight({ date: today, time })).toBe(i >= 1080);
     expect(slot(time)).toBe(i < 720 ? "午前" : i < 1080 ? "昼" : i < 1260 ? "夜" : "レイト");

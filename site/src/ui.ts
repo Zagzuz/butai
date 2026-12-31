@@ -29,16 +29,16 @@ const paths = {
   clock: "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M12 6V12L16 14",
 };
 
+export function svg<K extends keyof SVGElementTagNameMap>(name: K, attributes: Record<string, string | number>) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
+  return node;
+}
+
 export function icon(key: keyof typeof paths) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", "icon");
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", paths[key]);
-  svg.append(path);
-  return svg;
+  const node = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", class: "icon" });
+  node.append(svg("path", { d: paths[key] }));
+  return node;
 }
 
 export function tag(category: Category) {
@@ -87,7 +87,7 @@ export function stale(v: Venue) {
   return node;
 }
 
-export function openDialog(title: string, ...nodes: HTMLElement[]) {
+export function openDialog(title: string, ...nodes: Element[]) {
   const dialog = element("dialog");
   dialog.setAttribute("aria-labelledby", "dialog-title");
   const heading = element("h2", title);
@@ -103,4 +103,9 @@ export function openDialog(title: string, ...nodes: HTMLElement[]) {
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
   dialog.showModal();
+  // On short screens focusing Close can scroll the title out of view.
+  if (dialog.scrollTop > 0) {
+    dialog.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+  }
 }

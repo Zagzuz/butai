@@ -1,6 +1,7 @@
 import {
   safeUrl, shiftDate, slot, slots, timeLabel, type Show, type Venue,
 } from "./schedule";
+import { venueTile } from "./tiles";
 import {
   button, element, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag,
 } from "./ui";
@@ -131,7 +132,7 @@ export function showDetail(show: Show, v: Venue, select?: () => void) {
   if (v.status === "stale") body.append(element("p", lastSuccess(v)));
   const schedule = official(v);
   if (schedule.getAttribute("href") !== credit.getAttribute("href")) body.append(schedule);
-  openDialog(show.title, body);
+  openDialog(show.title, venueTile(v, show, 160, true), body);
 }
 
 export function weekday(date: string, full = false) {
@@ -176,15 +177,17 @@ export function programme(events: Show[], byId: Map<string, Venue>, today: strin
       for (const show of group) {
         const venue = byId.get(show.venue_id)!;
         const row = element("article", "", venue.category);
+        const headline = element("div", "", "headline");
         const time = element("div", "", "when");
         time.append(when(show));
         const body = element("div");
         const title = element("h4");
         const openVenue = select && (() => select(venue));
         title.append(button(show.title, () => showDetail(show, venue, openVenue), "listing"));
-        body.append(title);
+        headline.append(time, title);
+        body.append(headline);
         eventInfo(body, show, venue, openVenue);
-        row.append(time, body);
+        row.append(venueTile(venue, show, 64, true), body);
         section.append(row);
       }
     }

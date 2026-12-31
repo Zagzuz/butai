@@ -80,11 +80,19 @@ try {
   await $(".summary summary").click();
   assert.equal(await $("article").count(), 3);
   assert.equal(await $("article img, article script").count(), 0);
+  assert.equal(await $('article svg.venue-tile[aria-hidden=true][focusable=false]').count(), 3);
+  assert.equal(await $("article.yose circle.tile-body").count(), 1);
+  assert.equal(await $("article.yose .venue-tile text").textContent(), "第");
+  assert.equal(await $("article.yose .time-icon").count(), 1);
+  assert.equal(await $("article.cinema path.tile-body").count(), 2);
+  assert.equal(await $("article.cinema .venue-tile g").count(), 0);
+  assert.equal((await $("article .venue-tile").first().boundingBox()).width, 64);
   assert.equal(await $("article h4").first().textContent(), "<img src=x onerror=alert(1)>");
   assert.equal(await $("article a").first().getAttribute("href"), "https://example.org/list");
   assert.equal(await $("article.cinema a").first().getAttribute("href"), "https://example.org/post");
   // The time and title open details without swallowing the links or disclosure.
   await $("article").first().click({ position: { x: 12, y: 24 } });
+  assert.equal((await $('dialog .venue-tile[aria-hidden=true][focusable=false]').boundingBox()).width, 160);
   assert.equal(await $("dialog h2").innerText(), "<img src=x onerror=alert(1)>");
   assert.equal(await $("dialog a").count(), 1);
   assert.equal(await $("dialog a").getAttribute("href"), "https://example.org/list");
@@ -137,6 +145,7 @@ try {
   await $("#active button").click();
   await view("timeline");
   assert.ok(await $(".atlas").isHidden());
+  assert.equal(await $(".timeline .venue-tile").count(), 0);
   assert.equal(await $(".now span").innerText(), "14:00");
   assert.equal(await $(".block.past").count(), 2);
   assert.equal(await $(".block").count(), 3);
@@ -199,6 +208,13 @@ try {
   assert.equal(await phone.locator(".place").count(), 6);
   await phone.locator(".back").tap();
   await phone.locator("article").first().waitFor();
+  assert.equal((await phone.locator("article .venue-tile").first().boundingBox()).width, 56);
+  assert.ok(await phone.locator("article .venue-link, article a").evaluateAll(links =>
+    links.length === 6 && links.every(link => link.offsetWidth >= 44 && link.offsetHeight >= 44)));
+  await phone.locator("article").first().tap({ position: { x: 20, y: 40 } });
+  assert.ok(await phone.locator("dialog[open]").evaluate(dialog =>
+    dialog.scrollTop === 0 && dialog.scrollWidth <= dialog.clientWidth));
+  await phone.keyboard.press("Escape");
   assert.ok(await phone.locator(".atlas").isHidden());
   assert.equal(await phone.locator(".pin").count(), 0);
   const session = await phone.context().newCDPSession(phone);
