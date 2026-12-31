@@ -132,3 +132,11 @@ Keep lints enabled and preserve test coverage. No check needs a live venue.
 - These trust elements must stay: the 非公式 label, the last-updated time, stale-data warnings, incomplete-data marks, the correction/removal link, and source links.
 - Impeccable is installed for Codex under `.agents/` without the design hook. Product facts are in [PRODUCT.md](PRODUCT.md). Run it with `IMPECCABLE_OFFLINE=1` and `DO_NOT_TRACK=1`. Priority order: project rules and trust labels, then deslop-ui, then Impeccable.
 - CI runs `npx impeccable detect --github site --report-unused-ignores`. Exit code 2 means findings. Waive a deliberate choice with `npx impeccable ignores add-value <rule> <value> --reason "..."`, or with an inline ignore comment when a single value cannot be waived in the config. Check a finding against the rendered page before changing anything.
+
+## TMDB film poster licensing
+
+- The TMDB API key is registered for non-commercial use.
+- If butai ever goes commercial (ads, sponsorship or a paid tier), review the
+  poster licensing first: either get a TMDB commercial agreement or turn
+  posters off, with the venue tiles as the fallback.
+- Poster images are copyrighted by distributors.
