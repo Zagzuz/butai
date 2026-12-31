@@ -5,11 +5,12 @@ export const categories = {
   theater: "演劇",
 };
 export type Category = keyof typeof categories;
-export type Period = "all" | "tonight" | "weekend";
+
 
 export interface Venue {
   id: string;
   name_ja: string;
+  name_en?: string;
   category: Category;
   city: string;
   address: string;
@@ -70,21 +71,137 @@ export function timeLabel(show: Pick<Show, "time" | "opening_date_only">): strin
   return show.time ?? (show.opening_date_only ? "公開日" : "未定");
 }
 
-export function timeFilter(period: Period, now: Date) {
+export const periods = {
+  all: "すべて", today: "今日", tomorrow: "明日", tonight: "今夜", weekend: "今週末",
+};
+export type Period = keyof typeof periods | `${number}-${number}-${number}`;
+export const views = { list: "一覧", timeline: "タイムライン", map: "地図" };
+export type View = keyof typeof views;
+
+// Ordered JST starts. The next boundary is exclusive, including for tooltips.
+const starts = { noon: "00:00", evening: "17:00", night: "18:00" };
+export type Bucket = keyof typeof starts;
+export const buckets = Object.keys(starts) as Bucket[];
+export const labels = { noon: "昼", evening: "夕", night: "夜" };
+
+export function minutes(time: string) {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
+export function range(key: Bucket) {
+  const start = starts[key];
+  const next = buckets[buckets.indexOf(key) + 1];
+  if (!next) return { hint: start + "〜", description: start + "以降" };
+  if (key === "noon") return { hint: starts[next] + "より前", description: starts[next] + "より前" };
+  const last = minutes(starts[next]) - 1;
+  const end = String(Math.floor(last / 60)).padStart(2, "0") + ":" + String(last % 60).padStart(2, "0");
+  return { hint: start + "〜" + end, description: start + "から" + end + "まで" };
+}
+
+export function bucket(time: string): Bucket {
+  return time < starts.evening ? "noon" : time < starts.night ? "evening" : "night";
+}
+
+// The programme's printed sections intentionally differ from the filter chips.
+export const slots = ["午前", "昼", "夜", "レイト", "公開日・時刻未定"] as const;
+export function slot(time: string | null) {
+  if (time === null) return slots[4];
+  if (time < "12:00") return slots[0];
+  if (time < starts.night) return slots[1];
+  return time < "21:00" ? slots[2] : slots[3];
+}
+
+export function shiftDate(date: string, days: number) {
+  const day = new Date(date);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+export function timeFilter(period: Period, now: Date, includePastToday = false) {
   const local = timestamp(now);
   const today = local.slice(0, 10);
   const minute = local.slice(11);
-  // Do calendar arithmetic on Tokyo date labels, independent of the browser zone.
-  const end = new Date(today);
-  end.setUTCDate(end.getUTCDate() + (7 - end.getUTCDay()) % 7);
-  const sunday = end.toISOString().slice(0, 10);
-  end.setUTCDate(end.getUTCDate() - 1);
-  const saturday = end.toISOString().slice(0, 10);
+  const tomorrow = shiftDate(today, 1);
+  const sunday = shiftDate(today, (7 - new Date(today).getUTCDay()) % 7);
+  const saturday = shiftDate(sunday, -1);
 
   return ({ date, time }: Pick<Show, "date" | "time">) => {
-    if (date < today || (date === today && time !== null && time < minute)) return false;
-    if (period === "tonight") return date === today && time !== null && time >= "18:00";
-    if (period === "weekend") return date === saturday || date === sunday;
-    return true;
+    if (date < today || (!includePastToday && date === today && time !== null && time < minute))
+      return false;
+    switch (period) {
+      case "all": return true;
+      case "today": return date === today;
+      case "tomorrow": return date === tomorrow;
+      case "tonight": return date === today && time !== null && bucket(time) === "night";
+      case "weekend": return date === saturday || date === sunday;
+      default: return date === period;
+    }
   };
+}
+
+export interface State {
+  view: View;
+  date: Period;
+  cat?: Category;
+  tod: Bucket[];
+  q: string;
+}
+
+export function normalize(text: string) {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+}
+
+export function filterSchedule(data: Schedule, state: State, now: Date) {
+  const venues = data.venues.filter(v => !state.cat || state.cat === v.category);
+  const ids = new Set(venues.map(v => v.id));
+  const query = normalize(state.q);
+  const timeline = state.view === "timeline";
+  const upcoming = timeFilter("all", now, timeline);
+  const matches = data.events.filter(e =>
+    ids.has(e.venue_id) && upcoming(e) &&
+    (!state.tod.length || (e.time !== null && state.tod.includes(bucket(e.time)))) &&
+    (!query || [e.title, ...e.performers, ...e.program].some(s => normalize(s).includes(query))));
+  const dates = [...new Set(matches.map(e => e.date))].sort();
+  const events = matches.filter(timeFilter(state.date, now, timeline));
+  const sites = new Set(events.map(e => e.venue_id));
+  // The unfiltered map and directory must include halls without a collected schedule.
+  const pins = query || state.tod.length || state.date !== "all"
+    ? venues.filter(v => sites.has(v.id)) : venues;
+  return { venues, pins, events, dates };
+}
+
+export function isDate(value: string): value is Exclude<Period, keyof typeof periods> {
+  if (!/^\d{4}-\d\d-\d\d$/.test(value)) return false;
+  const d = new Date(value);
+  return Number.isFinite(+d) && d.toISOString().startsWith(value);
+}
+
+function isView(value: string | null): value is View {
+  return value !== null && Object.hasOwn(views, value);
+}
+
+export function parseState(search: string, saved: string | null = null): State {
+  const params = new URLSearchParams(search);
+  const view = params.get("view");
+  const date = params.get("date") ?? "";
+  const cat = params.get("cat");
+  const tod = params.get("tod")?.split(",");
+  return {
+    view: isView(view) ? view : isView(saved) ? saved : "list",
+    date: isDate(date) || Object.hasOwn(periods, date) ? date as Period : "all",
+    cat: cat && Object.hasOwn(categories, cat) ? cat as Category : undefined,
+    tod: buckets.filter(key => tod?.includes(key)),
+    q: params.get("q") ?? "",
+  };
+}
+
+export function stateUrl(current: string, state: State) {
+  const url = new URL(current);
+  const params = new URLSearchParams({ view: state.view });
+  if (state.date !== "all") params.set("date", state.date);
+  if (state.cat) params.set("cat", state.cat);
+  if (state.tod.length) params.set("tod", state.tod.join(","));
+  if (state.q) params.set("q", state.q);
+  url.search = params.toString();
+  return url;
 }

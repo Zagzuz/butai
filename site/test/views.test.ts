@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test";
+import {
+  bucket, buckets, filterSchedule, normalize, parseState, periods, range, slot, stateUrl,
+  timeFilter, views, type Period, type Show,
+} from "../src/schedule";
+import { axis, layout, timelineDate } from "../src/layout";
+import { fixture } from "./fixture";
+
+const now = new Date(fixture.generated_at);
+const today = "2032-01-02";
+const show = (time: string | null, extra: Partial<Show> = {}): Show =>
+  ({ ...fixture.events[1]!, time, ...extra });
+
+test("all JST minutes belong to one quick filter and one independent programme section", () => {
+  const counts = { noon: 0, evening: 0, night: 0 };
+  const tonight = timeFilter("tonight", now);
+  for (let i = 0; i < 1440; i++) {
+    const time = new Date(i * 60000).toISOString().slice(11, 16);
+    counts[bucket(time)]++;
+    expect(bucket(time)).toBe(i < 1020 ? "noon" : i < 1080 ? "evening" : "night");
+    expect(tonight({ date: today, time })).toBe(i >= 1080);
+    expect(slot(time)).toBe(i < 720 ? "午前" : i < 1080 ? "昼" : i < 1260 ? "夜" : "レイト");
+  }
+  expect(counts).toEqual({ noon: 1020, evening: 60, night: 360 });
+  expect(slot(null)).toBe("公開日・時刻未定");
+  expect(buckets.map(b => range(b).hint)).toEqual(["17:00より前", "17:00〜17:59", "18:00〜"]);
+  expect(range("night").description).toBe("18:00以降");
+});
+
+test("searches individual facts across venues and intersects date, category and OR times", () => {
+  expect(normalize("　ＳｈＯＷ  ｶﾞ\t")).toBe("showガ");
+  const events = [
+    show("16:59", { title: "ＳＨＯＷ ガ" }), show("17:00", { performers: ["Show ガ"] }),
+    show("17:59", { program: ["showガ"] }), show("18:00", { venue_id: "cinema", title: "SHOWガ" }),
+    show(null, { title: "showガ" }), show("19:00", { title: "show", performers: ["ガ"] }),
+    show("19:00", { title: "showガ", date: "2032-01-03" }),
+  ];
+  const run = (params: string) => filterSchedule({ ...fixture, events },
+    parseState("?q=sHow%20ｶﾞ" + params), now);
+  expect(run("").events).toHaveLength(6);
+  expect(run("&date=today&tod=evening,night").events).toEqual(events.slice(1, 4));
+  expect(run("&cat=yose&tod=night&date=today").pins).toEqual([]);
+  expect(run("&date=tomorrow").events).toEqual(events.slice(-1));
+  expect(run("&date=2032-01-02&tod=noon").events).toEqual(events.slice(0, 1));
+  expect(run("&date=tonight").dates).toEqual([today, "2032-01-03"]);
+  expect(run("&date=tonight").pins.map(v => v.id)).toEqual(["cinema"]);
+  expect(filterSchedule(fixture, parseState(""), now).pins).toEqual(fixture.venues);
+});
+
+test("URL round trips date choices, Unicode, categories and every time combination under Pages", () => {
+  for (const view of Object.keys(views)) {
+    for (const date of [...Object.keys(periods), "2032-02-29"]) {
+      for (const cat of ["yose", "comedy", "cinema", ""]) {
+        for (let mask = 0; mask < 8; mask++) {
+          const tod = buckets.filter((_, i) => mask & (1 << i));
+          const state = parseState(`?view=${view}&date=${date}&cat=${cat}&tod=${tod}&q=落語%26%2B`);
+          expect(state).toMatchObject({ view, date, cat: cat || undefined, tod, q: "落語&+" });
+          const url = stateUrl("https://example.org/butai/?old=1", state);
+          expect(url.pathname).toBe("/butai/");
+          expect(parseState(url.search, "map")).toEqual(state);
+        }
+      }
+    }
+  }
+});
+
+test("invalid values are ignored and saved views never override explicit choices", () => {
+  for (const value of ["__proto__", "constructor", "2032-02-30", "2032-00-01", "2032-1-1", "x"])
+    expect(parseState(`?view=${value}&cat=${value}&date=${value}&tod=${value}`, value))
+      .toEqual(parseState(""));
+  expect(parseState("?tod=night,noon,night,x", "timeline")).toMatchObject({
+    view: "timeline", tod: ["noon", "night"],
+  });
+  expect(parseState("?view=list", "map").view).toBe("list");
+});
+
+test("only the timeline retains earlier starts today and its empty day remains selectable", () => {
+  const data = { ...fixture, events: [show("13:59"), show("14:00"), show(null, { date: "2032-01-01" })] };
+  expect(filterSchedule(data, parseState(""), now).events).toHaveLength(1);
+  expect(filterSchedule(data, parseState("?view=timeline"), now).events).toEqual(data.events.slice(0, 2));
+  for (const date of Object.keys(periods) as Period[])
+    expect(timelineDate(date, [], today)).toBe(["tomorrow", "weekend"].includes(date) ? "2032-01-03" : today);
+  expect(timelineDate("2032-01-15", [], today)).toBe("2032-01-15");
+});
+
+test("timeline bounds include early and late starts, the full final block and now", () => {
+  expect(axis([show(null)])).toEqual({ start: 9, end: 23 });
+  expect(axis([show("08:30"), show("23:59")])).toEqual({ start: 8, end: 25 });
+  expect(axis([show("22:00")], "00:00")).toEqual({ start: 0, end: 23 });
+});
+
+test("stable lanes stack ties and close starts, reuse after 60 minutes and exclude untimed entries", () => {
+  const events = [show(null), show("11:00"), show("10:00"), show("10:59"), show("10:00"),
+    show(null, { opening_date_only: true }), show("11:59")];
+  const result = layout(events);
+  expect(result.lanes).toBe(3);
+  expect(result.blocks.map(b => [events.indexOf(b.show), b.lane])).toEqual([
+    [2, 0], [4, 1], [3, 2], [1, 0], [6, 1],
+  ]);
+  expect(result.untimed).toEqual([events[0]!, events[5]!]);
+  expect(layout([])).toEqual({ blocks: [], lanes: 0, untimed: [] });
+});
