@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–10 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–11 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -87,7 +87,7 @@ optional loopback preview with Python 3. Use HTTP so the browser can load
 HTML, styles, JavaScript, MapLibre GL JS and its license. Keep `noindex`
 until public opening. It does not restrict access.
 
-The light site uses Japanese system fonts and Asia/Tokyo time. Below
+The site uses Japanese system fonts and Asia/Tokyo time. Below
 900px, the bottom bar switches between 一覧, タイムライン and 地図.
 一覧 opens first on a new visit. Desktop shows the list and map together
 except when the timeline fills the width.
@@ -103,11 +103,25 @@ except when the timeline fills the width.
   no end times. Close starts stack in separate lanes. Untimed entries
   appear under their venue. Tap a block for the full title, billing,
   notices and source. Link-only rows lead to official schedules.
-- **地図** loads [GSI pale tiles](https://maps.gsi.go.jp/development/ichiran.html)
-  with reduced saturation and linked attribution. No key is needed.
+- **地図** uses keyless maps with linked attribution in both themes.
   The site never requests venue pages automatically. Numbered clusters
   open a venue chooser, including for both 森ノ宮 halls and both 十三
   cinemas at shared coordinates. 会場一覧 works without WebGL or tiles.
+
+The site follows the device theme by default. The header moon or sun
+switches to a saved theme. In 情報 → 表示テーマ, ライト and ダーク save
+`light` and `dark` under `butai-theme` in local storage. 端末に合わせる
+removes that key and resumes following device changes. Open tabs follow
+saved changes. If storage is blocked, the choice lasts for the current page.
+
+Light mode uses [GSI pale tiles](https://maps.gsi.go.jp/development/ichiran.html)
+with reduced saturation. Dark mode loads the [OpenFreeMap dark style](https://tiles.openfreemap.org/styles/dark)
+on demand and keeps it in memory. Labels use local fonts and prefer Japanese
+place and water names. The map displays the provider's linked credits for
+OpenFreeMap, OpenMapTiles and OpenStreetMap. If the style or source fails,
+only the GSI canvas is darkened and the credit changes to
+[地理院タイル（淡色地図）を加工して作成](https://maps.gsi.go.jp/development/ichiran.html).
+Changing styles keeps the same map, camera, markers and venue selection.
 
 Date choices include all upcoming starts, today, tomorrow, 今夜 (today
 from 18:00), 今週末 (the remaining Saturday and Sunday this week) and a
@@ -131,7 +145,10 @@ The local Chrome review of the 2026-12-31 14:26 Tokyo snapshot covered
 timed blocks without collisions and 38 untimed entries. All four blocked
 Yoshimoto halls retained official links. The synthetic Chrome smoke test
 checks pin clearance, mobile navigation, time hints, timeline stacking,
-dialogs, URL state and source safety. See [validation](RULES-AND-VALIDATION.md).
+dialogs, URL state, source safety, theme persistence and map failures.
+The local review covered both themes at 1440×900, 390×844 and 320×568,
+including a selected Osaka venue across theme changes and a simulated
+OpenFreeMap outage. See [validation](RULES-AND-VALIDATION.md).
 
 ## Daily export
 
@@ -379,7 +396,6 @@ or failed fetch ends the attempt for that venue.
    the shared HTTP Fetcher and verify a complete export.
 10. **Done locally.** Redesign the light programme, add the daily
     timeline and full-screen mobile map, and share filters and search
-    across views. Dark colour tokens are defined but inactive.
-11. **Next.** Add the night theme, system preference, saved theme
-    controls and dark map. Check legibility and camera preservation
-    across theme changes.
+    across views.
+11. **Done locally.** Add the night theme, device and saved theme
+    controls, and a dark vector map with a filtered GSI fallback.

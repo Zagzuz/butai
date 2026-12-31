@@ -324,6 +324,7 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
 
 .atlas { position: relative; min-width: 0; background: var(--bg); }
 #map { position: absolute; inset: 0; font-family: var(--font-sans); }
+#map .maplibregl-canvas.filtered { filter: invert(1) hue-rotate(180deg) saturate(.35) brightness(.9); }
 #reset, #map-error, #legend, #map .maplibregl-ctrl-group {
   z-index: 10; background: var(--surface); border-radius: 8px; box-shadow: var(--shadow);
 }
@@ -371,10 +372,17 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   .venue button { max-width: 100%; text-wrap: balance; }
 }
 @media (width < 386px) {
+  :root[data-theme="dark"] #map .maplibregl-ctrl-attrib { font-family: Arial, sans-serif; letter-spacing: -.02em; }
+  :root[data-theme="dark"] #map .maplibregl-ctrl-attrib a { font-size: .75rem; }
   header { gap: 4px; }
   h1 { gap: 4px; font-size: 1.5rem; }
   header .badge { padding-inline: 4px; }
   #about .icon { display: none; }
+}
+@media (height < 660px) {
+  dialog:has(fieldset) { padding: 12px; line-height: 1.5; }
+  dialog:has(fieldset) > * + * { margin-top: 4px; }
+  dialog fieldset { padding-block: 0; }
 }
 @media (width < 360px) {
   :root { --pad: 12px; }

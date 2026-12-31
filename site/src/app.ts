@@ -15,7 +15,8 @@ const content = get("#content");
 const atlas = get(".atlas");
 const desktop = matchMedia("(min-width: 900px)");
 let updated = "";
-const themes = themeControls(get("#theme"));
+let map: ReturnType<typeof createMap> | undefined;
+const themes = themeControls(get("#theme"), dark => map?.setDark(dark));
 get("#about").prepend(icon("info"));
 get("#about").onclick = () => about(updated, themes);
 get<HTMLAnchorElement>(".skip").onclick = e => {
@@ -52,7 +53,6 @@ function start(data: Schedule) {
   if (!data.venues.some(v => v.category === state.cat)) state.cat = undefined;
   let panel: Panel = {};
   let listTop = 0;
-  let map: ReturnType<typeof createMap> | undefined;
   let mapFailed = false;
   let mapCategory: State["cat"];
   let highlight: Venue | undefined;

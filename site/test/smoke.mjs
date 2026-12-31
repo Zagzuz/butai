@@ -253,6 +253,7 @@ try {
   await shared.click();
   await $(".place.yose button").click();
   assert.equal(await $(".place h2").innerText(), "第一ホール");
+  await checkDarkMap(page);
   await $("#reset").click();
   await $(".venue-link").first().click();
   assert.equal(await $("article").count(), 1);
@@ -295,6 +296,86 @@ try {
   console.log("Static site smoke checks passed");
 } finally {
   await browser.close();
+}
+
+async function checkDarkMap(page) {
+  const styleUrl = "https://tiles.openfreemap.org/styles/dark";
+  const tileUrl = "https://example.org/dark/";
+  const cors = { "access-control-allow-origin": "*" };
+  const style = {
+    version: 8,
+    sources: { test: {
+      type: "vector", tiles: [tileUrl + "{z}/{x}/{y}.pbf"],
+      attribution: '<a href="https://example.org/">Test tiles</a>',
+    } },
+    layers: [{ id: "water", type: "fill", source: "test", "source-layer": "water" }],
+  };
+  let fetches = 0;
+  let failTiles = false;
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(styleUrl, async route => {
+    if (++fetches === 1) return route.abort();
+    await pending;
+    await route.fulfill({ json: style, headers: cors });
+  });
+  await page.route(tileUrl + "**", route => failTiles ? route.abort() :
+    route.fulfill({ body: Buffer.alloc(0), headers: cors, contentType: "application/x-protobuf" }));
+  const toggle = () => page.locator("#theme").click();
+  const credit = page.getByText("地理院タイル（淡色地図）を加工して作成", { exact: true });
+  const light = page.getByText("地理院タイル", { exact: true });
+  const canvas = page.locator("#map canvas");
+  const pin = page.locator(".pin[aria-pressed=true]");
+  const original = await pin.elementHandle();
+  const positions = () => page.locator(".pin").evaluateAll(nodes => nodes.map(node => {
+    const { x, y } = node.getBoundingClientRect();
+    return { title: node.title, x, y };
+  }));
+  const before = await positions();
+  async function checkCamera() {
+    const after = await positions();
+    assert.equal(await pin.evaluate((el, first) => el === first, original), true);
+    assert.equal(after.length, before.length);
+    // MapLibre snaps fractional marker positions to CSS pixels after a redraw.
+    for (const [i, { title, x, y }] of after.entries()) {
+      assert.equal(title, before[i].title);
+      assert.ok(Math.abs(x - before[i].x) < 1 && Math.abs(y - before[i].y) < 1);
+    }
+  }
+  const filter = node => node.evaluate(el => getComputedStyle(el).filter);
+  async function checkFallback() {
+    await credit.waitFor();
+    assert.equal(await credit.getAttribute("href"), "https://maps.gsi.go.jp/development/ichiran.html");
+    assert.match(await filter(canvas), /invert\(1\).*hue-rotate\(180deg\)/);
+    assert.equal(await filter(pin), "none");
+    assert.equal(await filter(page.locator("#map")), "none");
+    assert.ok(await page.locator("#map-error").isHidden());
+  }
+  await toggle();
+  await checkFallback();
+  await toggle();
+  await light.waitFor();
+  assert.equal(await filter(canvas), "none");
+  const response = page.waitForResponse(styleUrl);
+  await toggle();
+  await toggle();
+  release();
+  await (await response).finished();
+  await light.waitFor();
+  assert.equal(await filter(canvas), "none");
+  await toggle();
+  await page.getByText("Test tiles").waitFor();
+  assert.equal(await filter(canvas), "none");
+  await checkCamera();
+  await toggle();
+  await light.waitFor();
+  failTiles = true;
+  await toggle();
+  await checkFallback();
+  assert.equal(fetches, 2, "reuse the successful style across theme switches");
+  await toggle();
+  await light.waitFor();
+  await checkCamera();
 }
 
 async function checkThemes(browser, serve, errors) {

@@ -1,3 +1,4 @@
+import { basemap } from "./basemap";
 import { categories, type Venue } from "./schedule";
 import { element, icon } from "./ui";
 
@@ -53,28 +54,11 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
       "Map.Title": "会場地図", "NavigationControl.ZoomIn": "拡大", "NavigationControl.ZoomOut": "縮小",
     },
     attributionControl: { compact: false },
-    style: {
-      version: 8,
-      sources: {
-        gsi: {
-          type: "raster", tileSize: 256, minzoom: 9, maxzoom: 18,
-          tiles: ["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"],
-          attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>（加工）',
-        },
-      },
-      layers: [
-        { id: "paper", type: "background", paint: {
-          "background-color": getComputedStyle(container).getPropertyValue("--bg").trim(),
-        } },
-        { id: "base", type: "raster", source: "gsi",
-          paint: { "raster-opacity": 1, "raster-saturation": -0.65 } },
-      ],
-    },
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new NavigationControl({ showCompass: false }), "bottom-right");
-  map.on("error", () => { error.hidden = false; });
-  map.on("sourcedata", e => { if (e.sourceDataType === "content" && e.tile) error.hidden = true; });
+  const setDark = basemap(map, error);
+  setDark(document.documentElement.dataset.theme === "dark");
 
   let visible = all;
   let selected: Venue | undefined;
@@ -136,6 +120,7 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
   map.on("zoom", () => draw(true));
   draw();
   return {
+    setDark,
     resize() { map.resize(); },
     update(venues: Venue[], venue?: Venue, refit = false) {
       const changed = visible.length !== venues.length || venues.some((v, i) => v !== visible[i]);

@@ -8,7 +8,7 @@ function preference(value: string | null): Choice {
   return value === "light" || value === "dark" ? value : "system";
 }
 
-export function themeControls(toggle: HTMLButtonElement) {
+export function themeControls(toggle: HTMLButtonElement, change: (dark: boolean) => void) {
   const device = matchMedia("(prefers-color-scheme: dark)");
   const root = document.documentElement;
   const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
@@ -19,11 +19,13 @@ export function themeControls(toggle: HTMLButtonElement) {
 
   function apply() {
     const dark = choice === "system" ? device.matches : choice === "dark";
+    const changed = dark !== (root.dataset.theme === "dark");
     root.dataset.theme = dark ? "dark" : "light";
     color.content = getComputedStyle(root).getPropertyValue("--bg").trim();
     toggle.ariaLabel = toggle.title = dark ? "ライト表示に切り替える" : "ダーク表示に切り替える";
     toggle.replaceChildren(icon(dark ? "sun" : "moon"));
     for (const input of field.querySelectorAll("input")) input.checked = input.value === choice;
+    if (changed) change(dark);
   }
   function select(value: Choice) {
     choice = value;
