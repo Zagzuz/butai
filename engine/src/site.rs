@@ -96,6 +96,7 @@ mod tests {
                 let venue = venues[id];
                 assert_eq!(venue.category, category, "{id}");
                 let coverage = match id {
+                    "hanjotei" => Coverage::Full,
                     "cine-nouveau" | "cinema-kobe" | "palcinema" => Coverage::LinkOnly,
                     _ => Coverage::Partial,
                 };
@@ -128,7 +129,7 @@ mod tests {
             ("link_only", Coverage::LinkOnly, false, notice),
         ] {
             let input = CONFIG
-                .replace("partial", coverage)
+                .replace("full", coverage)
                 .replace("fetch_enabled = true", "")
                 .replace("fetch_enabled = false", "");
             let config: Config = toml::from_str(&input).unwrap();
@@ -146,6 +147,7 @@ mod tests {
             ("135.51261", "nan"),
             ("https:", "file:"),
             ("partial", "unknown"),
+            ("full", "unknown"),
         ] {
             assert!(
                 toml::from_str::<Config>(&CONFIG.replace(field, invalid)).is_err(),

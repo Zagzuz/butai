@@ -10,7 +10,7 @@ lat = 34.69653
 lon = 135.51261
 official_url = "https://www.hanjotei.jp/"
 schedule_url = "https://www.hanjotei.jp/performances/"
-coverage = "partial"
+coverage = "full"
 fetch_enabled = true
 
 [[sites]]

@@ -1,6 +1,6 @@
 # butai project state
 
-Tasks 1–8 are implemented locally on `dev` with the Yoshimoto limitation
+Tasks 1–9 are implemented locally on `dev` with the Yoshimoto limitation
 below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
@@ -20,7 +20,8 @@ adding a venue.
   and never navigate or fall back to
   [Scout](scout/README.md). Scout has a separate controlled browser
   path for the four Yoshimoto halls. Those halls are disabled after a
-  robots refusal. The loopback Hanjotei handler is still a stub.
+  robots refusal. Hanjotei uses HTTP for all four tabs. Its unused
+  loopback handler is still a stub.
   Runtime hints stay in memory. The static site reads the exported snapshot.
 
 ## GitHub Pages private test
@@ -188,16 +189,22 @@ and post ID with verified ones.
 
 ## Active schedules
 
-On 2026-12-31 the engine fetcher checked robots and loaded one public
-schedule per active venue in the daily export. The supplied venue review
-found no scraping clause for these seven. The counts below describe that
-export only. All parsers read the checked HTML without following links.
-Tests use synthetic pages only.
+The 2026-12-31 14:26 Tokyo export had 18 venues and 705 listings,
+including two manual events. The engine checked robots for all seven
+active venues. The supplied venue review found no scraping clause for
+these seven. The counts below describe this export. All parsers read
+checked responses without following links. Tests use synthetic inputs only.
 
-- [天満天神繁昌亭](https://www.hanjotei.jp/performances/) had 60 daytime
-  entries. Use the month tabs' explicit years and the 昼席 start on the
-  page unless the entry gives its own start. Other tabs require additional
-  requests and are outside current coverage. No verified empty marker.
+- [天満天神繁昌亭](https://www.hanjotei.jp/performances/) has `full`
+  coverage of the public schedule. All 143 listings had titles and
+  start times. The four tabs supplied 22 朝席 (`morning`), 60 昼席
+  (`day`), 60 夜席 (`night`) and one 深夜 (`itsuya`). The initial HTML
+  gives the daytime month tabs' years and the shared 昼席 start unless
+  a row specifies its own. Each other tab gives full dates, checked
+  against its month, day and slot. Only the JSON string
+  `"まだ記事はありません"` confirms an empty extra tab. There is no
+  verified empty marker for the HTML. All listings link to the public
+  schedule. Billing can be incomplete even with full showtime coverage.
 - [神戸新開地・喜楽館](https://kobe-kirakukan.jp/performances/) had 86
   shows, including hidden month and session tabs. Apply the shared 昼席
   start only to noon rows. A visible no-plan message can identify an empty
@@ -279,12 +286,20 @@ confirm an empty month. Never extract credentials or call the feed directly.
 
 ## Fetch policy
 
-The engine fetches the schedule once before trying scrapers. HTTP uses
+The engine fetches the initial schedule once before trying scrapers. HTTP uses
 `butai/<version> (+https://github.com/Zagzuz/butai)` with the engine's
 package version. Both browsers use that identity. Orix and the Hanjotei
 stub still render offline. Fallback reuses the checked document. A refused
 or failed fetch ends the attempt for that venue.
 
+- After a valid Hanjotei schedule GET, the same Fetcher sends three
+  same-origin form POSTs to `/wp/wp-admin/admin-ajax.php`. Each sends
+  `action=child_search` and three `array[]` fields for empty year, empty
+  month and the tab slug. Check the exact path against cached robots
+  rules before each POST. Share the GET's host limiter, timeout and
+  2 MiB UTF-8 limit. Reject redirects on the GET and POSTs. A refusal
+  blocks the venue. A temporary error or malformed tab makes the
+  entire attempt fail, preserving eligible previous listings as stale.
 - The [controlled Scout path](scout/README.md) accepts only the four
   configured Yoshimoto schedules over loopback. When enabled, repeat
   exports using the same snapshot reuse that Tokyo day's attempt,
@@ -338,3 +353,5 @@ or failed fetch ends the attempt for that venue.
 8. **Done locally.** Prepare daily export and Pages deployment for
    Ruslan and friends. The supervisor will launch and verify the test.
    Remove any venue and its listings immediately if it objects.
+9. **Done locally.** Collect all four public Hanjotei tabs through
+   the shared HTTP Fetcher and verify a complete export.

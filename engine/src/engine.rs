@@ -1,13 +1,13 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use butai_protocol::protos::scout::butai_scout_client::ButaiScoutClient;
 use common::{
-    scraper::{ScrapeResult, ScrapedSchedule},
+    scraper::{EventsByDate, ScrapeResult, ScrapedSchedule},
     venue::Venue,
 };
 use futures::future::join_all;
 use humantime::format_duration;
-use scraper::context::ScraperContext;
+use scraper::{context::ScraperContext, site::HanjoteiSlot};
 use tokio::{
     select,
     time::{MissedTickBehavior, interval},
@@ -21,9 +21,9 @@ use crate::{
     consts::VERSION,
     error::Error,
     export::{ManualEvents, Snapshot},
-    fetch::Fetcher,
+    fetch::{Fetcher, Stop},
     opts::{Command, Opts},
-    scraper::{ScraperMap, build_scrapers, needs_browser},
+    scraper::{AnyScraper, ScraperMap, build_scrapers, needs_browser},
     site::ScraperKind,
     utils, yoshimoto,
 };
@@ -131,6 +131,16 @@ pub(crate) enum Outcome {
     },
 }
 
+impl Outcome {
+    fn stopped(reason: Stop) -> Self {
+        if reason.is_refusal() {
+            Self::Blocked
+        } else {
+            Self::Failed
+        }
+    }
+}
+
 struct Worker {
     config: Config,
     scrapers: ScraperMap,
@@ -215,11 +225,7 @@ impl Worker {
             Ok(document) => document,
             Err(reason) => {
                 warn!(venue = %venue.id, ?reason, "Skipping schedule");
-                return if reason.is_refusal() {
-                    Outcome::Blocked
-                } else {
-                    Outcome::Failed
-                };
+                return Outcome::stopped(reason);
             }
         };
         let mut hints = self.config.hints.read().await[key];
@@ -234,7 +240,17 @@ impl Worker {
             let scrape_result = scraper.scrape(venue, kind, &document).await;
 
             match scrape_result {
-                ScrapeResult::Ok(data) => {
+                ScrapeResult::Ok(mut data) => {
+                    if matches!(scraper, AnyScraper::Hanjotei(_)) {
+                        data = match self.complete_hanjotei(venue, data).await {
+                            Ok(schedule) => schedule,
+                            Err((slot, reason)) => {
+                                warn!(%url, ?slot, ?reason, "Skipping incomplete Hanjotei schedule");
+                                hints.stable_count = 0;
+                                break Outcome::stopped(reason);
+                            }
+                        };
+                    }
                     hints.scraper.replace(kind);
                     hints.stable_count = hints.stable_count.saturating_add(1);
                     debug!(%url, ?kind, dates = data.events_by_date.len(), "Scraping succeeded");
@@ -266,6 +282,45 @@ impl Worker {
         self.config.hints.write().await.insert(key, hints);
         outcome
     }
+
+    async fn complete_hanjotei(
+        &self,
+        venue: &Venue,
+        daytime: ScrapedSchedule,
+    ) -> Result<ScrapedSchedule, (HanjoteiSlot, Stop)> {
+        let mut days = BTreeMap::new();
+        let mut merge = |slot: &str, schedule: ScrapedSchedule| {
+            let mut shows = 0;
+            for day in schedule.events_by_date {
+                shows += day.events.len();
+                days.entry(day.date)
+                    .or_insert_with(Vec::new)
+                    .extend(day.events);
+            }
+            info!(slot, shows, "Parsed Hanjotei tab");
+        };
+        merge("day", daytime);
+        for slot in HanjoteiSlot::ALL {
+            let body = self
+                .fetcher
+                .hanjotei_slot(venue, slot)
+                .await
+                .map_err(|reason| (slot, reason))?;
+            let schedule = slot.parse(&body, venue).ok_or((slot, Stop::InvalidBody))?;
+            merge(slot.slug(), schedule);
+        }
+
+        // Match the export key, keeping the first billing on an exact tie.
+        let events_by_date = days
+            .into_iter()
+            .map(|(date, mut events)| {
+                events.sort_by(|a, b| (a.starts_at, &a.title).cmp(&(b.starts_at, &b.title)));
+                events.dedup_by(|a, b| a.starts_at == b.starts_at && a.title == b.title);
+                EventsByDate { date, events }
+            })
+            .collect();
+        Ok(ScrapedSchedule { events_by_date })
+    }
 }
 
 #[cfg(test)]
@@ -274,7 +329,21 @@ mod tests {
     use tokio::net::TcpListener;
 
     use super::*;
-    use crate::test_http::{check_requests, response, server};
+    use crate::test_http::{check_requests, check_with_slots, redirect, response, server};
+
+    const DAY: &str = include_str!("../../scraper/tests/fixtures/hanjotei-synthetic.html");
+    const EMPTY: &str = r#""まだ記事はありません""#;
+    const GETS: &[&str] = &["/robots.txt", "/shows"];
+    const SLOTS: &[&str] = &["morning", "night", "itsuya"];
+
+    fn tab(slot: &str, title: &str, time: &str) -> String {
+        let row = serde_json::json!({
+            "slug":slot, "date":"2099-01-01", "month":"1", "day":"1", "title":title,
+            "content": format!("<p>桂見本「星空」／月亭例子</p><p>開演：{time}</p>"),
+            "url":"https://other.invalid/"
+        });
+        response(200, &serde_json::json!([row, row]).to_string())
+    }
 
     fn cinema_fixture(id: &str, tomorrow: chrono::NaiveDate) -> String {
         let date = tomorrow.format("%m/%d");
@@ -307,10 +376,15 @@ mod tests {
 
     #[tokio::test]
     async fn one_shot_collects_the_enabled_catalog_and_manual_file_without_a_browser() {
-        let fixture = include_str!("../../scraper/tests/fixtures/hanjotei-synthetic.html")
-            .replace("2031", "2098")
-            .replace("2032", "2099");
-        let (site, requests) = server(vec![response(404, ""), response(200, &fixture)]).await;
+        let fixture = DAY.replace("2031", "2098").replace("2032", "2099");
+        let (site, requests) = server(vec![
+            response(404, ""),
+            response(200, &fixture),
+            tab("morning", "朝の会", "午前10時"),
+            tab("night", "星の会", "午後6時30分"),
+            tab("itsuya", "月の会", "21:45"),
+        ])
+        .await;
         let hidden = r#"<div id="monthList"><ul>
             <li class="noPlan is-hide">現在決まっている予定はありません。</li>
             </ul></div>"#;
@@ -364,7 +438,7 @@ mod tests {
             manual.to_str().unwrap(),
         ]);
         Engine::run(opts, config).await.unwrap();
-        check_requests(requests, &["/robots.txt", "/shows"]);
+        check_with_slots(requests, GETS, SLOTS);
         check_requests(hidden_requests, &["/robots.txt", "/shows"]);
         check_requests(blocked_requests, &["/robots.txt"]);
         let json: serde_json::Value =
@@ -378,11 +452,31 @@ mod tests {
         let active = find("hanjotei");
         assert_eq!(active["lat"], 34.69653);
         assert_eq!(active["lon"], 135.51261);
-        assert_eq!(active["coverage"], "partial");
+        assert_eq!(active["coverage"], "full");
         assert_eq!(active["status"], "fresh");
         assert_eq!(active["last_success_at"], json["generated_at"]);
         let events = json["events"].as_array().unwrap();
-        assert_eq!(events.len(), 5 + cinemas.len());
+        assert_eq!(events.len(), 8 + cinemas.len());
+        let shows = events
+            .iter()
+            .filter(|e| e["venue_id"] == "hanjotei")
+            .collect::<Vec<_>>();
+        assert_eq!(shows.len(), 7);
+        for show in &shows {
+            assert_eq!(show["source_url"], site.schedule_url.as_str());
+        }
+        for (index, title, time) in [
+            (2, "朝の会", "10:00"),
+            (5, "星の会", "18:30"),
+            (6, "月の会", "21:45"),
+        ] {
+            let show = shows[index];
+            assert_eq!(show["title"], title);
+            assert_eq!(show["date"], "2099-01-01");
+            assert_eq!(show["time"], time);
+            assert_eq!(show["performers"], serde_json::json!(["桂見本", "月亭例子"]));
+            assert_eq!(show["program"], serde_json::json!(["星空"]));
+        }
         for (id, local, requests) in cinemas {
             check_requests(requests, &["/robots.txt", "/shows"]);
             assert_eq!(find(&id)["status"], "fresh");
@@ -416,23 +510,25 @@ mod tests {
             true,
             vec![response(200, "User-agent: *\nDisallow: /shows")],
             &["/robots.txt"],
+            &[],
             42,
         )
         .await;
         assert_eq!(blocked, Outcome::Blocked);
-        assert_eq!(check_hanjotei(false, vec![], &[], 42).await, Outcome::Disabled);
+        assert_eq!(check_hanjotei(false, vec![], &[], &[], 42).await, Outcome::Disabled);
     }
 
     #[tokio::test]
     async fn html_only_ignores_stale_scout_hints_and_never_falls_back() {
-        let valid = include_str!("../../scraper/tests/fixtures/hanjotei-synthetic.html");
-        let paths = &["/robots.txt", "/shows"];
+        let mut replies = vec![response(404, ""), response(200, DAY)];
+        replies.extend(vec![response(200, EMPTY); 3]);
         let (success, failed) = tokio::join!(
-            check_hanjotei(true, vec![response(404, ""), response(200, valid)], paths, 43,),
+            check_hanjotei(true, replies, GETS, SLOTS, 43),
             check_hanjotei(
                 true,
                 vec![response(404, ""), response(200, "<h1>error</h1>")],
-                paths,
+                GETS,
+                &[],
                 0,
             ),
         );
@@ -443,10 +539,87 @@ mod tests {
         assert_eq!(failed, Outcome::Failed);
     }
 
+    #[tokio::test]
+    async fn hanjotei_merges_overlapping_tabs_and_preserves_distinct_starts() {
+        let fixture = DAY.replace("2031", "2098").replace("2032", "2099");
+        let replies = vec![
+            response(404, ""),
+            response(200, &fixture),
+            tab("morning", "年始の会", "午前10時"),
+            tab("night", "年始の会", "午後5時"),
+            response(200, EMPTY),
+        ];
+        let Outcome::Updated {
+            schedule,
+            source_url,
+        } = check_hanjotei(true, replies, GETS, SLOTS, 43).await
+        else {
+            panic!("expected merged schedule");
+        };
+        assert_eq!(schedule.events_by_date.len(), 2);
+        let shows = &schedule.events_by_date[1].events;
+        assert_eq!(shows.len(), 4);
+        for show in shows {
+            assert_eq!(show.venue_id, "hanjotei");
+            assert_eq!(show.source_url, source_url.as_str());
+        }
+        let starts = shows
+            .iter()
+            .filter_map(|show| show.starts_at)
+            .map(|time| time.format("%H:%M").to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(starts, ["10:00", "14:30", "17:00"]);
+        assert_eq!(shows[3].performers, ["桂朝顔", "笑福亭見本"]);
+    }
+
+    #[tokio::test]
+    async fn hanjotei_requires_every_slot_and_stops_at_the_first_failure() {
+        let blocked = check_hanjotei(
+            true,
+            vec![
+                response(200, "User-agent: *\nDisallow: /wp/wp-admin/admin-ajax.php$"),
+                response(200, DAY),
+            ],
+            GETS,
+            &[],
+            0,
+        )
+        .await;
+        assert_eq!(blocked, Outcome::Blocked);
+
+        let cases = [
+            (0, response(401, ""), Outcome::Blocked),
+            (1, response(403, ""), Outcome::Blocked),
+            (2, response(451, ""), Outcome::Blocked),
+            (0, redirect("/shows"), Outcome::Failed),
+            (1, response(503, ""), Outcome::Failed),
+            (2, response(200, "["), Outcome::Failed),
+            (1, response(200, "[{}]"), Outcome::Failed),
+            (
+                0,
+                "HTTP/1.1 200 OK\r\nContent-Length: 2097153\r\n\r\n".into(),
+                Outcome::Failed,
+            ),
+        ];
+        join_all(cases.into_iter().map(|(index, bad, expected)| async move {
+            let mut replies = vec![response(404, ""), response(200, DAY)];
+            for slot in &SLOTS[..index] {
+                replies.push(tab(slot, "見本", "10:00"));
+            }
+            replies.push(bad);
+            assert_eq!(
+                check_hanjotei(true, replies, GETS, &SLOTS[..=index], 0).await,
+                expected
+            );
+        }))
+        .await;
+    }
+
     async fn check_hanjotei(
         enabled: bool,
         replies: Vec<String>,
         paths: &[&str],
+        slots: &[&str],
         stable_count: u32,
     ) -> Outcome {
         let (site, requests) = server(replies).await;
@@ -477,7 +650,7 @@ mod tests {
             _ = rpc.accept() => panic!("unexpected Scout fallback"),
             result = worker.run(key) => result,
         };
-        check_requests(requests, paths);
+        check_with_slots(requests, paths, slots);
         let hints = worker.config.hints.read().await[key];
         assert_eq!(hints.stable_count, stable_count);
         if stable_count == 43 {

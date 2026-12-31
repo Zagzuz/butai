@@ -1,6 +1,6 @@
 use common::venue::{Category, Coverage, Venue};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::TcpListener,
     sync::mpsc,
 };
@@ -39,6 +39,15 @@ pub(crate) async fn server(responses: Vec<String>) -> (Venue, mpsc::UnboundedRec
                     return;
                 }
             }
+            if let Some((_, length)) = request
+                .lines()
+                .filter_map(|line| line.split_once(": "))
+                .find(|(key, _)| key.eq_ignore_ascii_case("Content-Length"))
+            {
+                let mut body = vec![0; length.parse().unwrap()];
+                stream.read_exact(&mut body).await.unwrap();
+                request.push_str(std::str::from_utf8(&body).unwrap());
+            }
             tx.send(request).unwrap();
             let Some(response) = replies.next() else {
                 return;
@@ -62,11 +71,18 @@ pub(crate) fn redirect(target: &str) -> String {
     )
 }
 
-pub(crate) fn check_requests(mut requests: mpsc::UnboundedReceiver<String>, paths: &[&str]) {
-    assert_eq!(requests.len(), paths.len());
-    for path in paths {
+pub(crate) fn check_requests(requests: mpsc::UnboundedReceiver<String>, paths: &[&str]) {
+    check_with_slots(requests, paths, &[]);
+}
+
+pub(crate) fn check_with_slots(
+    mut requests: mpsc::UnboundedReceiver<String>,
+    paths: &[&str],
+    slots: &[&str],
+) {
+    assert_eq!(requests.len(), paths.len() + slots.len());
+    let mut next = || {
         let request = requests.try_recv().unwrap();
-        assert!(request.starts_with(&format!("GET {path} HTTP/1.1\r\n")));
         let ua = request
             .lines()
             .filter_map(|line| line.split_once(": "))
@@ -76,6 +92,24 @@ pub(crate) fn check_requests(mut requests: mpsc::UnboundedReceiver<String>, path
         assert_eq!(
             ua,
             format!("butai/{} (+https://github.com/Zagzuz/butai)", crate::consts::VERSION)
+        );
+        assert!(!request.to_ascii_lowercase().contains("\r\ncookie:"));
+        assert!(!request.to_ascii_lowercase().contains("\r\nauthorization:"));
+        request
+    };
+    for path in paths {
+        assert!(next().starts_with(&format!("GET {path} HTTP/1.1\r\n")));
+    }
+    for slot in slots {
+        let request = next();
+        let (head, body) = request.split_once("\r\n\r\n").unwrap();
+        assert!(head.starts_with("POST /wp/wp-admin/admin-ajax.php HTTP/1.1\r\n"));
+        assert!(head.lines().any(|line| {
+            line.eq_ignore_ascii_case("Content-Type: application/x-www-form-urlencoded")
+        }));
+        assert_eq!(
+            body,
+            format!("action=child_search&array%5B%5D=&array%5B%5D=&array%5B%5D={slot}")
         );
     }
 }

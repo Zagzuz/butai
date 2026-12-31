@@ -4,7 +4,8 @@ use std::{
 };
 
 use common::{scraper::Document, venue::Venue};
-use reqwest::{Client, StatusCode, header, redirect, retry};
+use reqwest::{Client, RequestBuilder, StatusCode, header, redirect, retry};
+use scraper::site::HanjoteiSlot;
 use tokio::{sync::Mutex, time::Instant};
 use url::{Origin, Url};
 
@@ -162,9 +163,12 @@ impl Fetcher {
             // Release before the next hop, including a return to the same host.
             let mut host = self.host(venue, &url)?.lock().await;
             host.authorize(&self.client, &url).await?;
-            let response = host.get(&self.client, &url).await?;
+            let response = host.send(self.client.get(url.clone())).await?;
             match response.status().as_u16() {
                 301 | 302 | 303 | 307 | 308 => {
+                    if venue.id == "hanjotei" {
+                        return Err(Stop::Redirect);
+                    }
                     let next = response
                         .headers()
                         .get(header::LOCATION)
@@ -192,11 +196,7 @@ impl Fetcher {
                     if !expected_type(&response, &["text/html", "application/xhtml+xml"]) {
                         return Err(Stop::InvalidBody);
                     }
-                    let bytes = read_limited(response, PAGE_LIMIT).await?;
-                    let html = String::from_utf8(bytes).map_err(|_| Stop::InvalidBody)?;
-                    if html.trim().is_empty() {
-                        return Err(Stop::InvalidBody);
-                    }
+                    let html = read_page(response).await?;
                     return Ok(Document {
                         user_agent: USER_AGENT,
                         url,
@@ -207,6 +207,42 @@ impl Fetcher {
             }
         }
         Err(Stop::Redirect)
+    }
+
+    /// Only the public tab search. Neither markup nor returned links select the target.
+    pub async fn hanjotei_slot(&self, venue: &Venue, slot: HanjoteiSlot) -> Result<String, Stop> {
+        if venue.id != "hanjotei" {
+            return Err(Stop::Forbidden);
+        }
+        let url = venue
+            .schedule_url
+            .join("/wp/wp-admin/admin-ajax.php")
+            .map_err(|_| Stop::Forbidden)?;
+        let mut host = self.host(venue, &url)?.lock().await;
+        host.authorize(&self.client, &url).await?;
+        let body = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("action", "child_search")
+            .append_pair("array[]", "")
+            .append_pair("array[]", "")
+            .append_pair("array[]", slot.slug())
+            .finish();
+        let request = self
+            .client
+            .post(url)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .body(body);
+        let response = host.send(request).await?;
+        if response.status().is_redirection() {
+            return Err(Stop::Redirect);
+        }
+        if response.status() != StatusCode::OK {
+            return Err(Stop::Http(response.status()));
+        }
+        // WordPress can serve JSON under its default text/html content type.
+        if !expected_type(&response, &["application/json", "text/html"]) {
+            return Err(Stop::InvalidBody);
+        }
+        read_page(response).await
     }
 }
 
@@ -221,15 +257,11 @@ impl Drop for BrowserPermit<'_> {
 
 impl Host {
     /// The sole engine HTTP send, including robots.txt and document redirect hops.
-    async fn get(&mut self, client: &Client, url: &Url) -> Result<reqwest::Response, Stop> {
+    async fn send(&mut self, request: RequestBuilder) -> Result<reqwest::Response, Stop> {
         if !self.limiter.admit().await {
             return Err(Stop::Deferred);
         }
-        client
-            .get(url.clone())
-            .send()
-            .await
-            .map_err(|_| Stop::Transport)
+        request.send().await.map_err(|_| Stop::Transport)
     }
 
     async fn authorize(&mut self, client: &Client, url: &Url) -> Result<(), Stop> {
@@ -268,7 +300,7 @@ impl Host {
 
     async fn load_policy(&mut self, client: &Client, robots: &Url) -> Result<Policy, Stop> {
         let response = self
-            .get(client, robots)
+            .send(client.get(robots.clone()))
             .await
             .map_err(|_| Stop::RobotsUnavailable)?;
         match response.status() {
@@ -284,6 +316,15 @@ impl Host {
             _ => Err(Stop::RobotsUnavailable),
         }
     }
+}
+
+async fn read_page(response: reqwest::Response) -> Result<String, Stop> {
+    let body = String::from_utf8(read_limited(response, PAGE_LIMIT).await?)
+        .map_err(|_| Stop::InvalidBody)?;
+    if body.trim().is_empty() {
+        return Err(Stop::InvalidBody);
+    }
+    Ok(body)
 }
 
 fn expected_type(response: &reqwest::Response, allowed: &[&str]) -> bool {
@@ -326,6 +367,38 @@ mod tests {
 
     use super::*;
     use crate::test_http::{check_requests, redirect, response, server, venue};
+
+    #[tokio::test]
+    async fn hanjotei_tabs_share_the_document_policy_and_crawl_delay() {
+        let mut replies = vec![
+            response(
+                200,
+                "User-agent: *\nDisallow: /wp/wp-admin/\nAllow: /wp/wp-admin/admin-ajax.php$\nCrawl-delay: 3.5",
+            ),
+            response(200, "day").replace("Connection:", "Set-Cookie: token=ignored\r\nConnection:"),
+        ];
+        replies.extend(vec![response(200, "[]"); 3]);
+        let (mut site, requests) = server(replies).await;
+        site.id = "hanjotei".into();
+        let fetcher = Fetcher::new([&site].into_iter()).unwrap();
+        let start = Instant::now();
+        fetcher
+            .schedule(&site, site.schedule_url.clone())
+            .await
+            .unwrap();
+        for slot in HanjoteiSlot::ALL {
+            let before = Instant::now();
+            assert_eq!(fetcher.hanjotei_slot(&site, slot).await.unwrap(), "[]");
+            // Allow for time spent reading the previous response after its send.
+            assert!(before.elapsed() >= Duration::from_secs(3));
+        }
+        assert!(start.elapsed() >= Duration::from_secs(14));
+        crate::test_http::check_with_slots(
+            requests,
+            &["/robots.txt", "/shows"],
+            &["morning", "night", "itsuya"],
+        );
+    }
 
     #[test]
     fn only_four_reviewed_halls_and_their_dependencies_are_eligible() {
