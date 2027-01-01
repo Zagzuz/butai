@@ -1012,14 +1012,23 @@ async function checkTileInk(browser, serve, errors) {
 async function checkPosters(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors);
   const film = data.events.find(e => e.venue_id === "cinema");
-  // Make the incomplete-data notice the widest line in this detail.
+  // Depending on the system fonts, the date and time can be wider than the notice.
   data.venues.find(v => v.id === film.venue_id).coverage = "partial";
   async function checkTextEdge() {
+    assert.ok(await page.locator("dialog p.notice").isVisible());
     const gaps = await page.locator("dialog").evaluate(dialog => {
       const edge = dialog.getBoundingClientRect().right - parseFloat(getComputedStyle(dialog).paddingRight);
-      const line = document.createRange();
-      line.selectNodeContents(dialog.querySelector("p.notice"));
-      return [line, dialog.querySelector(":scope > button")].map(el => edge - el.getBoundingClientRect().right);
+      // Measure text only. The stretched source button always reaches the edge.
+      const range = document.createRange();
+      let right = -Infinity;
+      for (const root of dialog.querySelectorAll(":scope > h2, :scope > div")) {
+        const text = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = text.nextNode(); node; node = text.nextNode()) {
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) right = Math.max(right, rect.right);
+        }
+      }
+      return [edge - right, edge - dialog.querySelector(":scope > button").getBoundingClientRect().right];
     });
     assert.ok(gaps.every(gap => Math.abs(gap) <= 1), "detail text and close gaps: " + gaps);
   }

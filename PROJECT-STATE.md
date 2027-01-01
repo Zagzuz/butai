@@ -1,6 +1,6 @@
 # butai project state
 
-Current as of 2027-01-02. `main` is at `998d624`. Task 30 is local on `dev`.
+Current as of 2027-01-02. `main` is at `998d624`. Task 30 is on `dev`.
 
 ## Main
 
@@ -35,7 +35,9 @@ Current as of 2027-01-02. `main` is at `998d624`. Task 30 is local on `dev`.
   44 px on desktop. All date and arrow targets are at least 44 px.
 - `44e7863` and `d5ed3a5` fit the desktop detail popup to its text for
   posters and venue tiles. 出典を見る has its own row below the venue.
-  Posters remain uncropped on both layouts.
+  Posters remain uncropped on both layouts. Chrome checks the widest
+  rendered text and 閉じる against the padding edge. On Ubuntu the date
+  and time can be wider than the incomplete-data notice.
 
 ## Operations
 
