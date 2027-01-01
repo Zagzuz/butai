@@ -205,9 +205,29 @@ try {
   const touchNight = phone.locator("[data-tod=night]");
   const expand = phone.locator("#expand");
   const closeFilters = () => phone.getByRole("button", { name: "閉じる" }).tap();
+  const updated = phone.locator(".summary time");
+  const notice = phone.locator(".summary summary");
+  async function checkUpdate() {
+    assert.ok(await updated.isVisible());
+    assert.equal(await updated.innerText(), "14:00更新");
+    assert.ok(await phone.locator(".summary").evaluate(row => row.scrollWidth <= row.clientWidth));
+  }
+  async function checkListNotice() {
+    await checkUpdate();
+    assert.ok(await notice.isVisible());
+    assert.equal(await notice.innerText(), "情報が不完全な場合があります");
+    const box = await notice.boundingBox();
+    const time = await updated.boundingBox();
+    assert.ok(box.height >= 44);
+    assert.ok(box.y <= time.y && time.y + time.height <= box.y + box.height,
+      "the notice shares the update row");
+  }
   await expand.waitFor();
   assert.ok(await touchNight.isHidden());
-  assert.equal(await phone.locator(".summary time").innerText(), "14:00更新");
+  await checkListNotice();
+  await notice.tap();
+  assert.match(await phone.locator(".summary details").innerText(), /公式情報/);
+  await notice.tap();
   assert.ok(await phone.locator("#updated").isHidden());
   assert.ok(await phone.locator("#tools nav").isHidden());
   assert.ok(await phone.locator(".banner").isVisible());
@@ -277,6 +297,7 @@ try {
   await phone.reload();
   await grid.waitFor();
   assert.equal(await phone.locator("#applied").textContent(), "今日・寄席・夜・script");
+  await checkUpdate();
   assert.equal(await phone.locator(".block").count(), 1);
   await phone.locator("#about").tap();
   assert.match(await phone.locator("dialog").innerText(), /最終更新 2032-01-02 14:00.*情報が不完全な場合があります/s);
@@ -342,9 +363,15 @@ try {
   await expand.tap();
   await touchNight.tap();
   await closeFilters();
+  await checkUpdate();
   assert.equal(await phone.locator(".pin").count(), 1);
   await phone.locator(".bottom [data-view=list]").tap();
   assert.equal(await phone.locator("article").count(), 1);
+  await expand.tap();
+  await phone.locator("[data-category=cinema]").tap();
+  await closeFilters();
+  assert.equal(await phone.locator("#applied").innerText(), "映画・夜");
+  await checkListNotice();
   await phone.close();
   await checkCompactSchedule(browser, serve, errors);
   await checkLongList(browser, serve, errors);

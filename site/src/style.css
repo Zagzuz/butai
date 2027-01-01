@@ -400,13 +400,20 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   #browse { margin-left: auto; font-size: var(--ui); }
   #browse[hidden] + #theme { margin-left: auto; }
   header { gap: 6px; }
-  #tools > nav, #tools > #filters, .summary details { display: none; }
+  #tools > nav, #tools > #filters, body[data-view=map] .summary details { display: none; }
   .summary { flex-wrap: nowrap; color: var(--ink); }
-  .summary time { color: var(--muted); }
+  .summary time { color: var(--muted); word-break: keep-all; line-height: 1.4; }
+  .summary summary { text-wrap: balance; line-height: 1.4; }
+  .summary:has(details[open]) { flex-wrap: wrap; }
+  /* Keep freshness and coverage together below the active list filters. */
+  body[data-view=list] .summary:has(#applied:not(:empty) ~ details:not([hidden], [open])) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .summary details { grid-column: 2 / -1; }
   #expand { font-size: var(--ui); gap: 6px; }
   #expand, #clear { flex: none; }
-  #applied { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #applied:not(:empty) ~ time { display: none; }
+  #applied { flex: 1 1 4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #applied:empty { display: none; }
   dialog:has(#filters) {
     width: min(100%, 480px); max-width: 100%; max-height: 95dvh;
     margin: auto auto 0; padding: 16px var(--pad) max(16px, env(safe-area-inset-bottom));
@@ -504,6 +511,12 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
 @media (width < 420px), (900px <= width < 1080px) {
   .genres, #category { gap: 4px; }
   #category button { padding-inline: 4px; }
+}
+@media (width < 420px) {
+  #expand:has(+ #applied:not(:empty)), body[data-view=list] .summary:has(details:not([hidden])) #expand {
+    font-size: var(--meta); gap: 4px;
+  }
+  body[data-view=list] .summary:has(details:not([hidden])) #expand .icon { display: none; }
 }
 @media (width < 350px) {
   #category button { padding-inline: 1px; }
