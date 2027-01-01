@@ -145,8 +145,8 @@ dialog { width: min(440px, 92%); background: var(--surface); border: none; color
 dialog::backdrop { background: var(--backdrop); }
 dialog fieldset { min-width: 0; margin-inline: 0; border: none; padding: 0; }
 dialog legend { font-weight: 700; padding: 0; }
-dialog label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
-dialog input { min-width: 0; min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+dialog fieldset label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+dialog fieldset input { min-width: 0; min-height: 0; width: 18px; height: 18px; accent-color: var(--accent); }
 dialog h2 { font: 700 1.375rem/1.5 var(--font-serif); }
 dialog > * + *, dialog .outline { margin-top: 12px; }
 dialog > button { display: flex; margin-left: auto; }
@@ -172,7 +172,7 @@ main { display: grid; flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / 10
   display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
   border-bottom: 1px solid var(--line); padding-inline: var(--pad);
 }
-#venues, #expand {
+#venues {
   min-height: 48px; border-radius: 0; color: var(--muted);
   border-bottom: 2px solid transparent; gap: 8px;
 }
@@ -189,7 +189,7 @@ main { display: grid; flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / 10
 }
 .bottom [aria-pressed=true] { color: var(--ink); border-color: var(--accent); }
 .bottom [aria-pressed=true] .icon { color: var(--accent); }
-body:not([data-view]) .bottom, .subtitle, #updated, #expand, .views.track, #legend { display: none; }
+body:not([data-view]) .bottom, .subtitle, #updated, .views.track, #legend { display: none; }
 
 #filters { display: grid; gap: 8px; padding: 8px var(--pad) 0; }
 .strip { position: relative; display: flex; overflow-x: auto; scrollbar-width: thin; }
@@ -246,8 +246,7 @@ body:not([data-view=timeline]) #period [aria-pressed=true], .dates .strip [aria-
 .summary, .actions { justify-content: space-between; }
 .summary time { line-height: 2; }
 .more { display: flex; margin: 20px auto 0; }
-#active button, .back { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-#applied { display: none; }
+#active button, #clear, .back { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .summary details { margin-left: auto; }
 .summary details[open] { width: 100%; }
 .summary details[open] p { font-size: 1rem; line-height: 1.75; margin-bottom: 8px; }
@@ -401,20 +400,54 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   #browse { margin-left: auto; font-size: var(--ui); }
   #browse[hidden] + #theme { margin-left: auto; }
   header { gap: 6px; }
-  body:not([data-view=map]) #tools > nav { display: none; }
+  #tools > nav, #tools > #filters, .summary details { display: none; }
+  .summary { flex-wrap: nowrap; color: var(--ink); }
+  .summary time { color: var(--muted); }
+  #expand { font-size: var(--ui); gap: 6px; }
+  #expand, #clear { flex: none; }
+  #applied { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #applied:not(:empty) ~ time { display: none; }
+  dialog:has(#filters) {
+    width: min(100%, 480px); max-width: 100%; max-height: 95dvh;
+    margin: auto auto 0; padding: 16px var(--pad) max(16px, env(safe-area-inset-bottom));
+  }
+  dialog[open]:has(#filters) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; font-size: var(--ui);
+  }
+  dialog:has(#filters) > * { margin: 0; }
+  dialog:has(#filters) h2, #period, .query, #category { grid-column: 1 / -1; }
+  #filters, .genres { display: contents; }
+  #period { flex-wrap: wrap; }
+  #period button { flex: 1 0 30%; }
+  .fields { flex-direction: column; }
+  .search { flex: auto; }
+  #erase { top: 0; bottom: auto; }
+  #tod button { flex: 1; }
+  #category button { flex: 1 0 auto; }
+  dialog:has(#filters) > button {
+    grid-column: 2; background: var(--accent); color: var(--on-accent); border: none;
+  }
+  .dates { margin-block: 4px 8px; }
+  /* Share the first line, but let the slot scroll away under the sticky date. */
+  .day-group { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .day-group > * { grid-column: 1 / -1; }
+  .day-group + .day-group { margin-top: 8px; }
+  .day {
+    display: grid; grid-template-columns: subgrid; grid-row: 1; min-height: 38px;
+    padding-block: 4px; font-size: 1.125rem;
+  }
+  .slot { padding-top: 4px; }
+  .day + .slot { grid-area: 1 / 3; align-self: center; z-index: 6; padding-block: 0; }
+  article { padding-block: 4px 0; gap: 8px; }
   body[data-view=map] main { grid-template-rows: auto minmax(0, 1fr); }
   body[data-view=map] .panel { max-height: 45dvh; }
   body[data-view=map] .atlas { grid-row: 2; }
-  body[data-view=map] #expand { display: inline-flex; }
-  body[data-view=map] #tools > nav { justify-content: space-between; }
-  body[data-view=map] #filters { padding-bottom: 8px; }
-  body[data-view=map] #tools:not(.expanded) :is(.query, #period) { display: none; }
-  body[data-view=map] #tools:not(.expanded) #applied:not(:empty) {
-    display: block; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
   .strip { scrollbar-width: none; }
   .dates .outline { display: none; }
   .venue button { max-width: 100%; text-wrap: balance; }
+}
+@media (width < 900px) and (height < 660px) {
+  .listing { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 }
 @media (width < 386px) {
   :root[data-theme="dark"] #map .maplibregl-ctrl-attrib { letter-spacing: -.02em; }
@@ -431,6 +464,8 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
 @media (width < 360px) {
   :root { --pad: 12px; }
   article { --tile: 56px; }
+  .headline { gap: 4px; }
+  .when .time { font-size: 1rem; }
   h1 { font-size: 1.375rem; }
   h1 svg { width: 24px; }
   .fields, #tod { gap: 4px; }

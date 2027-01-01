@@ -203,11 +203,14 @@ try {
   await phone.clock.setFixedTime(new Date("2032-01-02T05:00:00Z"));
   await phone.goto("http://localhost/preview/index.html");
   const touchNight = phone.locator("[data-tod=night]");
-  await touchNight.waitFor();
+  const expand = phone.locator("#expand");
+  const closeFilters = () => phone.getByRole("button", { name: "閉じる" }).tap();
+  await expand.waitFor();
+  assert.ok(await touchNight.isHidden());
   assert.equal(await phone.locator(".summary time").innerText(), "14:00更新");
   assert.ok(await phone.locator("#updated").isHidden());
   assert.ok(await phone.locator("#tools nav").isHidden());
-  assert.ok(await phone.locator("#category").evaluate(row => row.scrollWidth <= row.clientWidth));
+  assert.ok(await phone.locator(".banner").isVisible());
   await phone.locator("#browse").tap();
   assert.equal(await phone.locator(".place").count(), 6);
   await phone.locator(".back").tap();
@@ -221,6 +224,12 @@ try {
   await phone.keyboard.press("Escape");
   assert.ok(await phone.locator(".atlas").isHidden());
   assert.equal(await phone.locator(".pin").count(), 0);
+  const restingRow = await phone.locator("article").first().boundingBox();
+  await expand.tap();
+  await touchNight.waitFor();
+  assert.equal(await phone.locator("dialog[open]").count(), 1);
+  assert.ok(await phone.locator("#category").evaluate(row => row.scrollWidth <= row.clientWidth));
+  assert.deepEqual(await phone.locator("article").first().boundingBox(), restingRow);
   const session = await phone.context().newCDPSession(phone);
   for (const chip of await phone.locator("#tod button").all()) {
     const box = await chip.boundingBox();
@@ -238,10 +247,43 @@ try {
   await touchNight.tap();
   assert.equal(await touchNight.getAttribute("aria-pressed"), "true");
   await phone.locator("#active button").tap();
+  await closeFilters();
+  assert.deepEqual(await phone.locator("article").first().boundingBox(), restingRow);
   await phone.locator(".bottom [data-view=timeline]").tap();
   const grid = phone.locator(".timeline");
   await grid.waitFor();
   assert.ok(await phone.locator("#tools nav").isHidden());
+  assert.ok(await phone.locator(".banner").isVisible());
+  const restingGrid = await grid.boundingBox();
+  await expand.press("Enter");
+  await touchNight.focus();
+  await checkHint(phone);
+  assert.equal(await phone.locator("#hint").innerText(), "夜 18:00〜");
+  await phone.keyboard.press("Escape");
+  assert.ok(await phone.locator("#hint").isHidden());
+  assert.ok(await phone.locator("dialog[open]").isVisible());
+  await phone.keyboard.press("Escape");
+  assert.ok(await expand.evaluate(el => document.activeElement === el));
+  assert.deepEqual(await grid.boundingBox(), restingGrid);
+  await expand.tap();
+  await phone.locator("[data-period=today]").tap();
+  await phone.locator("[data-category=yose]").tap();
+  await touchNight.tap();
+  await phone.getByRole("searchbox").fill("script");
+  await closeFilters();
+  await phone.waitForURL(url => url.searchParams.get("q") === "script");
+  assert.deepEqual(Object.fromEntries(new URL(phone.url()).searchParams),
+    { view: "timeline", date: "today", cat: "yose", tod: "night", q: "script" });
+  await phone.reload();
+  await grid.waitFor();
+  assert.equal(await phone.locator("#applied").textContent(), "今日・寄席・夜・script");
+  assert.equal(await phone.locator(".block").count(), 1);
+  await phone.locator("#about").tap();
+  assert.match(await phone.locator("dialog").innerText(), /最終更新 2032-01-02 14:00.*情報が不完全な場合があります/s);
+  await phone.keyboard.press("Escape");
+  await phone.locator("#clear").tap();
+  assert.equal(new URL(phone.url()).search, "?view=timeline");
+  assert.deepEqual(await grid.boundingBox(), restingGrid);
   await phone.locator("#browse").tap();
   assert.equal(await phone.locator(".place").count(), 6);
   await phone.locator(".back").tap();
@@ -296,12 +338,15 @@ try {
   const restored = await cluster.boundingBox();
   // MapLibre rounds fractional marker positions at the end of a redraw.
   assert.ok(Math.abs(restored.x - camera.x) < 1 && Math.abs(restored.y - camera.y) < 1);
-  await phone.locator("#expand").tap();
+  assert.ok(await phone.locator(".banner").isVisible());
+  await expand.tap();
   await touchNight.tap();
+  await closeFilters();
   assert.equal(await phone.locator(".pin").count(), 1);
   await phone.locator(".bottom [data-view=list]").tap();
   assert.equal(await phone.locator("article").count(), 1);
   await phone.close();
+  await checkCompactSchedule(browser, serve, errors);
   await checkLongList(browser, serve, errors);
   await checkTileInk(browser, serve, errors);
   await checkPosters(browser, serve, errors);
@@ -359,7 +404,7 @@ try {
   await page.reload();
   await view("map");
   await $("#map-error").waitFor();
-  await $("#venues").click();
+  await $("#browse").click();
   assert.equal(await $(".place").count(), 6);
   await page.route("**/schedule.json", route => route.fulfill({ status: 404 }));
   await page.reload();
@@ -379,6 +424,57 @@ async function fixturePage(browser, serve, errors) {
   const data = await page.evaluate(async () => (await fetch("./schedule.json")).json());
   await page.route("**/schedule.json", route => route.fulfill({ json: data }));
   return { page, data };
+}
+
+async function checkCompactSchedule(browser, serve, errors) {
+  const { page, data } = await fixturePage(browser, serve, errors);
+  for (const venue of data.venues) {
+    if (venue.status === "stale") venue.status = "fresh";
+  }
+  // Two dates and three programme sections, including a long title.
+  data.events = ["19:10", "21:00", "09:05", "09:10"].map((time, i) => ({
+    ...data.events[2], time, date: i < 2 ? "2032-01-02" : "2032-01-03",
+    title: "新春特別公演".repeat(i ? 1 : 5), performers: [], program: [],
+  }));
+  const view = name => page.locator(".bottom [data-view=" + name + "]").click();
+  async function visibleRows(selector) {
+    return page.locator(selector).evaluateAll(rows => {
+      const bottom = document.querySelector(".bottom").getBoundingClientRect().top;
+      return rows.filter(row => {
+        const box = row.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= bottom;
+      }).length;
+    });
+  }
+  for (const [width, height] of [[320, 568], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto("http://localhost/preview/index.html?view=list");
+      const first = page.locator(".listing").first();
+      await first.waitFor();
+      assert.ok((await first.boundingBox()).y <= 180);
+      assert.ok(await visibleRows("article") >= 4);
+      await first.click();
+      assert.equal(await page.locator("dialog h2").innerText(), data.events[0].title);
+      await page.keyboard.press("Escape");
+      await view("timeline");
+      assert.ok((await page.locator(".timeline").boundingBox()).y <= 253);
+      assert.ok(await visibleRows(".lane") >= 3);
+      await page.locator("[data-day='2032-01-03']").click();
+      assert.equal(new URL(page.url()).searchParams.get("date"), "2032-01-03");
+      await page.locator("#expand").click();
+      assert.equal(await page.locator("dialog input[type=date]").inputValue(), "2032-01-03");
+      assert.ok(await page.locator("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.locator("#expand").click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator("#tools #filters").waitFor();
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.equal(await page.locator("#period [aria-pressed=true]").innerText(), "2032-01-03");
+  await page.close();
 }
 
 async function checkLongList(browser, serve, errors) {

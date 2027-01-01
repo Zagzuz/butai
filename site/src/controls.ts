@@ -2,7 +2,7 @@ import {
   buckets, categories, isDate, labels, periods, range, views,
   type Bucket, type Category, type Schedule, type State, type View,
 } from "./schedule";
-import { button, element, icon, tag } from "./ui";
+import { button, element, icon, openDialog, tag } from "./ui";
 
 export const get = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
@@ -16,7 +16,12 @@ function timeChips(toggle: (key: Bucket) => void) {
     hint.hidden = true;
   }
   document.addEventListener("pointerdown", () => { hide(); held = undefined; }, true);
-  document.addEventListener("keydown", e => { if (e.key === "Escape") hide(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !hint.hidden) {
+      e.preventDefault();
+      hide();
+    }
+  });
   get("#results").addEventListener("scroll", hide);
   for (const key of buckets) {
     const text = range(key);
@@ -58,7 +63,7 @@ function timeChips(toggle: (key: Bucket) => void) {
 }
 
 export function controls(data: Schedule, change: (patch: Partial<State>) => void,
-    switchView: (view: View) => void, clear: () => void) {
+    switchView: (view: View) => void, clear: () => void, desktop: MediaQueryList) {
   for (const group of document.querySelectorAll(".views")) {
     for (const key of Object.keys(views) as View[]) {
       const node = button(views[key], () => switchView(key));
@@ -124,10 +129,31 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     category.append(node);
     get("#legend").append(tag(key));
   }
-  get("#active button").onclick = clear;
+  const clearFilters = get<HTMLButtonElement>("#active button");
+  clearFilters.onclick = clear;
+  const reset = get("#clear");
+  reset.onclick = clear;
   const expand = get("#expand");
+  expand.prepend(icon("search"));
+  const filters = get("#filters");
+  const summary = get(".summary");
+  const fields = get(".fields");
+  const tod = get("#tod");
   expand.onclick = () => {
-    expand.ariaExpanded = String(get("#tools").classList.toggle("expanded"));
+    // In the sheet, tab through search before the chips and their hint.
+    fields.append(tod);
+    const sheet = openDialog("検索・絞り込み", filters);
+    const close = () => sheet.close();
+    desktop.addEventListener("change", close);
+    window.addEventListener("popstate", close);
+    sheet.addEventListener("close", () => {
+      desktop.removeEventListener("change", close);
+      window.removeEventListener("popstate", close);
+      fields.prepend(tod);
+      summary.before(filters);
+      get("#hint").hidden = true;
+      if (search.value !== state.q) change({ q: search.value });
+    });
   };
 
   return (next: State, directory: boolean) => {
@@ -140,13 +166,14 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     clearTimeout(timer);
     if (search.value !== state.q) search.value = state.q;
     erase.hidden = !search.value;
-    const filters = [
+    const applied = [
       date === "all" ? "" : custom ? date : periods[date],
+      state.cat ? categories[state.cat] : "",
       ...state.tod.map(b => labels[b]), state.q,
     ].filter(Boolean);
-    get<HTMLButtonElement>("#active button").disabled = !filters.length && !state.cat;
-    get("#applied").textContent = filters.join(" ・ ");
-    get("#browse").hidden = directory || state.view === "map";
+    reset.hidden = clearFilters.disabled = !applied.length;
+    get("#applied").textContent = applied.join("・");
+    get("#browse").hidden = directory;
     get("#venues").ariaPressed = String(directory);
     for (const node of document.querySelectorAll<HTMLButtonElement>("button[data-view]"))
       node.ariaPressed = String(node.dataset.view === state.view);

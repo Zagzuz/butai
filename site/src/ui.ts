@@ -108,4 +108,5 @@ export function openDialog(title: string, ...nodes: Element[]) {
     dialog.focus({ preventScroll: true });
     dialog.scrollTop = 0;
   }
+  return dialog;
 }

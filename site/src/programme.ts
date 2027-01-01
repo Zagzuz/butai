@@ -6,7 +6,7 @@ import {
   button, element, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag,
 } from "./ui";
 
-const explanation = "掲載内容は一部の会場で不完全な場合があります。お出かけ前に各会場の公式情報をご確認ください。";
+const explanation = "一部の会場では情報が不完全な場合があります。お出かけ前に各会場の公式情報をご確認ください。";
 
 function correction() {
   const link = element("a", "掲載内容の修正・削除を依頼", "correction");

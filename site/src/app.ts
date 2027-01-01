@@ -52,6 +52,7 @@ function start(data: Schedule) {
   const notice = disclosure();
   get(".summary").append(notice);
   const failed = data.venues.filter(v => v.status === "stale");
+  if (failed.length) get("#tools").append(staleBanner(failed));
   let saved: string | null = null;
   try { saved = localStorage.getItem("butai-view"); } catch { /* Storage is optional. */ }
   let state = parseState(location.search, saved);
@@ -65,7 +66,7 @@ function start(data: Schedule) {
   let board: ReturnType<typeof timeline> | undefined;
   let rendered = "";
   let previous: Show[] = [];
-  const ui = controls(data, change, view => navigate(view), clear);
+  const ui = controls(data, change, view => navigate(view), clear, desktop);
   const search = get<HTMLInputElement>("input[type=search]");
   get("#tools").hidden = false;
   results.ariaBusy = "false";
@@ -131,8 +132,8 @@ function start(data: Schedule) {
   }
   function clear() {
     change({ date: "all", cat: undefined, tod: [], q: "" });
-    get<HTMLButtonElement>("[data-period=all]").focus();
-    if (document.activeElement === document.body) get("#expand").focus();
+    const target = desktop.matches || get("#filters").closest("dialog") ? "[data-period=all]" : "#expand";
+    get(target).focus();
   }
   function browse() { navigate("list", { directory: true }); }
   function select(v: Venue) { navigate("list", { venue: v.id }); }
@@ -212,7 +213,6 @@ function start(data: Schedule) {
 
     if (state.date === "tonight")
       content.append(element("p", "本日" + range("night").description + "（日本時間）", "helper"));
-    if (failed.length) content.append(staleBanner(failed));
     if (panel.directory) {
       const city = nearby[0]?.city;
       const area = panel.nearby && city && nearby.every(v => v.city === city) ? city + "の会場" : "会場一覧";

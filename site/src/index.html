@@ -49,8 +49,6 @@
           <nav aria-label="表示切り替え">
             <div class="views track"></div>
             <button id="venues">会場一覧</button>
-            <span id="applied"></span>
-            <button id="expand" aria-controls="filters" aria-expanded="false">絞り込み</button>
           </nav>
           <div id="filters">
             <div id="period" class="track strip" role="group" aria-label="日程（日本時間）"></div>
@@ -71,6 +69,9 @@
             </div>
           </div>
           <div class="summary">
+            <button id="expand" class="mobile" aria-haspopup="dialog" aria-describedby="applied">検索・絞り込み</button>
+            <span id="applied" class="mobile"></span>
+            <button id="clear" class="mobile" hidden>条件解除</button>
             <time class="mobile"></time>
           </div>
         </div>
