@@ -321,21 +321,12 @@ try {
   assert.ok(hour >= 72);
   assert.equal((await firstBlock.boundingBox()).width, hour);
   assert.match(await firstBlock.getAttribute("aria-label"), /13:30 新春特別公演の昼席 第一ホール/);
-  assert.ok(await firstBlock.locator("span").evaluate(title => {
-    const range = document.createRange();
-    range.setStart(title.firstChild, 0);
-    range.setEnd(title.firstChild, 6);
-    const box = title.getBoundingClientRect();
-    return [...range.getClientRects()].every(r => r.right <= box.right && r.bottom <= box.bottom);
-  }), "the first six characters fit inside the title");
+  assert.ok(await firstBlock.locator("span").evaluateAll(textFits, 6), "the first six characters fit inside the title");
   const comedy = phone.locator(".lane.comedy .venue");
   assert.ok(await comedy.locator(".partial").isVisible());
-  assert.ok(await comedy.locator("button").evaluate(button => {
-    const range = document.createRange();
-    range.selectNodeContents(button);
-    const lines = [...range.getClientRects()].filter(rect => rect.width); // Ignore <wbr>.
-    return lines.length <= 2 && lines.at(-1).width >= 2 * parseFloat(getComputedStyle(button).fontSize);
-  }), "the venue name fits within two lines without an orphan");
+  // A <wbr> splits range rectangles even on one line. If the name wraps,
+  // require the whole three-character suffix on the second line.
+  await checkWrapping(comedy.locator("button"), ["市民館第二|ホール"], 2);
   const label = phone.locator(".lane .venue").first();
   const left = (await label.boundingBox()).x;
   assert.ok(await grid.evaluate(el => el.scrollWidth > el.clientWidth));
@@ -480,7 +471,19 @@ async function checkDaySwipes(browser, serve, errors) {
   }
   data.events.push({ ...show, date: last });
   const session = await page.context().newCDPSession(page);
-  const touch = (type, ...touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  async function touch(type, ...touchPoints) {
+    const finish = type === "touchEnd" || type === "touchCancel";
+    if (finish) {
+      // CDP can acknowledge release before passive listeners run. Wait for
+      // this event to bubble past the grid, even when the day won't change.
+      await page.evaluate(name => {
+        window.touchFinished = false;
+        window.addEventListener(name, () => { window.touchFinished = true; }, { once: true, passive: true });
+      }, type.toLowerCase());
+    }
+    await session.send("Input.dispatchTouchEvent", { type, touchPoints });
+    if (finish) await page.waitForFunction(() => window.touchFinished);
+  }
   // Chrome 159 can replay a fourth move during the next CDP gesture, even
   // across navigation. Report invalid input separately from a missing hint.
   await page.addInitScript(() => {
@@ -664,6 +667,24 @@ async function checkCompactSchedule(browser, serve, errors) {
   await page.close();
 }
 
+// Noto CJK's font bounds can exceed the CSS line height, inflating both
+// scrollHeight and range rectangles. Require each occupied line to fit.
+function textFits(nodes, prefixLength) {
+  return nodes.length > 0 && nodes.every(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    if (prefixLength) range.setEnd(node.firstChild, prefixLength);
+    const box = node.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(node).lineHeight);
+    const fragments = [...range.getClientRects()].filter(r => r.width);
+    return fragments.length > 0 && fragments.every(r => {
+      const line = Math.floor((r.top + r.height / 2 - box.top) / lineHeight);
+      return r.left >= box.left && r.right <= box.right && line >= 0 &&
+        (line + 1) * lineHeight <= Math.ceil(box.height);
+    });
+  });
+}
+
 // Measure visual lines across text nodes, including breaks the browser adds
 // without a <wbr>. Ignore collapsed spaces and minor font baseline differences.
 async function checkWrapping(labels, patterns, maxLines = Infinity) {
@@ -731,7 +752,7 @@ async function checkTicketText(browser, serve, errors) {
     assert.deepEqual(await venues.allTextContents(), names);
     await checkWrapping(venues, venuePatterns);
     await checkWrapping(listings.filter({ hasNotText: "AB12" }), titlePatterns);
-    assert.ok(await listings.evaluateAll(nodes => nodes.every(el => el.scrollHeight <= el.clientHeight)));
+    assert.ok(await listings.evaluateAll(textFits), "every line of each listing title fits");
     assert.ok(await page.locator(".when .time").evaluateAll(times => times.every(time =>
       time.offsetWidth <= time.parentElement.clientWidth)));
     await listings.last().click();
