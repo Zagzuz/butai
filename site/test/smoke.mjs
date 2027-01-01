@@ -756,7 +756,14 @@ async function checkCompactSchedule(browser, serve, errors) {
       const first = page.locator(".listing").first();
       await first.waitFor();
       const strip = await page.locator(".list-dates").boundingBox();
-      assert.equal(strip.height, 44);
+      assert.equal(strip.height, 40);
+      assert.ok(await page.locator(".list-dates button").evaluateAll(buttons =>
+        buttons.length === 4 && buttons.every(button => {
+          const rect = button.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          return rect.width >= 44 && rect.height >= 44 &&
+            [rect.top + 1, rect.bottom - 1].every(y => button.contains(document.elementFromPoint(x, y)));
+        })), "both arrows and both dates have full hit targets, including the transparent edge");
       assert.ok((await first.boundingBox()).y <= 180 + strip.height);
       // Keep the original four-ticket density for the same usable list height.
       if (height === 568) {

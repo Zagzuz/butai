@@ -521,6 +521,13 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   }
   .strip { scrollbar-width: none; }
   #tools .dates .outline { display: none; }
+  /* Keep 44px targets in a 40px row. Only the transparent lower edge
+     extends into the non-interactive date heading, away from the filters. */
+  .list-dates { z-index: 1; }
+  .list-dates > * { margin-bottom: -4px; }
+  .dates.list-dates button {
+    border-bottom: 4px solid transparent; background-clip: padding-box;
+  }
   .venue button { text-wrap: balance; }
 }
 @media (width < 386px) {
@@ -636,7 +643,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
 }
 @media (hover: hover) {
   article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover, #theme:hover,
-  .list-dates [data-day]:not([aria-current]):hover { background: var(--raised); }
+  .list-dates [data-day]:not([aria-current]):hover { background-color: var(--raised); }
   a:hover, .venue-link:hover, .name:hover, .back:hover, summary:hover, #about:hover { color: var(--accent); }
   dialog .links a:hover { text-decoration-thickness: 2px; color: var(--on-accent); }
   .block:hover { outline: 2px solid var(--color); outline-offset: -2px; }
