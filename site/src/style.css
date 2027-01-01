@@ -199,8 +199,8 @@ dialog:has(> .venue-tile) h2 { border-top: 2px dashed var(--control); padding-to
   }
   dialog:has(> img.venue-tile) > button { grid-column: 2; }
 }
-main { display: grid; flex: 1; min-height: 0; grid-template: auto minmax(0, 1fr) / 100%; }
-#results, .atlas { grid-area: 2 / 1; }
+main { display: grid; flex: 1; min-height: 0; grid-template: auto auto minmax(0, 1fr) / 100%; }
+#results, .atlas { grid-area: 3 / 1; }
 #results { overflow: auto; isolation: isolate; scroll-padding-top: 64px; }
 #tools, nav { font-size: var(--ui); }
 #tools { grid-column: 1 / -1; max-height: 45dvh; overflow: auto; scrollbar-width: thin; }
@@ -248,11 +248,11 @@ dialog:has(#filters) > button {
   border-color: var(--accent); background: var(--subtle);
 }
 #tod button[aria-pressed=true] { color: var(--accent); border-color: currentColor; }
-#venues[aria-pressed=true], .views button[aria-pressed=true], .dates button[aria-pressed=true],
+#venues[aria-pressed=true], .views button[aria-pressed=true], .dates button:is([aria-pressed=true], [aria-current=true]),
 body:not([data-view=timeline]) #period button[aria-pressed=true] {
   color: var(--on-accent); background: var(--accent); border-color: transparent;
 }
-:is(.views, .dates, #period) button[aria-pressed=true]:focus-visible { outline-color: currentColor; }
+:is(.views, .dates, #period) button:is([aria-pressed=true], [aria-current=true]):focus-visible { outline-color: currentColor; }
 #filters > *, .search, .search input { min-width: 0; }
 .fields, .search { position: relative; }
 .fields { flex-direction: column; }
@@ -385,9 +385,17 @@ body[data-view=timeline] #content { flex: 1 0 auto; }
 body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
 .dates { display: flex; gap: 8px; margin: 4px var(--pad) 8px; }
 .dates .strip { gap: 8px; }
-.dates [aria-pressed=true] span { color: inherit; }
+.dates :is([aria-pressed=true], [aria-current=true]) span { color: inherit; }
 .dates .outline { padding: 0; border: none; }
 .dates .icon { width: 1.25rem; height: 1.25rem; }
+.dates.list-dates { grid-row: 2; margin: 0; gap: 0; }
+.list-dates .strip { flex: 1; gap: 4px; }
+.list-dates > button { flex: none; outline-offset: -3px; }
+/* Leave room to align a short final day above the 44px footer link and its padding. */
+.list-dates + #results { container-type: size; }
+.list-dates + #results .day-group + .day-group:has(+ footer) {
+  min-height: calc(100cqh - 44px - 2 * 24px); align-content: start;
+}
 .day-viewport { flex: 1 0 0; min-height: 224px; position: relative; overflow: clip; }
 .day-track, .timeline { position: absolute; inset: 0; }
 .timeline {
@@ -512,7 +520,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
     color: var(--on-accent);
   }
   .strip { scrollbar-width: none; }
-  .dates .outline { display: none; }
+  #tools .dates .outline { display: none; }
   .venue button { text-wrap: balance; }
 }
 @media (width < 386px) {
@@ -582,9 +590,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   .venue, .group .tag { padding-inline: 16px; }
   .venue { flex-flow: row wrap; align-items: center; justify-content: start; gap: 4px; }
   .venue button { font-size: .9375rem; }
-}
-@media (width >= 1280px) {
-  body[data-view=list] #content:has(.day-group) { max-width: 1520px; }
+  body[data-view=list] #content:has(.day-group) { max-width: none; }
   body[data-view=list] .day-group {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 20px; padding-inline: var(--pad);
@@ -618,7 +624,8 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   article .venue-tile { grid-area: 1 / 2; }
 }
 @media (hover: hover) {
-  article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover, #theme:hover { background: var(--raised); }
+  article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover, #theme:hover,
+  .list-dates [data-day]:not([aria-current]):hover { background: var(--raised); }
   a:hover, .venue-link:hover, .name:hover, .back:hover, summary:hover, #about:hover { color: var(--accent); }
   dialog .links a:hover { text-decoration-thickness: 2px; color: var(--on-accent); }
   .block:hover { outline: 2px solid var(--color); outline-offset: -2px; }
@@ -629,6 +636,6 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
 }
 @media (forced-colors: active) {
   .venue-tile { forced-color-adjust: none; --color: CanvasText; --tint: Canvas; }
-  button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+  button[aria-pressed=true], button[aria-current=true] { outline: 2px solid Highlight; outline-offset: -2px; }
   .badge, .pin .face, .block { border: 1px solid ButtonText; }
 }

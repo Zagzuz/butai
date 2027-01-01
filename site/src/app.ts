@@ -1,4 +1,5 @@
 import { controls, get } from "./controls";
+import { listDates } from "./dates";
 import { timelineDate } from "./layout";
 import { createMap } from "./map";
 import { about, disclosure, empty, footer, place, programme, staleBanner } from "./programme";
@@ -34,7 +35,8 @@ interface Panel {
 
 function position() {
   const grid = content.querySelector(".timeline");
-  const scope = ["header", "#tools", "#results", ".atlas", ".bottom"].find(s => document.activeElement?.closest(s));
+  const scope = ["header", "#tools", ".list-dates", "#results", ".atlas", ".bottom"]
+    .find(s => document.activeElement?.closest(s));
   return {
     top: results.scrollTop, x: grid?.scrollLeft, y: grid?.scrollTop,
     scope: scope ?? ".bottom",
@@ -65,6 +67,7 @@ function start(data: Schedule) {
   let mapCategory: State["cat"];
   let highlight: Venue | undefined;
   let board: ReturnType<typeof timeline> | undefined;
+  let removeListDates: (() => void) | undefined;
   let rendered = "";
   let previous: Show[] = [];
   const ui = controls(data, change, view => navigate(view), clear, desktop);
@@ -117,7 +120,7 @@ function start(data: Schedule) {
       board.grid.scrollLeft = pos.x;
       board.grid.scrollTop = pos.y;
     }
-    const target = get(pos.scope).querySelectorAll<HTMLElement>("button, input, a, summary")[pos.focus];
+    const target = get(pos.scope)?.querySelectorAll<HTMLElement>("button, input, a, summary")[pos.focus];
     target?.focus({ preventScroll: true });
   };
   function change(patch: Partial<State>, landing?: Landing) {
@@ -193,6 +196,8 @@ function start(data: Schedule) {
     previous = visible;
     rendered = today;
     board = undefined;
+    removeListDates?.();
+    removeListDates = undefined;
     document.body.dataset.view = state.view;
     ui(state, !!panel.directory);
     compact.textContent = (stamp.startsWith(today) ? "" : stamp.slice(5, 10).replace("-", "/") + " ") +
@@ -256,8 +261,11 @@ function start(data: Schedule) {
         const chip = tools.querySelector<HTMLElement>(".dates [aria-pressed=true]");
         if (chip) chip.parentElement!.scrollLeft = chip.offsetLeft - chip.parentElement!.clientWidth / 3;
       } else {
-        content.append(programme(visible, byId, today, selected ? undefined : select,
-          panel.expanded ? undefined : () => { panel.expanded = true; replace(); }));
+        const bill = programme(visible, byId, today, selected ? undefined : select,
+          panel.expanded ? undefined : () => { panel.expanded = true; replace(); });
+        content.append(bill.list);
+        if (state.view === "list" && !selected && bill.dates.length)
+          removeListDates = listDates(results, bill.dates, today, bill.reveal);
       }
     }
     if (!isTimeline) content.append(footer());

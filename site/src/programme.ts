@@ -1,3 +1,4 @@
+import { weekday } from "./dates";
 import {
   safeUrl, shiftDate, slot, slots, timeLabel, type Show, type Venue,
 } from "./schedule";
@@ -196,12 +197,6 @@ export function showDetail(show: Show, v: Venue, select?: () => void) {
   openDialog(show.title, eventTile(v, show, 160), body);
 }
 
-export function weekday(date: string, full = false) {
-  const day = new Date(date).getUTCDay();
-  return element("span", "日月火水木金土"[day] + (full ? "曜日" : ""),
-    day === 0 ? "sun" : day === 6 ? "sat" : "");
-}
-
 function dayHeading(date: string, today: string) {
   const heading = element("h2", "", "day");
   heading.id = "day-" + date;
@@ -256,16 +251,22 @@ export function programme(events: Show[], byId: Map<string, Venue>, today: strin
   const groups = [...days];
   const initial = expand ? 7 : groups.length;
   list.append(...groups.slice(0, initial).map(renderDay));
-  if (expand && groups.length > initial) {
-    const more = button("残りの日程を表示", () => {
-      const rest = groups.slice(initial).map(renderDay);
-      more.replaceWith(...rest);
-      expand();
-      const heading = rest[0]!.querySelector("h2")!;
+  let more: HTMLButtonElement | undefined;
+  function reveal() {
+    if (!more) return;
+    const rest = groups.slice(initial).map(renderDay);
+    more.replaceWith(...rest);
+    more = undefined;
+    expand?.();
+    return rest[0]!.querySelector("h2")!;
+  }
+  if (groups.length > initial) {
+    more = button("残りの日程を表示", () => {
+      const heading = reveal()!;
       heading.tabIndex = -1;
       heading.focus();
     }, "more outline");
     list.append(more);
   }
-  return list;
+  return { list, dates: [...days.keys()], reveal };
 }

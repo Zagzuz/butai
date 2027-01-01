@@ -1,7 +1,8 @@
 import { axis, blockMinutes, layout } from "./layout";
-import { showDetail, venueButton, weekday } from "./programme";
+import { dayChip, dayStep } from "./dates";
+import { showDetail, venueButton } from "./programme";
 import { categories, minutes, shiftDate, timeLabel, type Category, type Show, type Venue } from "./schedule";
-import { button, element, icon, incomplete, linkOnly, official, stale, tag } from "./ui";
+import { button, element, incomplete, linkOnly, official, stale, tag } from "./ui";
 
 export type Landing = "start" | "end";
 type SelectDay = (day: string, landing?: Landing) => void;
@@ -41,20 +42,15 @@ function dateStrip({ dates, day: date, today, change }: Days, { previous, next }
   const nav = element("div", "", "dates");
   const strip = element("div", "", "strip");
   function step(direction: "previous" | "next", text: string, target?: string) {
-    const node = button("", () => { if (target) change(target); }, "outline");
-    node.append(icon(direction));
-    node.setAttribute("aria-label", text);
+    const node = dayStep(direction, text, () => { if (target) change(target); });
     node.disabled = !target;
     return node;
   }
   const tomorrow = shiftDate(today, 1);
   for (const day of dates) {
-    const d = new Date(day);
-    const chip = button((d.getUTCMonth() + 1) + "/" + d.getUTCDate() + " ", () => change(day));
-    chip.append(weekday(day));
+    const chip = dayChip(day, () => change(day));
     if (day === today || day === tomorrow) chip.append(day === today ? " 今日" : " 明日");
     chip.ariaPressed = String(day === date);
-    chip.dataset.day = day;
     strip.append(chip);
   }
   nav.append(step("previous", "前の開催日", previous), strip, step("next", "次の開催日", next));

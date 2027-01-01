@@ -754,8 +754,16 @@ async function checkCompactSchedule(browser, serve, errors) {
       await page.goto("http://localhost/preview/index.html?view=list");
       const first = page.locator(".listing").first();
       await first.waitFor();
-      assert.ok((await first.boundingBox()).y <= 180);
+      const strip = await page.locator(".list-dates").boundingBox();
+      assert.equal(strip.height, 44);
+      assert.ok((await first.boundingBox()).y <= 180 + strip.height);
+      // Keep the original four-ticket density for the same usable list height.
+      if (height === 568) {
+        assert.ok(await visibleRows("article") >= 3);
+        await page.setViewportSize({ width, height: height + strip.height });
+      }
       assert.ok(await visibleRows("article") >= 4);
+      await page.setViewportSize({ width, height });
       await first.click();
       assert.equal(await page.locator("dialog h2").innerText(), data.events[0].title);
       await page.keyboard.press("Escape");
@@ -790,8 +798,8 @@ async function checkCompactSchedule(browser, serve, errors) {
     assert.ok(await page.locator(".atlas").isHidden());
     const [a, b] = await page.locator("article").evaluateAll(rows =>
       rows.map(row => row.getBoundingClientRect().toJSON()));
-    if (width < 1280) assert.ok(a.x === b.x && a.bottom <= b.top);
-    else assert.ok(a.y === b.y && a.right < b.left);
+    assert.ok(a.y === b.y && a.right < b.left && b.right >= width - 48);
+    assert.equal(await page.locator(".list-dates button:disabled").count(), 2);
     await desktopView("timeline");
   }
   await page.close();
@@ -924,6 +932,44 @@ async function checkLongList(browser, serve, errors) {
   await page.goBack();
   await page.locator("#day-2032-01-09").waitFor();
   assert.ok(await more.isHidden());
+  // Filter out a whole day. Navigation must use the remaining dates, including
+  // ones beyond the initial seven, without applying a timeline date filter.
+  data.events[2].time = "17:59";
+  data.events.push({ ...data.events[0], date: "2032-01-12" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("http://localhost/preview/index.html?view=list&tod=night");
+  const dates = page.locator(".list-dates");
+  const previous = dates.getByRole("button", { name: "前日" });
+  const next = dates.getByRole("button", { name: "翌日" });
+  const chips = dates.locator("button[data-day]");
+  await more.waitFor();
+  assert.deepEqual(await chips.evaluateAll(nodes => nodes.map(n => n.dataset.day)),
+    ["02", "03", "05", "06", "07", "08", "09", "12"].map(day => "2032-01-" + day));
+  assert.equal(await dates.locator("[aria-current=true]").innerText(), "今日");
+  assert.ok(await previous.isDisabled());
+  async function atDay(day) {
+    await page.waitForFunction(day => {
+      const strip = document.querySelector(".list-dates");
+      const chip = strip.querySelector("[aria-current=true]");
+      const heading = document.querySelector("#day-" + day);
+      return chip.dataset.day === day && chip.offsetLeft >= chip.parentNode.scrollLeft &&
+        chip.offsetLeft + chip.offsetWidth <= chip.parentNode.scrollLeft + chip.parentNode.clientWidth + 1 &&
+        Math.abs(heading.parentNode.getBoundingClientRect().top - strip.getBoundingClientRect().bottom) <= 1;
+    }, day);
+  }
+  await chips.nth(1).click();
+  await atDay("2032-01-03");
+  await next.click();
+  await atDay("2032-01-05");
+  await previous.click();
+  await atDay("2032-01-03");
+  await chips.last().click();
+  await atDay("2032-01-12");
+  assert.ok(await more.isHidden() && await next.isDisabled());
+  assert.equal(new URL(page.url()).search, "?view=list&tod=night");
+  await page.locator("#results").evaluate(el => { el.scrollTop = 0; });
+  await atDay("2032-01-02");
+  assert.ok(await previous.isDisabled());
   await page.close();
 }
 
