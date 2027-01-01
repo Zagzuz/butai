@@ -1005,6 +1005,17 @@ async function checkTileInk(browser, serve, errors) {
 async function checkPosters(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors);
   const film = data.events.find(e => e.venue_id === "cinema");
+  // Make the incomplete-data notice the widest line in this detail.
+  data.venues.find(v => v.id === film.venue_id).coverage = "partial";
+  async function checkTextEdge() {
+    const gaps = await page.locator("dialog").evaluate(dialog => {
+      const edge = dialog.getBoundingClientRect().right - parseFloat(getComputedStyle(dialog).paddingRight);
+      const line = document.createRange();
+      line.selectNodeContents(dialog.querySelector("p.notice"));
+      return [line, dialog.querySelector(":scope > button")].map(el => edge - el.getBoundingClientRect().right);
+    });
+    assert.ok(gaps.every(gap => Math.abs(gap) <= 1), "detail text and close gaps: " + gaps);
+  }
   const base = "https://image.tmdb.org/t/p/";
   const remote = base + "w185/film.jpg";
   const large = base + "w342/film.jpg";
@@ -1062,6 +1073,7 @@ async function checkPosters(browser, serve, errors) {
         const dialog = await page.locator("dialog").boundingBox();
         const text = await page.locator("dialog > div").boundingBox();
         assert.ok(text.width <= 18 * 16 && dialog.width <= box.width + 20 + text.width + 48 + 1);
+        await checkTextEdge();
       }
       assert.ok(Math.abs(box.width * posterHeight / 342 - box.height) < 1, JSON.stringify(box));
       assert.ok(box.height > 0 && box.x >= 0 && box.y >= 0 &&
@@ -1082,6 +1094,7 @@ async function checkPosters(browser, serve, errors) {
   const fallback = page.locator("dialog svg.venue-tile");
   await fallback.waitFor();
   assert.equal((await fallback.boundingBox()).width, 160);
+  await checkTextEdge();
   assert.ok(requests.every(r => r.referer === undefined));
   await page.close();
 }

@@ -558,6 +558,13 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
     width: fit-content; max-width: 92%; grid-template-columns: auto fit-content(18rem);
   }
   dialog:has(> .venue-tile) > :is(h2, div) { min-width: 0; }
+  /* Keep the category and venue together. Let the source and any manual
+     credit take separate lines so they don't widen the text column. */
+  dialog .links {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start;
+  }
+  dialog .links > :nth-child(n + 3) { grid-column: 1 / -1; }
+  dialog .links a { justify-self: stretch; }
   header { min-height: 64px; gap: 16px; }
   h1 { font-size: 3.375rem; }
   .summary time, #browse, .bottom { display: none; }
