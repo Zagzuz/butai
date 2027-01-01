@@ -6,7 +6,7 @@ import {
   filterSchedule, isDate, parseState, range, stateUrl, timestamp,
   type Schedule, type Show, type State, type Venue, type View,
 } from "./schedule";
-import { dateStrip, timeline } from "./timeline";
+import { dateStrip, timeline, type Landing } from "./timeline";
 import { themeControls } from "./theme";
 import { button, element, linkOnly, official } from "./ui";
 
@@ -119,7 +119,7 @@ function start(data: Schedule) {
     const target = get(pos.scope).querySelectorAll<HTMLElement>("button, input, a, summary")[pos.focus];
     target?.focus({ preventScroll: true });
   };
-  function change(patch: Partial<State>) {
+  function change(patch: Partial<State>, landing?: Landing) {
     state = { ...state, q: search.value, ...patch };
     if ("cat" in patch) panel = { directory: panel.directory };
     highlight = undefined;
@@ -127,7 +127,7 @@ function start(data: Schedule) {
     listExpanded = false;
     panel.expanded = false;
     replace();
-    const count = render();
+    const count = render(false, landing);
     get("#status").textContent = "公演・上映 " + count + "件";
   }
   function clear() {
@@ -169,7 +169,7 @@ function start(data: Schedule) {
     }
   }
 
-  function render(tick = false) {
+  function render(tick = false, landing?: Landing) {
     const now = new Date();
     const local = timestamp(now);
     const today = local.slice(0, 10);
@@ -223,12 +223,14 @@ function start(data: Schedule) {
       for (const v of nearby) content.append(place(v, () => select(v)));
     } else {
       if (selected) content.append(place(selected));
-      if (isTimeline && dates.length) {
-        content.append(dateStrip(dates, day, today, date => {
+      if (isTimeline) {
+        board = timeline(venues, visible, day === today ? clock : undefined, select);
+        const strip = dateStrip(board, dates, day, today, (date, edge) => {
           if (!isDate(date)) return;
-          change({ date });
-          content.querySelector<HTMLElement>("[aria-pressed=true]")?.focus({ preventScroll: true });
-        }));
+          change({ date }, edge);
+          if (!edge) content.querySelector<HTMLElement>(".dates [aria-pressed=true]")?.focus({ preventScroll: true });
+        });
+        if (strip) content.append(strip);
       }
       if (!visible.length) {
         if (selected && linkOnly(selected)) {
@@ -244,10 +246,9 @@ function start(data: Schedule) {
           content.append(empty("条件に合う予定はありません", "別の日程やジャンルをお試しください。", ...actions));
         }
       }
-      if (isTimeline) {
-        board = timeline(venues, visible, day === today ? clock : undefined, select);
+      if (board) {
         content.append(board.grid);
-        board.initialScroll();
+        board.initialScroll(landing);
         const chip = content.querySelector<HTMLElement>(".dates [aria-pressed=true]");
         if (chip) chip.parentElement!.scrollLeft = chip.offsetLeft - chip.parentElement!.clientWidth / 3;
       } else {

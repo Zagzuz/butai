@@ -325,6 +325,12 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
 }
 .axis, .lane { display: flex; border-bottom: 1px solid var(--line); }
 .axis { background: var(--bg); border-block: 1px solid var(--ink); position: sticky; top: 0; z-index: 5; align-items: stretch; }
+.day-pull {
+  position: absolute; inset-block: 0; left: 0; z-index: 4; width: var(--venue);
+  display: grid; place-items: center; pointer-events: none;
+  background: var(--ink); color: var(--bg); font-weight: 700;
+}
+.day-pull.next { left: auto; right: 0; width: var(--hour); }
 .tick { width: var(--hour); padding: 8px 4px; border-left: 1px solid var(--line); }
 .tick:nth-child(odd) { color: transparent; }
 .venue {

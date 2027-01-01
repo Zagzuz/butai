@@ -3,7 +3,16 @@ import { showDetail, weekday } from "./programme";
 import { categories, minutes, shiftDate, timeLabel, type Category, type Show, type Venue } from "./schedule";
 import { button, element, incomplete, linkOnly, official, stale, tag } from "./ui";
 
-export function dateStrip(dates: string[], date: string, today: string, change: (day: string) => void) {
+export type Landing = "start" | "end";
+type SelectDay = (day: string, landing?: Landing) => void;
+
+export function dateStrip(board: ReturnType<typeof timeline>, dates: string[], date: string, today: string,
+    change: SelectDay) {
+  const previous = dates.filter(d => d < date).at(-1);
+  const next = dates.find(d => d > date);
+  daySwipes(board, change, { previous, next, listed: dates.includes(date) });
+  if (!dates.length) return;
+
   const nav = element("div", "", "dates");
   const strip = element("div", "", "strip");
   function step(label: string, text: string, target?: string) {
@@ -22,9 +31,62 @@ export function dateStrip(dates: string[], date: string, today: string, change: 
     chip.dataset.day = day;
     strip.append(chip);
   }
-  nav.append(step("‹", "前の開催日", dates.filter(d => d < date).at(-1)), strip,
-    step("›", "次の開催日", dates.find(d => d > date)));
+  nav.append(step("‹", "前の開催日", previous), strip, step("›", "次の開催日", next));
   return nav;
+}
+
+function daySwipes({ grid, header }: ReturnType<typeof timeline>, change: SelectDay,
+    { previous, next, listed }: { previous?: string; next?: string; listed: boolean }) {
+  const threshold = 60;
+  const hint = element("span", "", "day-pull");
+  hint.hidden = true;
+  header.append(hint);
+
+  // Only touchstart can arm a pull. Native scrolling and momentum may reach
+  // an edge later, but neither can turn that same drag into a day change.
+  let pull: { x: number; y: number; forward: boolean } | undefined;
+  function cancel() {
+    pull = undefined;
+    hint.hidden = true;
+  }
+  grid.addEventListener("touchstart", event => {
+    cancel();
+    if (event.touches.length !== 1) return;
+    const { clientX: x, clientY: y } = event.touches[0]!;
+    if (x <= 24 || x >= innerWidth - 24) return;
+    const max = grid.scrollWidth - grid.clientWidth;
+    if (max <= 1 || (grid.scrollLeft > 1 && grid.scrollLeft < max - 1)) return;
+    const forward = grid.scrollLeft >= max - 1;
+    pull = { x, y, forward };
+    hint.classList.toggle("next", forward);
+    if (forward) hint.textContent = next ? "翌日" : listed ? "最終日" : "予定なし";
+    else hint.textContent = previous ? "前日" : listed ? "初日" : "予定なし";
+  }, { passive: true });
+
+  function distance(touch: Touch) {
+    if (!pull) return 0;
+    const dx = (touch.clientX - pull.x) * (pull.forward ? -1 : 1);
+    const dy = Math.abs(touch.clientY - pull.y);
+    if (Math.max(Math.abs(dx), dy) < 10) return 0;
+    if (dx < 1.5 * dy) {
+      cancel();
+      return 0;
+    }
+    return dx;
+  }
+  grid.addEventListener("touchmove", event => {
+    if (!pull) return;
+    if (event.touches.length !== 1) return cancel();
+    hint.hidden = !distance(event.touches[0]!);
+  }, { passive: true });
+  grid.addEventListener("touchcancel", cancel, { passive: true });
+  grid.addEventListener("touchend", event => {
+    if (!pull || event.touches.length || distance(event.changedTouches[0]!) < threshold) return cancel();
+    const { forward } = pull;
+    cancel();
+    const day = forward ? next : previous;
+    if (day) change(day, forward ? "start" : "end");
+  }, { passive: true });
 }
 
 export function timeline(venues: Venue[], events: Show[], current: string | undefined,
@@ -131,7 +193,12 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
     update(current);
   }
 
-  function initialScroll() {
+  function initialScroll(landing?: Landing) {
+    if (landing) {
+      grid.scrollLeft = landing === "start" ? 0 : grid.scrollWidth;
+      clipStarts();
+      return;
+    }
     const first = events.find(e => e.time)?.time;
     const hour = sheet.querySelector(".tick")!.getBoundingClientRect().width;
     const available = grid.clientWidth - corner.clientWidth;
@@ -142,5 +209,5 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
       clipStarts();
     }
   }
-  return { grid, initialScroll, update };
+  return { grid, header, initialScroll, update };
 }

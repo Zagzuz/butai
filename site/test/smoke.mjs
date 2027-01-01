@@ -374,6 +374,7 @@ try {
   await checkListNotice();
   await phone.close();
   await checkCompactSchedule(browser, serve, errors);
+  await checkDaySwipes(browser, serve, errors);
   await checkLongList(browser, serve, errors);
   await checkTileInk(browser, serve, errors);
   await checkPosters(browser, serve, errors);
@@ -442,8 +443,8 @@ try {
   await browser.close();
 }
 
-async function fixturePage(browser, serve, errors) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+async function fixturePage(browser, serve, errors, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, ...options });
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/*", serve);
   await page.clock.setFixedTime(new Date("2032-01-02T05:00:00Z"));
@@ -451,6 +452,129 @@ async function fixturePage(browser, serve, errors) {
   const data = await page.evaluate(async () => (await fetch("./schedule.json")).json());
   await page.route("**/schedule.json", route => route.fulfill({ json: data }));
   return { page, data };
+}
+
+async function checkDaySwipes(browser, serve, errors) {
+  const { page, data } = await fixturePage(browser, serve, errors, { hasTouch: true, isMobile: true });
+  page.setDefaultTimeout(5000);
+  const first = "2032-01-02", last = "2032-01-05";
+  const filters = { view: "timeline", cat: "yose", tod: "noon,night", q: "新春" };
+  // The 3rd has only nonmatching shows, the 4th has none. Give both
+  // matching days enough rows to exercise native vertical scrolling.
+  const show = data.events[0];
+  data.events = [{ ...show, date: "2032-01-03", title: "昼席" }];
+  for (let i = 0; i < 9; i++) {
+    const venue_id = "hall-" + i;
+    data.venues.push({ ...data.venues[0], id: venue_id, name_ja: "第" + (i + 1) + "ホール", status: "fresh" });
+    for (const date of [first, last]) {
+      data.events.push({ ...show, venue_id, date, time: i % 2 ? "11:00" : "10:00", title: "新春朝席" },
+        { ...show, venue_id, date, time: i % 2 ? "20:30" : "21:00", title: "新春夜席" });
+    }
+  }
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => session.send("Input.dispatchTouchEvent", { type, touchPoints });
+  const grid = page.locator(".timeline");
+  const hint = page.locator(".day-pull");
+  async function pull(dx, dy = 0, x = 160) {
+    const box = await grid.boundingBox();
+    const y = Math.round(box.y + box.height * 0.7);
+    await touch("touchStart", { x, y });
+    for (const fraction of [0.25, 0.5, 1])
+      await touch("touchMove", { x: x + dx * fraction, y: y + dy * fraction });
+  }
+  async function checkDay(date) {
+    await grid.waitFor();
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { ...filters, date });
+    assert.equal(await page.locator(".dates [aria-pressed=true]").getAttribute("data-day"), date);
+    assert.ok(await hint.isHidden());
+  }
+  async function checkHint(text) {
+    await hint.waitFor();
+    assert.equal(await hint.innerText(), text);
+    const box = await hint.boundingBox();
+    const width = page.viewportSize().width;
+    assert.ok(box.x >= 0 && box.x + box.width <= width);
+    assert.equal(box.x < width / 2, text === "前日" || text === "初日");
+  }
+  const atEnd = () => grid.evaluate(el => el.scrollWidth - el.clientWidth - el.scrollLeft <= 1);
+  for (const [width, height, colorScheme, reducedMotion] of [
+    [390, 844, "light", "no-preference"], [320, 568, "dark", "reduce"],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme, reducedMotion });
+    await page.goto("http://localhost/preview/index.html?" + new URLSearchParams({ ...filters, date: first }));
+    await checkDay(first);
+    await grid.evaluate(el => { el.scrollLeft = 0; });
+    await pull(96);
+    await checkHint("初日");
+    await touch("touchEnd");
+    await checkDay(first);
+
+    await grid.evaluate(el => { el.scrollLeft = el.scrollWidth - el.clientWidth - 32; });
+    assert.ok(!await atEnd());
+    await pull(-128);
+    assert.ok(await atEnd());
+    assert.ok(await hint.isHidden());
+    await touch("touchEnd");
+    await checkDay(first);
+
+    await pull(-96, 0, width - 12);
+    await touch("touchEnd");
+    await checkDay(first);
+    await pull(-59);
+    await checkHint("翌日");
+    await touch("touchEnd");
+    await checkDay(first);
+    await pull(-96);
+    await checkHint("翌日");
+    await touch("touchCancel");
+    await checkDay(first);
+    await pull(-72, -140);
+    await touch("touchEnd");
+    await page.waitForFunction(() => document.querySelector(".timeline").scrollTop > 0);
+    await checkDay(first);
+    assert.ok(await atEnd());
+
+    await pull(-60);
+    await checkHint("翌日");
+    await touch("touchEnd");
+    await checkDay(last);
+    assert.equal(await grid.evaluate(el => el.scrollLeft), 0);
+    if (reducedMotion === "reduce")
+      assert.equal(await grid.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+    await pull(96, 0, 12);
+    await touch("touchEnd");
+    await checkDay(last);
+    await pull(96);
+    await checkHint("前日");
+    await touch("touchEnd");
+    await checkDay(first);
+    assert.ok(await atEnd());
+
+    await pull(-100);
+    await touch("touchEnd");
+    await checkDay(last);
+    await page.reload();
+    await checkDay(last);
+    await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+    await pull(-96);
+    await checkHint("最終日");
+    await touch("touchEnd");
+    await checkDay(last);
+    assert.ok(await atEnd());
+
+    const empty = new URLSearchParams({ ...filters, date: last, q: "該当なし" });
+    await page.goto("http://localhost/preview/index.html?" + empty);
+    await grid.waitFor();
+    assert.equal(await page.locator(".dates").count(), 0);
+    await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+    await pull(-96);
+    await checkHint("予定なし");
+    await touch("touchEnd");
+    assert.ok(await hint.isHidden());
+    assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), Object.fromEntries(empty));
+  }
+  await page.close();
 }
 
 async function checkCompactSchedule(browser, serve, errors) {
