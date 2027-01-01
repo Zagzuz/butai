@@ -832,8 +832,9 @@ async function checkPosters(browser, serve, errors) {
   const remote = base + "w185/film.jpg";
   const large = base + "w342/film.jpg";
   const missing = base + "w185/missing.jpg";
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="2" height="3"/>';
-  const invalid = ["javascript:alert(1)", "data:image/svg+xml," + encodeURIComponent(svg), "http://example.org/film.svg",
+  let posterHeight = 513;
+  const svg = () => `<svg xmlns="http://www.w3.org/2000/svg" width="342" height="${posterHeight}"/>`;
+  const invalid = ["javascript:alert(1)", "data:image/svg+xml," + encodeURIComponent(svg()), "http://example.org/film.svg",
     "//example.org/film.svg", "https://user@example.org/film.svg", "https://[", "https:/film.svg",
     "https://example.org/%zz", "", "./poster.svg", "https://example.org/film.jpg",
     remote.replace("https:", "http:"), remote.replace(".org", ".org.example.org"),
@@ -844,8 +845,8 @@ async function checkPosters(browser, serve, errors) {
   for (const url of [remote, large, missing]) {
     await page.route(url, route => {
       requests.push({ url, referer: route.request().headers().referer });
-      if (url === missing) return route.fulfill({ status: 404 });
-      return route.fulfill({ contentType: "image/svg+xml", body: svg });
+      if (url === missing || !posterHeight) return route.fulfill({ status: 404 });
+      return route.fulfill({ contentType: "image/svg+xml", body: svg() });
     });
   }
   await page.reload();
@@ -854,24 +855,51 @@ async function checkPosters(browser, serve, errors) {
   assert.equal(await page.locator("article.yose svg.venue-tile").count(), 1);
   assert.equal(await page.locator("article.comedy svg.venue-tile").count(), 1);
   const images = page.locator("article img");
-  async function checkImage(image, src, width, height) {
+  async function checkImage(image, src) {
     await image.evaluate(img => img.decode());
     assert.equal(await image.getAttribute("src"), src);
     assert.equal(await image.getAttribute("alt"), film.title + "のポスター");
     assert.equal(await image.getAttribute("loading"), "lazy");
     assert.equal(await image.getAttribute("referrerpolicy"), "no-referrer");
-    assert.ok(await image.evaluate(img => img.naturalWidth === 2 && img.naturalHeight === 3 &&
+    assert.ok(await image.evaluate(img => img.naturalWidth === 342 &&
       getComputedStyle(img).objectFit === "contain"));
-    const box = await image.boundingBox();
-    assert.equal(Math.round(box.width), width);
-    assert.equal(Math.round(box.height), height);
+    return image.boundingBox();
   }
-  await checkImage(images, remote, 52, 69);
-  await page.locator("article.cinema .listing").first().click();
-  await checkImage(page.locator("dialog img"), large, await page.locator("dialog").evaluate(el => el.clientWidth), 220);
-  assert.deepEqual(requests.map(r => r.url).sort(), [remote, large, missing].sort());
+  const thumbnail = await checkImage(images, remote);
+  assert.equal(Math.round(thumbnail.width), 52);
+  assert.equal(Math.round(thumbnail.height), 69);
+  const open = () => page.locator("article.cinema .listing").first().click();
+  for (posterHeight of [513, 1100, 190]) {
+    if (posterHeight !== 513) await page.reload();
+    await open();
+    const poster = page.locator("dialog img");
+    await checkImage(poster, large);
+    if (posterHeight === 513)
+      assert.deepEqual(requests.map(r => r.url).sort(), [remote, large, missing].sort());
+    assert.equal(await page.locator("dialog svg.venue-tile").count(), 0);
+    for (const [width, height] of [[390, 844], [320, 568], [568, 320], [1024, 600], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      const box = await poster.boundingBox();
+      assert.ok(Math.abs(box.width * posterHeight / 342 - box.height) < 1, JSON.stringify(box));
+      assert.ok(box.height > 0 && box.x >= 0 && box.y >= 0 &&
+        box.x + box.width <= width && box.y + box.height <= height);
+      assert.ok(await poster.evaluate(img => {
+        const dialog = img.closest("dialog");
+        const frame = dialog.getBoundingClientRect();
+        const rect = img.getBoundingClientRect();
+        return dialog.scrollWidth <= dialog.clientWidth && frame.top >= 0 && frame.bottom <= innerHeight &&
+          rect.top >= frame.top && rect.bottom <= frame.bottom && rect.left >= frame.left && rect.right <= frame.right;
+      }));
+    }
+    await page.keyboard.press("Escape");
+  }
+  posterHeight = 0;
+  await page.reload();
+  await open();
+  const fallback = page.locator("dialog svg.venue-tile");
+  await fallback.waitFor();
+  assert.equal((await fallback.boundingBox()).width, 160);
   assert.ok(requests.every(r => r.referer === undefined));
-  assert.equal(await page.locator("dialog svg.venue-tile").count(), 0);
   await page.close();
 }
 

@@ -167,11 +167,17 @@ dialog[open]:has(> .venue-tile) {
   display: grid; width: min(576px, 92%); grid-template-columns: minmax(0, 1fr);
 }
 dialog > .venue-tile { grid-area: 1 / 1; margin: 0 auto; }
-dialog > img.venue-tile { height: 220px; }
+/* Let the decoded poster size its grid track. A failed load replaces the
+   image with an SVG and restores the regular venue layout automatically. */
+dialog[open]:has(> img.venue-tile) { max-height: 94dvh; }
+dialog > img.venue-tile {
+  width: auto; height: auto; max-width: 100%; max-height: 42dvh;
+  place-self: start center;
+}
 dialog:has(> .venue-tile) h2 { border-top: 2px dashed var(--control); padding-top: 12px; }
 @media (width < 560px) {
-  dialog[open]:has(> .venue-tile) { padding-top: 0; }
-  dialog > .venue-tile {
+  dialog[open]:has(> svg.venue-tile) { padding-top: 0; }
+  dialog > svg.venue-tile {
     width: calc(100% + 2 * var(--inset)); margin-inline: calc(-1 * var(--inset));
     padding: 16px; background: var(--stub);
   }
@@ -183,6 +189,15 @@ dialog:has(> .venue-tile) h2 { border-top: 2px dashed var(--control); padding-to
   }
   dialog > .venue-tile { grid-row: 1 / 3; }
   dialog > button { grid-column: 1 / -1; }
+  dialog[open]:has(> img.venue-tile) {
+    width: fit-content; max-width: 92%;
+    grid-template-columns: auto minmax(0, 22rem);
+  }
+  dialog > img.venue-tile {
+    grid-row: 1 / -1; max-width: min(38vw, 342px);
+    max-height: calc(94dvh - 2 * var(--inset));
+  }
+  dialog:has(> img.venue-tile) > button { grid-column: 2; }
 }
 main { display: grid; flex: 1; min-height: 0; grid-template: minmax(0, 1fr) / 100%; }
 .panel { grid-area: 1 / 1; min-height: 0; min-width: 0; }
@@ -520,7 +535,7 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
 @media (height < 660px) {
   dialog:has(fieldset, > .venue-tile) { --inset: 12px; line-height: 1.5; }
   dialog:has(fieldset, > .venue-tile) > * + :not(.venue-tile) { margin-top: 4px; }
-  dialog > .venue-tile { height: 128px; }
+  dialog > svg.venue-tile { height: 128px; }
 }
 @media (width < 360px) {
   :root { --pad: 10px; }
