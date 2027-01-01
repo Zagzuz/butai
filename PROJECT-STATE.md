@@ -25,13 +25,17 @@ Current as of 2027-01-02. `main` is at `998d624`. Task 30 is local on `dev`.
 
 - `e24b058` splits JST starts into 午前 before 12:00, 昼 12:00–16:59,
   夕 17:00–17:59 and 夜 18:00 onward. `tod=morning` joins `noon`, `evening`
-  and `night`. レイト remains a subdivision of 夜 in the list.
-- `a26d44c` pins a 44 px row of matching dates above 一覧. 前日 and 翌日
-  skip gaps. Scrolling centers the current chip. Jumps can reveal days
-  beyond the first seven and respect reduced motion. Desktop 一覧 uses
-  a full-width two-column layout from 1024 px.
-- `44e7863` sizes the desktop detail popup to its text while retaining
-  full posters on both layouts.
+  and `night`. Old `tod=noon` links now select 昼 only. Use
+  `tod=morning,noon` for the former before-17:00 range. レイト remains
+  a subdivision of 夜 in the list.
+- `a26d44c` pins matching dates above 一覧. 前日 and 翌日 skip gaps.
+  Scrolling centers the current chip. Jumps can reveal days beyond the
+  first seven and respect reduced motion. From 1024 px, 一覧 uses a
+  full-width two-column layout. With `184aca2` the strip is 40 px on phones and
+  44 px on desktop. All date and arrow targets are at least 44 px.
+- `44e7863` and `d5ed3a5` fit the desktop detail popup to its text for
+  posters and venue tiles. 出典を見る has its own row below the venue.
+  Posters remain uncropped on both layouts.
 
 ## Operations
 
