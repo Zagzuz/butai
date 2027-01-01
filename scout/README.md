@@ -1,7 +1,7 @@
 # Scout
 
 Scout is butai's local gRPC service for browser-based scrapers. The Rust
-engine checks [fetch policy](../PROJECT-STATE.md#fetch-policy), then sends
+engine checks [fetch policy](../docs/state-archive.md#fetch-policy), then sends
 the document, final URL and User-Agent to Scout. Keep the two components
 on the same machine and regenerate bindings when the protocol changes.
 
@@ -13,7 +13,7 @@ does not yet extract events.
 ## Controlled public schedules
 
 The four Yoshimoto halls are **disabled** after the shared host refused
-robots.txt. See the [browser review](../PROJECT-STATE.md#yoshimoto-browser-review).
+robots.txt. See the [browser review](../docs/state-archive.md#yoshimoto-browser-review).
 Ordinary exports need no Scout service while these venues are off.
 
 The separate `Render` stream starts with the engine's checked document.

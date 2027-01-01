@@ -48,13 +48,23 @@ does not establish permission. butai sticks to facts.
 - Stage only the intended files. Never stage local agent configuration,
   IDE folders or original venue page copies. Tests use synthetic fixtures
   only. Never use saved real pages, even if they are ignored by Git.
-- Codex performs local work and commits on `dev`. Do not push, upload,
-  publish or promote changes without explicit permission. Keep `main` and
-  unrelated branches unchanged unless the task explicitly requests otherwise.
-- For an authorized promotion, ensure `main` is an ancestor of `dev`,
-  rebase and revalidate if needed, wait for CI on the exact `dev` commit,
-  then fast-forward `main` with `git merge --ff-only dev`. Never create a
-  merge commit.
+- Follow “Division of labor” in the shared `codex-dev-supervision` skill.
+  Codex on Ruslan's PC does all hands-on work, including coding, debugging,
+  testing, scraping, data work and fixes. The supervising bot manages
+  prompts, model choice, runs and merges. It reviews diffs, reports and CI,
+  maintains state and rules files, and reports to Ruslan. Read-only checks
+  and trivial one-line admin steps are fine. If usage limits, capacity or
+  the time window block Codex, the supervisor waits or tells Ruslan
+  instead of taking over the work.
+- Codex commits locally on `dev`. The supervisor handles pushes and promotion.
+  The first push needs authorization. Once CI on `dev` has passed at least
+  once, the supervisor can push `dev` and promote milestones without asking
+  each time.
+- At each milestone, the supervisor checks that `main` is an ancestor of
+  `dev`. If necessary, rebase `dev` onto `main` first and revalidate the
+  resulting tip. Wait for green CI on that exact `dev` commit, then
+  fast-forward `main` with `git merge --ff-only dev` while on `main` and
+  push `main`. Never create a merge commit.
 
 ## Private test on GitHub Pages
 

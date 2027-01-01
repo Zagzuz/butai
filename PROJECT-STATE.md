@@ -1,7 +1,6 @@
 # butai project state
 
-Current as of 2027-01-01. `dev` is at `5df2e00`, also the current `main`
-commit. Work locally on `dev`; this task does not change `main` or publish.
+Current as of 2027-01-01. The current `main` commit is `5df2e00`.
 
 ## Live
 
@@ -15,6 +14,12 @@ commit. Work locally on `dev`; this task does not change `main` or publish.
 - The site provides list, timeline and map views, date/category/time/search
   filters, source links, stale and incomplete-data notices, themes and
   optional validated TMDB posters.
+- On phones, the schedule keeps coverage and the last update time visible.
+  Swiping inward from a timeline edge changes the day within the available
+  range. Touch emulation covered immediate reversals and day limits.
+- Shared URLs support `view`, `date`, `cat`, `tod` and `q`. An explicit view
+  takes priority over the saved preference. The venue directory includes
+  venues without matching listings.
 
 ## Operating shape
 
@@ -28,8 +33,18 @@ commit. Work locally on `dev`; this task does not change `main` or publish.
 - Collection is opt-in and respects venue terms, robots rules, per-host
   delays and source-link requirements. Never use saved real venue pages in
   tests; fixtures are synthetic.
+- For 笑亭, review the confirmed account's public posts weekly and update
+  [manual events](data/manual-events.json) with one entry per on-site
+  showtime. Link each entry to its post and omit off-site 別席 events.
+  See the [manual listing process](docs/state-archive.md#manual-listings).
+- The TMDB key covers non-commercial use. Before adding ads, sponsorship
+  or paid access, [review poster licensing](RULES-AND-VALIDATION.md#tmdb-film-poster-licensing).
+  Obtain a commercial agreement or disable posters and use venue tiles.
+
 ## Open items
 
+- Ruslan chose 番組切符. The implementation is on the separate
+  `theme-ticket` branch. It is not yet live and awaits integration.
 - Resolve the empty 出典 line for 第七藝術劇場 and 京都シネマ.
 - Consider an optional venue URL parameter.
 - Candidate follow-ups: favorites, `.ics`, month calendar, venue pages and
@@ -45,6 +60,7 @@ commit. Work locally on `dev`; this task does not change `main` or publish.
 ## Pointers
 
 - [Rules and validation](RULES-AND-VALIDATION.md)
+- [Progress log](PROGRESS-LOG.md) for dated milestones
 - [Detailed state archive](docs/state-archive.md), including Pages/deploy
   runbook, static-site behavior, export and fetch policies, poster details,
   venue coverage, manual listings and the full roadmap

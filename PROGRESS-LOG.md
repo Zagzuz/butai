@@ -7,5 +7,6 @@
 - 2026-12-31 — Added complete Hanjotei tab collection and shared JST filters, timeline and mobile map.
 - 2026-12-31 — Added saved themes, dark vector map, fallback attribution and UI validation rules.
 - 2026-12-31 — Added venue tiles, optional TMDB posters, Pages matching diagnostics and mobile filter sheet.
-- 2026-12-31 — Added mobile coverage visibility and timeline edge swipes; reviewed touch-emulation behavior.
+- 2027-01-01 — Kept coverage and update time visible on phones, added timeline edge swipes and reviewed touch behavior in emulation.
 - 2027-01-01 — Set up the project wiki: concise current state, detailed state archive, agent instructions and milestone log.
+- 2027-01-01 — Updated the wiki with the pending 番組切符 integration, weekly 笑亭 listings and TMDB licensing review, corrected milestone dates and repaired links to the archive.
