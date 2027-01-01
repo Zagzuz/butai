@@ -108,6 +108,7 @@ try {
   // The time and title open details without swallowing the links or disclosure.
   await $("article").first().click({ position: { x: 12, y: 24 } });
   assert.equal((await $('dialog .venue-tile[aria-hidden=true][focusable=false]').boundingBox()).width, 160);
+  assert.ok((await $("dialog").boundingBox()).width < 576);
   assert.equal(await $("dialog h2").innerText(), "<img src=x onerror=alert(1)>");
   assert.equal(await $("dialog a").count(), 1);
   assert.equal(await $("dialog a").getAttribute("href"), "https://example.org/list");
@@ -1053,9 +1054,15 @@ async function checkPosters(browser, serve, errors) {
     if (posterHeight === 513)
       assert.deepEqual(requests.map(r => r.url).sort(), [remote, large, missing].sort());
     assert.equal(await page.locator("dialog svg.venue-tile").count(), 0);
-    for (const [width, height] of [[390, 844], [320, 568], [568, 320], [1024, 600], [1280, 800]]) {
+    for (const [width, height] of [[390, 844], [320, 568], [568, 320], [1024, 600], [1280, 800],
+      [1440, 900], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
       const box = await poster.boundingBox();
+      if (width >= 1024) {
+        const dialog = await page.locator("dialog").boundingBox();
+        const text = await page.locator("dialog > div").boundingBox();
+        assert.ok(text.width <= 18 * 16 && dialog.width <= box.width + 20 + text.width + 48 + 1);
+      }
       assert.ok(Math.abs(box.width * posterHeight / 342 - box.height) < 1, JSON.stringify(box));
       assert.ok(box.height > 0 && box.x >= 0 && box.y >= 0 &&
         box.x + box.width <= width && box.y + box.height <= height);
