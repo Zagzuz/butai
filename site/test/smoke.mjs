@@ -983,6 +983,43 @@ async function checkLongList(browser, serve, errors) {
   await page.locator("#results").evaluate(el => { el.scrollTop = 0; });
   await atDay("2032-01-02");
   assert.ok(await previous.isDisabled());
+
+  await page.goto("http://localhost/preview/index.html?view=list");
+
+  // Crossing the breakpoint with the sheet open must return the same
+  // controls to the panel, even when neither column fits vertically.
+  await page.setViewportSize({ width: 1023, height: 480 });
+  await page.locator("#expand").click();
+  const search = page.getByRole("searchbox");
+  const input = await search.elementHandle();
+  await page.setViewportSize({ width: 1024, height: 480 });
+  const panel = page.locator("#list-panel");
+  await panel.locator("input[type=search]").waitFor();
+  assert.ok(await search.evaluate((el, original) => el === original, input));
+  assert.equal(await page.locator("dialog[open], #expand:visible").count(), 0);
+  const results = page.locator("#results");
+  const period = panel.locator("#period");
+  const before = await period.boundingBox();
+  const scroll = el => { el.scrollTop = 0; el.scrollTop = 300; return el.scrollTop; };
+  assert.ok(await results.evaluate(scroll) > 0);
+  assert.deepEqual(await period.boundingBox(), before);
+  assert.ok(await panel.evaluate(scroll) > 0);
+  assert.ok(await results.evaluate(el => el.scrollTop > 0));
+  assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));
+
+  await panel.locator("[data-period=today]").click();
+  await search.fill("公演1");
+  await panel.locator("[data-tod=night]").click();
+  await panel.locator("[data-category=yose]").click();
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams),
+    { view: "list", date: "today", cat: "yose", tod: "night", q: "公演1" });
+  await page.reload();
+  await panel.waitFor();
+  assert.equal(await search.inputValue(), "公演1");
+  assert.equal(await page.locator("article").count(), 1);
+  await panel.locator("#active button").click();
+  assert.equal(new URL(page.url()).search, "?view=list");
+  assert.ok(await panel.locator("[data-period=all]").evaluate(el => el === document.activeElement));
   await page.close();
 }
 
