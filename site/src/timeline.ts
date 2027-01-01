@@ -1,5 +1,5 @@
 import { axis, blockMinutes, layout } from "./layout";
-import { showDetail, weekday } from "./programme";
+import { showDetail, venueButton, weekday } from "./programme";
 import { categories, minutes, shiftDate, timeLabel, type Category, type Show, type Venue } from "./schedule";
 import { button, element, icon, incomplete, linkOnly, official, stale, tag } from "./ui";
 
@@ -122,7 +122,7 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
     for (const v of rows) {
       const row = element("div", "", "lane " + key);
       const name = element("div", "", "venue");
-      name.append(button(v.name_ja, () => select(v)));
+      name.append(venueButton(v.name_ja, () => select(v)));
       if (v.coverage !== "full" || linkOnly(v)) name.append(incomplete());
       if (v.status === "stale") name.append(stale(v));
       const track = element("div", "", "starts");

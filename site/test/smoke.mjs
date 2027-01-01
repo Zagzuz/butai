@@ -333,7 +333,7 @@ try {
   assert.ok(await comedy.locator("button").evaluate(button => {
     const range = document.createRange();
     range.selectNodeContents(button);
-    const lines = [...range.getClientRects()];
+    const lines = [...range.getClientRects()].filter(rect => rect.width); // Ignore <wbr>.
     return lines.length <= 2 && lines.at(-1).width >= 2 * parseFloat(getComputedStyle(button).fontSize);
   }), "the venue name fits within two lines without an orphan");
   const label = phone.locator(".lane .venue").first();
@@ -664,54 +664,95 @@ async function checkCompactSchedule(browser, serve, errors) {
   await page.close();
 }
 
+// Measure visual lines across text nodes, including breaks the browser adds
+// without a <wbr>. Ignore collapsed spaces and minor font baseline differences.
+async function checkWrapping(labels, patterns, maxLines = Infinity) {
+  const rows = await labels.evaluateAll(nodes => nodes.map(node => {
+    const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const lines = [];
+    let middle;
+    for (let text = walk.nextNode(); text; text = walk.nextNode()) {
+      for (let i = 0; i < text.length; i++) {
+        if (/\s/.test(text.data[i])) continue;
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        const rect = range.getBoundingClientRect();
+        if (middle === undefined || middle < rect.top || middle > rect.bottom) {
+          lines.push("");
+          middle = rect.top + rect.height / 2;
+        }
+        lines[lines.length - 1] += text.data[i];
+      }
+    }
+    return lines;
+  }));
+  assert.equal(rows.length, patterns.length);
+  for (const [i, pattern] of patterns.entries()) {
+    const lines = rows[i];
+    assert.ok(lines.length <= maxLines, lines.join(" / "));
+    for (const phrase of pattern.split("|")) {
+      assert.ok(lines.some(line => line.includes(phrase.trim())), `${phrase} split in ${lines.join(" / ")}`);
+    }
+  }
+}
+
 async function checkTicketText(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors, { isMobile: true });
   const film = data.events.find(e => e.venue_id === "cinema");
   const cinema = data.venues.find(v => v.id === film.venue_id);
-  const names = ["アップリンク京都", "シアターセブン", "シネ・リーブル神戸"];
+  // Bars mark acceptable breaks, not characters in the schedule.
+  const venuePatterns = [
+    "アップリンク|京都", "神戸新開地・|喜楽館", "なんば|グランド|花月", "森ノ宮|よしもと|漫才劇場",
+    "よしもと|お笑い|森ノ宮|劇場", "シネ・|リーブル|神戸", "パルシネマ|しんこうえん", "シアターセブン",
+  ];
+  const titlePatterns = [
+    "太陽を盗んだ男 |4K|デジタルリマスター", "映画 |ひつじのショーン |かぼちゃ畑の怪物！|【日本語吹替版】",
+    "このごにおよんで|愛など", "特別上映 |アマデウス |4Kレストア版", "アマデウス |4Kレストア版",
+    "映画 |ひつじのショーン |かぼちゃ畑の怪物！ |【日本語吹替版】", "新春特別公演",
+  ];
+  const plain = pattern => pattern.replaceAll("|", "");
+  const names = venuePatterns.map(plain);
   data.venues = names.map((name_ja, i) => ({ ...cinema, id: "cinema-" + i, name_ja }));
-  const titles = ["特別上映 アマデウス 4Kレストア版", "アマデウス 4Kレストア版", "AB12".repeat(64)];
+  const titles = [...titlePatterns.map(plain), "AB12".repeat(64)];
   data.events = titles.map((title, i) => ({
-    ...film, title, venue_id: data.venues[i].id, origin: "scraped", time: "18:00",
+    ...film, title, venue_id: data.venues[i].id, origin: "scraped", date: "2032-01-02", time: "18:00",
   }));
   await page.reload();
   const listings = page.locator(".listing");
   await listings.first().waitFor();
   await page.evaluate(() => document.fonts.ready);
-  for (const [width, height] of [[320, 568], [360, 740], [390, 844]]) {
+  async function checkSize(width, height) {
     await page.setViewportSize({ width, height });
     assert.deepEqual(await listings.allTextContents(), titles);
     assert.ok(await page.locator("body, #results, article, .listing, article .links, .venue-link").evaluateAll(nodes =>
       nodes.every(el => el.scrollWidth <= el.clientWidth)));
     const venues = page.locator("article .venue-link");
     assert.deepEqual(await venues.allTextContents(), names);
-    assert.ok(await venues.evaluateAll(nodes => nodes.every(link => {
-      const range = document.createRange();
-      for (const [word] of link.textContent.matchAll(/[ァ-ヺー]+/g)) {
-        const node = [...link.childNodes].find(n => n.textContent.includes(word));
-        if (!node) return false; // No explicit break inside the word.
-        const start = node.textContent.indexOf(word);
-        range.setStart(node, start);
-        range.setEnd(node, start + word.length);
-        if (range.getClientRects().length !== 1) return false;
-      }
-      return true;
-    })), "each katakana word stays on one line");
+    await checkWrapping(venues, venuePatterns);
+    await checkWrapping(listings.filter({ hasNotText: "AB12" }), titlePatterns);
     assert.ok(await listings.evaluateAll(nodes => nodes.every(el => el.scrollHeight <= el.clientHeight)));
     assert.ok(await page.locator(".when .time").evaluateAll(times => times.every(time =>
       time.offsetWidth <= time.parentElement.clientWidth)));
-    const filmTitles = listings.filter({ hasText: "アマデウス" });
-    assert.ok(await filmTitles.evaluateAll(nodes => nodes.length === 2 && nodes.every(el => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      range.setStart(el.firstChild, el.textContent.indexOf("4K"));
-      return range.getClientRects().length === 1;
-    })), "keep the restoration label together");
     await listings.last().click();
-    assert.equal(await page.locator("dialog h2").textContent(), titles[2]);
+    assert.equal(await page.locator("dialog h2").textContent(), titles.at(-1));
     assert.ok(await page.locator("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
     await page.keyboard.press("Escape");
+    await page.locator(".bottom [data-view=timeline]").click();
+    const labels = page.locator(".lane .venue button");
+    assert.deepEqual(await labels.allTextContents(), names);
+    await checkWrapping(labels, venuePatterns, 2);
+    assert.ok(await page.locator("body, #results, .lane .venue, .lane .venue button").evaluateAll(nodes =>
+      nodes.every(el => el.scrollWidth <= el.clientWidth)));
+    await page.locator(".bottom [data-view=list]").click();
   }
+  const sizes = [[320, 568], [360, 740], [390, 844]];
+  for (const size of sizes) await checkSize(...size);
+  // Exercise full-width kana even on systems with proportional Japanese UI fonts.
+  await page.addStyleTag({
+    content: '.listing, article .venue-link, .venue button { font-family: "Yu Gothic", "Noto Sans CJK JP", monospace; }',
+  });
+  for (const size of sizes) await checkSize(...size);
   await page.close();
 }
 

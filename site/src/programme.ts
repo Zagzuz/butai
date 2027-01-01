@@ -114,12 +114,8 @@ function when(show: Show) {
   return node;
 }
 
-function venueLink(name: string, select: () => void, expanded: boolean) {
-  if (expanded) return button(name, select, "venue-link");
-  const link = button("", select, "venue-link");
-  // Break around katakana runs (including ー) and known compounds.
-  // プラネット + プラスワン may need two lines with enlarged text.
-  const parts = name.split(/(プラネット(?=プラスワン)|[\p{Script=Katakana}ー]{2,}・?|森ノ宮|お笑い|繁昌亭|藝術劇場|漫才劇場)/u);
+function wrappingButton(parts: string[], click: () => void, css: string) {
+  const link = button("", click, css);
   for (const part of parts) {
     if (!part) continue;
     if (link.hasChildNodes()) link.append(element("wbr"));
@@ -128,10 +124,44 @@ function venueLink(name: string, select: () => void, expanded: boolean) {
   return link;
 }
 
+export function venueButton(name: string, select: () => void, css = "") {
+  // Break around katakana runs (including ー) and known compounds.
+  // プラネット + プラスワン may need two lines with enlarged text.
+  const parts = name.split(/(プラネット(?=プラスワン)|[\p{Script=Katakana}ー]{2,}・?|森ノ宮|お笑い|繁昌亭|藝術劇場|漫才劇場)/u);
+  return wrappingButton(parts, select, css);
+}
+
+const japaneseWords = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
+const katakana = /[\p{Script=Katakana}ー]/u;
+
+function titleParts(title: string) {
+  // Even the narrow ticket fits nine full-width characters. Respect spaces
+  // and brackets first, then offer extra breaks inside longer runs.
+  const parts: string[] = [];
+  let start = 0;
+  for (const match of title.matchAll(/[\p{L}\p{M}\p{N}]{10,}/gu)) {
+    const run = match[0];
+    // Older browsers can still break at transitions into kanji or katakana.
+    const boundaries = japaneseWords?.segment(run) ?? run.matchAll(/\p{Script=Han}+|[\p{Script=Katakana}ー]+/gu);
+    for (const { index } of boundaries) {
+      if (!index) continue;
+      // Japanese word segmentation can separate particles, okurigana and
+      // parts of transliterations. Keep them attached to the preceding word.
+      if (/\p{Script=Hiragana}/u.test(run[index]!)) continue;
+      if (katakana.test(run[index - 1]!) && katakana.test(run[index]!)) continue;
+      const end = match.index + index;
+      parts.push(title.slice(start, end));
+      start = end;
+    }
+  }
+  parts.push(title.slice(start));
+  return parts;
+}
+
 function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => void, expanded = false) {
   const links = element("div", "", "links");
   if (select || expanded) links.append(tag(venue.category));
-  if (select) links.append(venueLink(venue.name_ja, select, expanded));
+  if (select) links.append((expanded ? button : venueButton)(venue.name_ja, select, "venue-link"));
   else if (expanded) links.append(element("span", venue.name_ja));
   if (show.origin === "manual" && (select || expanded || venue.status !== "manual"))
     links.append(element("span", "手動掲載"));
@@ -213,7 +243,7 @@ export function programme(events: Show[], byId: Map<string, Venue>, today: strin
         const body = element("div");
         const title = element("h4");
         const openVenue = select && (() => select(venue));
-        title.append(button(show.title, () => showDetail(show, venue, openVenue), "listing"));
+        title.append(wrappingButton(titleParts(show.title), () => showDetail(show, venue, openVenue), "listing"));
         body.append(title);
         eventInfo(body, show, venue, openVenue);
         row.append(time, body, eventTile(venue, show, 64));

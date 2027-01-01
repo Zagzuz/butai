@@ -297,7 +297,7 @@ article .venue-tile { width: var(--tile); height: var(--tile); }
 article img.venue-tile { height: calc(var(--tile) * 1.32); }
 article > div { min-width: 0; }
 h4 { font: 700 1.0625rem/1.5 var(--font-sans); }
-.listing, dialog h2, .untimed button, .block span {
+dialog h2, .untimed button, .block span {
   /* Prefer space-separated runs when Japanese phrase breaking is unavailable. */
   word-break: keep-all;
   word-break: auto-phrase;
@@ -306,6 +306,7 @@ h4 { font: 700 1.0625rem/1.5 var(--font-sans); }
 }
 .listing {
   display: block; min-height: 0; max-width: 100%; text-align: left; line-height: inherit;
+  word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty;
   text-decoration: underline var(--line); text-underline-offset: 3px;
 }
 .listing:hover, .listing:focus-visible { text-decoration-color: currentColor; }
@@ -332,9 +333,9 @@ article .external { flex: none; }
 article .external:not(:first-child) { margin-left: auto; }
 .venue-link { text-wrap: balance; overflow-wrap: anywhere; text-align: left; text-decoration: underline dotted var(--control); line-height: 1.6; }
 /* Reserve the longest word before fitting the source link alongside it. */
-article .venue-link {
-  display: block; flex: 1 1 min-content; max-width: max-content;
-  word-break: keep-all; overflow-wrap: break-word;
+article .venue-link { flex: 1 1 min-content; max-width: max-content; }
+article .venue-link, .venue button {
+  display: block; word-break: keep-all; overflow-wrap: break-word;
 }
 article details[open] { padding-bottom: 12px; }
 .place { padding-block: 16px; font-size: var(--meta); color: var(--muted); }
@@ -384,7 +385,7 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   z-index: 3; left: 0; background: var(--bg); display: flex; flex-direction: column;
   align-items: flex-start; justify-content: center; border-right: 1px solid var(--line);
 }
-.venue button { text-align: left; font-weight: 700; justify-content: start; text-decoration: underline dotted var(--control); text-underline-offset: 3px; }
+.venue button { max-width: 100%; text-align: left; font-weight: 700; text-decoration: underline dotted var(--control); text-underline-offset: 3px; }
 .venue .badge { padding-inline: 4px; color: var(--muted); }
 .venue .warning { color: var(--warning); }
 .group { background: var(--subtle); line-height: 1; border-bottom: 1px dashed var(--control); }
@@ -509,7 +510,7 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   body[data-view=map] .atlas { grid-row: 2; }
   .strip { scrollbar-width: none; }
   .dates .outline { display: none; }
-  .venue button { max-width: 100%; text-wrap: balance; }
+  .venue button { text-wrap: balance; }
 }
 @media (width < 386px) {
   :root[data-theme="dark"] #map .maplibregl-ctrl-attrib { letter-spacing: -.02em; }
