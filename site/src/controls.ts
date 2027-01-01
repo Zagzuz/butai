@@ -22,7 +22,6 @@ function timeChips(toggle: (key: Bucket) => void) {
       hide();
     }
   });
-  get("#results").addEventListener("scroll", hide);
   for (const key of buckets) {
     const text = range(key);
     const desc = element("span", text.description, "sr");
@@ -137,11 +136,7 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
   expand.prepend(icon("search"));
   const filters = get("#filters");
   const summary = get(".summary");
-  const fields = get(".fields");
-  const tod = get("#tod");
   expand.onclick = () => {
-    // In the sheet, tab through search before the chips and their hint.
-    fields.append(tod);
     const sheet = openDialog("検索・絞り込み", filters);
     const close = () => sheet.close();
     desktop.addEventListener("change", close);
@@ -149,7 +144,6 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     sheet.addEventListener("close", () => {
       desktop.removeEventListener("change", close);
       window.removeEventListener("popstate", close);
-      fields.prepend(tod);
       summary.before(filters);
       get("#hint").hidden = true;
       if (search.value !== state.q) change({ q: search.value });
@@ -174,9 +168,14 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     reset.hidden = clearFilters.disabled = !applied.length;
     get("#applied").textContent = applied.join("・");
     get("#browse").hidden = directory;
-    get("#venues").ariaPressed = String(directory);
-    for (const node of document.querySelectorAll<HTMLButtonElement>("button[data-view]"))
-      node.ariaPressed = String(node.dataset.view === state.view);
+    // The desktop directory has its own tab. A cluster in the map rail
+    // still belongs to 地図, and phones keep their three bottom tabs.
+    const venueTab = directory && state.view === "list";
+    get("#venues").ariaPressed = String(venueTab);
+    for (const node of document.querySelectorAll<HTMLButtonElement>("button[data-view]")) {
+      const current = node.dataset.view === state.view && !(venueTab && node.closest("#tools"));
+      node.ariaPressed = String(current);
+    }
     for (const node of period.querySelectorAll<HTMLButtonElement>("button[data-period]"))
       node.ariaPressed = String(node.dataset.period === date);
     for (const node of category.querySelectorAll("button"))

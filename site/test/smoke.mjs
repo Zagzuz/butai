@@ -11,7 +11,6 @@ try {
   const assets = ["index.html", "app.js", "style.css", "schedule.json", "maplibre-gl.js", "maplibre-gl.css",
     "robots.txt", "favicon.svg", "tmdb.svg", "fonts/barlowcondensed.woff2", "fonts/barlowcondensed-OFL.txt"];
   const tilePattern = "https://cyberjapandata.gsi.go.jp/xyz/pale/";
-  const firstTile = page.waitForRequest(request => request.url().startsWith(tilePattern));
   function serve(route) {
     const url = new URL(route.request().url());
     if (url.href.startsWith(tilePattern)) {
@@ -32,6 +31,11 @@ try {
   const $ = selector => page.locator(selector);
   const view = name => $("button[data-view=" + name + "]:visible").click();
   const click = name => page.getByRole("button", { name, exact: true }).click();
+  const filters = () => $("#expand").click();
+  const closeSheet = async () => {
+    await click("閉じる");
+    await $("#tools #filters").waitFor({ state: "attached" });
+  };
   async function checkPins() {
     const pins = await $(".pin").evaluateAll(nodes => nodes.map(node => ({
       names: node.title.split("、"), rect: node.getBoundingClientRect().toJSON(),
@@ -52,10 +56,8 @@ try {
     return [fonts[0]?.status, (await license.text()).includes("SIL OPEN FONT LICENSE")];
   });
   assert.deepEqual(lettering, ["loaded", true]);
-  await $(".pin").first().waitFor();
-  await page.getByText("地理院タイル").waitFor();
-  await firstTile;
-  await checkPins();
+  assert.ok(await $(".atlas").isHidden());
+  assert.equal(await $(".pin").count(), 0);
   const skip = $(".skip");
   const resting = await skip.boundingBox();
   await page.keyboard.press("Tab");
@@ -63,9 +65,16 @@ try {
   assert.deepEqual(await skip.boundingBox(), resting);
   await page.keyboard.press("Enter");
   assert.ok(await $("#results").evaluate(el => el === document.activeElement));
+  const firstTile = page.waitForRequest(request => request.url().startsWith(tilePattern));
+  await view("map");
+  await $(".pin").first().waitFor();
+  await page.getByText("地理院タイル").waitFor();
+  await firstTile;
+  await checkPins();
   assert.equal(await $(".pin[aria-label='見本市、2会場、休止中、未取得']").count(), 1);
   assert.equal(await page.getByText("地理院タイル").getAttribute("href"),
     "https://maps.gsi.go.jp/development/ichiran.html");
+  await view("list");
   assert.equal(await $(".correction").getAttribute("href"), "https://github.com/Zagzuz/butai/issues");
   assert.equal(await $("header .badge").innerText(), "非公式");
   assert.equal(await $('meta[name="robots"]').getAttribute("content"), "noindex");
@@ -131,6 +140,7 @@ try {
     assert.ok(hint.y >= fields.y + fields.height && hint.y + hint.height <= categories.y);
   }
   await $("#results").evaluate(el => { el.scrollTop = 0; });
+  await filters();
   const categoryRow = await $("#category").boundingBox();
   for (const chip of await $("#tod button").all()) {
     await chip.hover();
@@ -151,8 +161,12 @@ try {
   await night.click();
   assert.deepEqual(await $("#category").boundingBox(), categoryRow);
   assert.equal(await $("article").count(), 1);
+  await closeSheet();
+  await view("map");
   assert.equal(await $(".pin").count(), 1);
+  await filters();
   await $("#active button").click();
+  await closeSheet();
   await view("timeline");
   assert.ok(await $(".atlas").isHidden());
   assert.equal(await $(".timeline .venue-tile").count(), 0);
@@ -180,9 +194,11 @@ try {
   await $(".untimed button").click();
   assert.match(await $("dialog").innerText(), /手動掲載/);
   await page.keyboard.press("Escape");
+  await filters();
   await page.getByRole("searchbox").fill("　演 目");
   await page.waitForURL(url => url.searchParams.get("q") === "　演 目");
   await click("映画");
+  await closeSheet();
   const sharedUrl = page.url();
   assert.equal(new URL(sharedUrl).searchParams.get("date"), "2032-01-03");
   assert.equal(new URL(sharedUrl).searchParams.get("cat"), "cinema");
@@ -193,11 +209,15 @@ try {
   assert.equal(page.url(), sharedUrl);
   await page.reload();
   await $(".untimed").waitFor();
+  await filters();
   assert.equal(await page.getByRole("searchbox").inputValue(), "　演 目");
   assert.equal(await $("#category [aria-pressed=true]").innerText(), "映画");
+  await closeSheet();
   await page.goto("http://localhost/preview/index.html");
   await $(".timeline").waitFor();
+  await filters();
   assert.equal(await page.getByRole("searchbox").inputValue(), "");
+  await closeSheet();
   await view("list");
   await page.waitForSelector("article");
 
@@ -377,6 +397,8 @@ try {
   await checkTileInk(browser, serve, errors);
   await checkPosters(browser, serve, errors);
   await checkThemes(browser, serve, errors);
+  await view("map");
+  await filters();
   await click("今夜");
   assert.equal(await $("article").count(), 1);
   await click("今週末");
@@ -387,9 +409,13 @@ try {
   assert.equal(await $(".pin[aria-label*=第二ホール]").count(), 0);
   await $('#category [data-category=""]').click();
   await $('[data-period=all]').click();
+  await closeSheet();
   const shared = $(".pin[aria-label='見本市、2会場、第一ホール、市民館第二ホール']");
   await shared.click();
   assert.equal(await $(".place").count(), 2);
+  assert.equal(await $("#tools nav [aria-pressed=true]").innerText(), "地図");
+  assert.equal(new URL(page.url()).searchParams.get("view"), "map");
+  assert.ok(await $(".atlas").evaluate(el => el.clientWidth > innerWidth * 0.6));
   await $(".place.comedy button").click();
   assert.equal(await $(".place h2").innerText(), "市民館第二ホール");
   assert.equal(await $(".place .notice").innerText(), "情報が不完全な場合があります");
@@ -402,6 +428,8 @@ try {
   assert.equal(await $("article").count(), 1);
   assert.equal(await $(".place .notice").innerText(), "情報が不完全な場合があります");
   await $("#venues").click();
+  assert.ok(await $(".atlas").isHidden());
+  assert.equal(await $("#tools nav [aria-pressed=true]").innerText(), "会場一覧");
   assert.equal(await $(".place").count(), 6);
   assert.equal(await $(".notice").count(), 4);
   assert.match(await $("#results").innerText(), /掲載停止中/);
@@ -413,6 +441,9 @@ try {
   await $(".place.theater button").waitFor();
   await $(".place.theater button").click();
   assert.match(await $("#results").innerText(), /掲載中の予定はありません/);
+  await click("地図で見る");
+  await $(".pin[aria-pressed=true][title=劇場]").waitFor();
+  await $("#reset").click();
   await page.setViewportSize({ width: 360, height: 740 });
   await view("list");
   assert.equal(await $("article").count(), 3);
@@ -661,9 +692,28 @@ async function checkCompactSchedule(browser, serve, errors) {
   }
   await page.locator("#expand").click();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.locator("#tools #filters").waitFor();
+  await page.locator("#tools #filters").waitFor({ state: "attached" });
   assert.equal(await page.locator("dialog[open]").count(), 0);
-  assert.equal(await page.locator("#period [aria-pressed=true]").innerText(), "2032-01-03");
+  assert.equal(await page.locator("#applied").innerText(), "2032-01-03");
+  await page.locator("#expand").click();
+  assert.equal(await page.locator("dialog #period [aria-pressed=true]").innerText(), "2032-01-03");
+  await page.keyboard.press("Escape");
+  // Even with an active filter, dates and the filter summary share one row.
+  const desktopView = name => page.locator(".track [data-view=" + name + "]").click();
+  for (const width of [1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 768 });
+    assert.ok(await page.locator(".timeline").evaluate(el => el.clientWidth >= innerWidth - 20));
+    assert.ok(await page.locator("#tools").evaluate(el =>
+      el.scrollWidth <= el.clientWidth && el.offsetHeight <= 64 &&
+      el.querySelector(".dates [aria-pressed=true]").offsetWidth > 0));
+    await desktopView("list");
+    assert.ok(await page.locator(".atlas").isHidden());
+    const [a, b] = await page.locator("article").evaluateAll(rows =>
+      rows.map(row => row.getBoundingClientRect().toJSON()));
+    if (width < 1280) assert.ok(a.x === b.x && a.bottom <= b.top);
+    else assert.ok(a.y === b.y && a.right < b.left);
+    await desktopView("timeline");
+  }
   await page.close();
 }
 

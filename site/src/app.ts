@@ -11,16 +11,17 @@ import { themeControls } from "./theme";
 import { button, element, linkOnly, official } from "./ui";
 
 const results = get("#results");
+const tools = get("#tools");
 const content = get("#content");
 const atlas = get(".atlas");
-const desktop = matchMedia("(min-width: 900px)");
+const desktop = matchMedia("(min-width: 1024px)");
 let updated = "";
 let map: ReturnType<typeof createMap> | undefined;
 const themes = themeControls(get("#theme"), dark => map?.setDark(dark));
 get("#about").onclick = () => about(updated, themes);
 get<HTMLAnchorElement>(".skip").onclick = e => {
   e.preventDefault();
-  results.focus();
+  (results.hidden ? get("#expand") : results).focus();
 };
 
 interface Panel {
@@ -33,7 +34,7 @@ interface Panel {
 
 function position() {
   const grid = content.querySelector(".timeline");
-  const scope = ["header", "#results", ".atlas", ".bottom"].find(s => document.activeElement?.closest(s));
+  const scope = ["header", "#tools", "#results", ".atlas", ".bottom"].find(s => document.activeElement?.closest(s));
   return {
     top: results.scrollTop, x: grid?.scrollLeft, y: grid?.scrollTop,
     scope: scope ?? ".bottom",
@@ -52,7 +53,7 @@ function start(data: Schedule) {
   const notice = disclosure();
   get(".summary").append(notice);
   const failed = data.venues.filter(v => v.status === "stale");
-  if (failed.length) get("#tools").append(staleBanner(failed));
+  if (failed.length) tools.append(staleBanner(failed));
   let saved: string | null = null;
   try { saved = localStorage.getItem("butai-view"); } catch { /* Storage is optional. */ }
   let state = parseState(location.search, saved);
@@ -68,7 +69,7 @@ function start(data: Schedule) {
   let previous: Show[] = [];
   const ui = controls(data, change, view => navigate(view), clear, desktop);
   const search = get<HTMLInputElement>("input[type=search]");
-  get("#tools").hidden = false;
+  tools.hidden = false;
   results.ariaBusy = "false";
   get("#browse").onclick = browse;
   get("#venues").onclick = browse;
@@ -132,30 +133,30 @@ function start(data: Schedule) {
   }
   function clear() {
     change({ date: "all", cat: undefined, tod: [], q: "" });
-    const target = desktop.matches || get("#filters").closest("dialog") ? "[data-period=all]" : "#expand";
+    const target = get("#filters").closest("dialog") ? "[data-period=all]" : "#expand";
     get(target).focus();
   }
   function browse() { navigate("list", { directory: true }); }
-  function select(v: Venue) { navigate("list", { venue: v.id }); }
+  function select(v: Venue) { navigate(state.view === "map" ? "map" : "list", { venue: v.id }); }
   function choose(group: Venue[]) {
     const one = group.length === 1;
-    navigate("list", one ? { venue: group[0]!.id, fromMap: true }
+    navigate(desktop.matches ? "map" : "list", one ? { venue: group[0]!.id, fromMap: true }
       : { directory: true, nearby: group.map(v => v.id), fromMap: true });
     if (!one && desktop.matches) map?.fit(group);
   }
 
   function displayMap(pins: Venue[], selected?: Venue) {
-    const mobileMap = !desktop.matches && state.view === "map";
-    content.hidden = mobileMap;
-    content.inert = mobileMap;
-    atlas.hidden = !(mobileMap || (desktop.matches && state.view !== "timeline"));
-    atlas.inert = atlas.hidden;
+    // A pin opens in the desktop rail. On a phone its details take the
+    // map's place until Back, including when the viewport changes size.
+    const mapView = state.view === "map";
+    atlas.hidden = !mapView || (!desktop.matches && (!!panel.directory || !!selected));
+    results.hidden = !desktop.matches && !atlas.hidden;
     if (atlas.hidden || mapFailed) return;
     try {
       const first = !map;
       if (!map && data.venues.length) map = createMap(data.venues, choose, () => {
         highlight = undefined;
-        if (panel.directory || panel.venue) navigate("list");
+        if (panel.directory || panel.venue) navigate("map");
       });
       map?.resize();
       const active = selected ?? highlight;
@@ -198,6 +199,7 @@ function start(data: Schedule) {
       stamp.slice(11) + "更新";
     notice.hidden = !!panel.directory || !!selected || isTimeline;
     notice.open = false;
+    tools.querySelector(".dates")?.remove();
     displayMap(pins, selected);
     content.replaceChildren();
     if (panel.directory || selected) {
@@ -207,7 +209,7 @@ function start(data: Schedule) {
       if (selected) actions.append(button("地図で見る", () => {
         highlight = selected;
         navigate("map");
-      }, "mobile outline"));
+      }, "outline show-map"));
       content.append(actions);
     }
 
@@ -228,9 +230,9 @@ function start(data: Schedule) {
         const strip = dateStrip(board, dates, day, today, (date, edge) => {
           if (!isDate(date)) return;
           change({ date }, edge);
-          if (!edge) content.querySelector<HTMLElement>(".dates [aria-pressed=true]")?.focus({ preventScroll: true });
+          if (!edge) tools.querySelector<HTMLElement>(".dates [aria-pressed=true]")?.focus({ preventScroll: true });
         });
-        if (strip) content.append(strip);
+        if (strip) tools.append(strip);
       }
       if (!visible.length) {
         if (selected && linkOnly(selected)) {
@@ -249,7 +251,7 @@ function start(data: Schedule) {
       if (board) {
         content.append(board.grid);
         board.initialScroll(landing);
-        const chip = content.querySelector<HTMLElement>(".dates [aria-pressed=true]");
+        const chip = tools.querySelector<HTMLElement>(".dates [aria-pressed=true]");
         if (chip) chip.parentElement!.scrollLeft = chip.offsetLeft - chip.parentElement!.clientWidth / 3;
       } else {
         content.append(programme(visible, byId, today, selected ? undefined : select,

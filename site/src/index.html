@@ -36,42 +36,39 @@
     <button id="about">情報</button>
   </header>
   <main>
-    <!-- impeccable-disable-next-line cramped-padding: The map divider meets the scrollport. Its contents already have 24px side insets on desktop. -->
-    <section class="panel" aria-label="スケジュール">
-      <div id="results" tabindex="-1" aria-label="検索結果" aria-busy="true">
-        <div id="tools" hidden>
-          <nav aria-label="表示切り替え">
-            <div class="views track"></div>
-            <button id="venues">会場一覧</button>
-          </nav>
-          <div id="filters">
-            <div id="period" class="track strip" role="group" aria-label="日程（日本時間）"></div>
-            <div class="query">
-              <div class="fields">
-                <div id="tod" role="group" aria-label="時間帯（日本時間）"></div>
-                <label class="search">
-                  <input type="search" placeholder="作品名・出演者でさがす" aria-label="検索">
-                  <span aria-hidden="true">検索</span>
-                </label>
-                <button id="erase" aria-label="検索を消去" hidden>×</button>
-              </div>
-              <div id="hint" aria-hidden="true" hidden></div>
-            </div>
-            <div class="genres">
-              <div id="category" class="strip" role="group" aria-label="ジャンル"></div>
-              <div id="active"><button disabled>条件解除</button></div>
-            </div>
+    <div id="tools" hidden>
+      <nav aria-label="表示切り替え">
+        <div class="views track"></div>
+        <button id="venues">会場一覧</button>
+      </nav>
+      <div id="filters">
+        <div id="period" class="track strip" role="group" aria-label="日程（日本時間）"></div>
+        <div class="query">
+          <div class="fields">
+            <label class="search">
+              <input type="search" placeholder="作品名・出演者でさがす" aria-label="検索">
+              <span aria-hidden="true">検索</span>
+            </label>
+            <button id="erase" aria-label="検索を消去" hidden>×</button>
+            <div id="tod" role="group" aria-label="時間帯（日本時間）"></div>
           </div>
-          <div class="summary">
-            <button id="expand" class="mobile" aria-haspopup="dialog" aria-describedby="applied">検索・絞り込み</button>
-            <span id="applied" class="mobile"></span>
-            <button id="clear" class="mobile" hidden>条件解除</button>
-            <time class="mobile"></time>
-          </div>
+          <div id="hint" aria-hidden="true" hidden></div>
         </div>
-        <div id="content">
-          <div class="empty loading">予定を読み込み中…<div></div><div></div><div></div></div>
+        <div class="genres">
+          <div id="category" class="strip" role="group" aria-label="ジャンル"></div>
+          <div id="active"><button disabled>条件解除</button></div>
         </div>
+      </div>
+      <div class="summary">
+        <button id="expand" aria-haspopup="dialog" aria-describedby="applied">検索・絞り込み</button>
+        <span id="applied"></span>
+        <button id="clear" hidden>条件解除</button>
+        <time></time>
+      </div>
+    </div>
+    <section id="results" tabindex="-1" aria-label="検索結果" aria-busy="true">
+      <div id="content">
+        <div class="empty loading">予定を読み込み中…<div></div><div></div><div></div></div>
       </div>
     </section>
     <section class="atlas" aria-label="関西の会場地図" hidden>
