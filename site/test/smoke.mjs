@@ -9,7 +9,7 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const assets = ["index.html", "app.js", "style.css", "schedule.json", "maplibre-gl.js", "maplibre-gl.css",
-    "robots.txt", "favicon.svg", "tmdb.svg"];
+    "robots.txt", "favicon.svg", "tmdb.svg", "fonts/barlowcondensed.woff2", "fonts/barlowcondensed-OFL.txt"];
   const tilePattern = "https://cyberjapandata.gsi.go.jp/xyz/pale/";
   const firstTile = page.waitForRequest(request => request.url().startsWith(tilePattern));
   function serve(route) {
@@ -46,6 +46,12 @@ try {
     }
   }
   await $("article").first().waitFor();
+  const lettering = await page.evaluate(async () => {
+    const fonts = await document.fonts.load('800 32px "Barlow Condensed"', "BUTAI 18:00");
+    const license = await fetch("./fonts/barlowcondensed-OFL.txt");
+    return [fonts[0]?.status, (await license.text()).includes("SIL OPEN FONT LICENSE")];
+  });
+  assert.deepEqual(lettering, ["loaded", true]);
   await $(".pin").first().waitFor();
   await page.getByText("地理院タイル").waitFor();
   await firstTile;
@@ -235,7 +241,7 @@ try {
   assert.equal(await phone.locator(".place").count(), 6);
   await phone.locator(".back").tap();
   await phone.locator("article").first().waitFor();
-  assert.equal((await phone.locator("article .venue-tile").first().boundingBox()).width, 56);
+  assert.equal((await phone.locator("article .venue-tile").first().boundingBox()).width, 44);
   assert.ok(await phone.locator("article .venue-link, article a").evaluateAll(links =>
     links.length === 6 && links.every(link => link.offsetWidth >= 44 && link.offsetHeight >= 44)));
   await phone.locator("article").first().tap({ position: { x: 20, y: 40 } });
@@ -374,6 +380,7 @@ try {
   await checkListNotice();
   await phone.close();
   await checkCompactSchedule(browser, serve, errors);
+  await checkTicketTitles(browser, serve, errors);
   await checkDaySwipes(browser, serve, errors);
   await checkLongList(browser, serve, errors);
   await checkTileInk(browser, serve, errors);
@@ -657,6 +664,38 @@ async function checkCompactSchedule(browser, serve, errors) {
   await page.close();
 }
 
+async function checkTicketTitles(browser, serve, errors) {
+  const { page, data } = await fixturePage(browser, serve, errors, { isMobile: true });
+  const film = data.events.find(e => e.venue_id === "cinema");
+  const titles = ["特別上映 アマデウス 4Kレストア版", "アマデウス 4Kレストア版", "AB12".repeat(64)];
+  data.events = titles.map(title => ({ ...film, title, time: "18:00" }));
+  await page.reload();
+  const listings = page.locator(".listing");
+  await listings.first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    assert.deepEqual(await listings.allTextContents(), titles);
+    assert.ok(await page.locator("body, #results, article, .listing").evaluateAll(nodes =>
+      nodes.every(el => el.scrollWidth <= el.clientWidth)));
+    assert.ok(await listings.evaluateAll(nodes => nodes.every(el => el.scrollHeight <= el.clientHeight)));
+    assert.ok(await page.locator(".when .time").evaluateAll(times => times.every(time =>
+      time.offsetWidth <= time.parentElement.clientWidth)));
+    const filmTitles = listings.filter({ hasText: "アマデウス" });
+    assert.ok(await filmTitles.evaluateAll(nodes => nodes.length === 2 && nodes.every(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      range.setStart(el.firstChild, el.textContent.indexOf("4K"));
+      return range.getClientRects().length === 1;
+    })), "keep the restoration label together");
+    await listings.last().click();
+    assert.equal(await page.locator("dialog h2").textContent(), titles[2]);
+    assert.ok(await page.locator("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.keyboard.press("Escape");
+  }
+  await page.close();
+}
+
 async function checkLongList(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors);
   data.events = Array.from({ length: 8 }, (_, i) => ({
@@ -734,18 +773,21 @@ async function checkPosters(browser, serve, errors) {
   assert.equal(await page.locator("article.yose svg.venue-tile").count(), 1);
   assert.equal(await page.locator("article.comedy svg.venue-tile").count(), 1);
   const images = page.locator("article img");
-  async function checkImage(image, src, size) {
+  async function checkImage(image, src, width, height) {
     await image.evaluate(img => img.decode());
     assert.equal(await image.getAttribute("src"), src);
     assert.equal(await image.getAttribute("alt"), film.title + "のポスター");
     assert.equal(await image.getAttribute("loading"), "lazy");
     assert.equal(await image.getAttribute("referrerpolicy"), "no-referrer");
-    assert.ok(await image.evaluate((img, size) => img.naturalWidth === 2 && img.naturalHeight === 3 &&
-      img.width === size && img.height === size && getComputedStyle(img).objectFit === "contain", size));
+    assert.ok(await image.evaluate(img => img.naturalWidth === 2 && img.naturalHeight === 3 &&
+      getComputedStyle(img).objectFit === "contain"));
+    const box = await image.boundingBox();
+    assert.equal(Math.round(box.width), width);
+    assert.equal(Math.round(box.height), height);
   }
-  await checkImage(images, remote, 64);
+  await checkImage(images, remote, 52, 69);
   await page.locator("article.cinema .listing").first().click();
-  await checkImage(page.locator("dialog img"), large, 160);
+  await checkImage(page.locator("dialog img"), large, await page.locator("dialog").evaluate(el => el.clientWidth), 220);
   assert.deepEqual(requests.map(r => r.url).sort(), [remote, large, missing].sort());
   assert.ok(requests.every(r => r.referer === undefined));
   assert.equal(await page.locator("dialog svg.venue-tile").count(), 0);
@@ -847,7 +889,7 @@ async function checkThemes(browser, serve, errors) {
     await page.locator(`html[data-theme="${theme}"] #theme`).waitFor();
     assert.equal(await toggle.getAttribute("aria-label"), (dark ? "ライト" : "ダーク") + "表示に切り替える");
     assert.equal(await page.locator("html").evaluate(el => getComputedStyle(el).colorScheme), theme);
-    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), dark ? "#171614" : "#F5F0E6");
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), dark ? "#111d33" : "#f4ce55");
   }
   // Observe the bootstrap separately from the module, even with a saved override.
   const early = [];

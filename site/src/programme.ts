@@ -3,7 +3,7 @@ import {
 } from "./schedule";
 import { eventTile } from "./tiles";
 import {
-  button, element, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag,
+  button, element, icon, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag,
 } from "./ui";
 
 const explanation = "一部の会場では情報が不完全な場合があります。お出かけ前に各会場の公式情報をご確認ください。";
@@ -39,15 +39,21 @@ export function footer() {
   return node;
 }
 
+function summary(label: string) {
+  const node = element("summary", label);
+  node.prepend(icon("next"));
+  return node;
+}
+
 export function disclosure() {
   const details = element("details");
-  details.append(element("summary", notice), element("p", explanation));
+  details.append(summary(notice), element("p", explanation));
   return details;
 }
 
 export function staleBanner(venues: Venue[]) {
   const banner = element("details", "", "banner warning");
-  banner.append(element("summary", venues.length + "会場で更新に失敗しました。前回取得した情報を表示しています。"));
+  banner.append(summary(venues.length + "会場で更新に失敗しました。前回取得した情報を表示しています。"));
   for (const v of venues) banner.append(element("p", v.name_ja + "　" + lastSuccess(v)));
   return banner;
 }
@@ -78,9 +84,7 @@ export function place(v: Venue, select?: () => void) {
     }
   } else {
     const name = button(v.name_ja, select, "name");
-    const chevron = element("span", "›");
-    chevron.ariaHidden = "true";
-    name.append(chevron);
+    name.append(icon("next"));
     row.append(name);
   }
   row.append(element("p", v.address));
@@ -125,7 +129,7 @@ function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => v
   if (show.performers.length || program.length) {
     const details = element("details");
     details.open = expanded;
-    details.append(element("summary", venue.category === "cinema" ? "上映情報" : "出演・演目"));
+    details.append(summary(venue.category === "cinema" ? "上映情報" : "出演・演目"));
     if (show.performers.length) details.append(element("p", "出演　" + show.performers.join("、")));
     if (program.length) details.append(element("p", program.join("、")));
     body.append(details);
@@ -190,17 +194,15 @@ export function programme(events: Show[], byId: Map<string, Venue>, today: strin
       for (const show of group) {
         const venue = byId.get(show.venue_id)!;
         const row = element("article", "", venue.category);
-        const headline = element("div", "", "headline");
         const time = element("div", "", "when");
         time.append(when(show));
         const body = element("div");
         const title = element("h4");
         const openVenue = select && (() => select(venue));
         title.append(button(show.title, () => showDetail(show, venue, openVenue), "listing"));
-        headline.append(time, title);
-        body.append(headline);
+        body.append(title);
         eventInfo(body, show, venue, openVenue);
-        row.append(eventTile(venue, show, 64), body);
+        row.append(time, body, eventTile(venue, show, 64));
         section.append(row);
       }
     }

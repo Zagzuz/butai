@@ -27,6 +27,9 @@ const paths = {
   sun: "M17 12A5 5 0 1 1 7 12A5 5 0 1 1 17 12 M12 1V3 M12 21V23 M1 12H3 M21 12H23 M4 4L6 6 M18 18L20 20 M4 20L6 18 M18 6L20 4",
   search: "M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10 M15 15L21 21",
   clock: "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M12 6V12L16 14",
+  external: "M5 19 19 5M7 5H19V17",
+  previous: "M15 5 8 12 15 19",
+  next: "M9 5 16 12 9 19",
 };
 
 export function svg<K extends keyof SVGElementTagNameMap>(name: K, attributes: Record<string, string | number>) {
@@ -55,9 +58,7 @@ export function source(label: string, title: string, ...urls: string[]) {
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.setAttribute("aria-label", title + "の" + label + "（新しいタブで開きます）");
-  const arrow = element("span", "↗");
-  arrow.ariaHidden = "true";
-  link.append(arrow);
+  link.append(icon("external"));
   return link;
 }
 

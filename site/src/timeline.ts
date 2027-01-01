@@ -1,7 +1,7 @@
 import { axis, blockMinutes, layout } from "./layout";
 import { showDetail, weekday } from "./programme";
 import { categories, minutes, shiftDate, timeLabel, type Category, type Show, type Venue } from "./schedule";
-import { button, element, incomplete, linkOnly, official, stale, tag } from "./ui";
+import { button, element, icon, incomplete, linkOnly, official, stale, tag } from "./ui";
 
 export type Landing = "start" | "end";
 type SelectDay = (day: string, landing?: Landing) => void;
@@ -15,8 +15,9 @@ export function dateStrip(board: ReturnType<typeof timeline>, dates: string[], d
 
   const nav = element("div", "", "dates");
   const strip = element("div", "", "strip");
-  function step(label: string, text: string, target?: string) {
-    const node = button(label, () => { if (target) change(target); }, "outline");
+  function step(direction: "previous" | "next", text: string, target?: string) {
+    const node = button("", () => { if (target) change(target); }, "outline");
+    node.append(icon(direction));
     node.setAttribute("aria-label", text);
     node.disabled = !target;
     return node;
@@ -31,7 +32,7 @@ export function dateStrip(board: ReturnType<typeof timeline>, dates: string[], d
     chip.dataset.day = day;
     strip.append(chip);
   }
-  nav.append(step("‹", "前の開催日", previous), strip, step("›", "次の開催日", next));
+  nav.append(step("previous", "前の開催日", previous), strip, step("next", "次の開催日", next));
   return nav;
 }
 

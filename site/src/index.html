@@ -8,7 +8,7 @@
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <title>butai | 関西の公演・上映情報</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-  <meta name="theme-color" content="#F5F0E6">
+  <meta name="theme-color" content="#f4ce55">
   <script>
     (function () {
       var saved = null;
@@ -16,7 +16,7 @@
       var dark = saved === "dark" ||
         (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
-      document.querySelector('meta[name="theme-color"]').content = dark ? "#171614" : "#F5F0E6";
+      document.querySelector('meta[name="theme-color"]').content = dark ? "#111d33" : "#f4ce55";
     })();
   </script>
   <link rel="stylesheet" href="./maplibre-gl.css">
@@ -27,13 +27,7 @@
 <body>
   <a class="skip" href="#results">予定へ移動</a>
   <header>
-    <h1>
-      <svg aria-hidden="true" width="44" height="36" viewBox="0 0 44 36" fill="currentColor">
-        <path d="M0 13Q4 8 8 6L19 28ZM10 5Q15 2 21 2V28ZM23 2Q29 2 34 5L23 28ZM36 6Q40 8 44 13L25 28Z"/>
-        <path d="m19 34 6-6m-6 0 6 6" stroke="currentColor" stroke-width="2.5"/>
-      </svg>
-      butai
-    </h1>
+    <h1 aria-label="butai">BUTAI</h1>
     <span class="subtitle">関西の公演・上映情報</span>
     <span class="badge">非公式</span>
     <span id="updated"></span>
@@ -42,7 +36,7 @@
     <button id="about">情報</button>
   </header>
   <main>
-    <!-- impeccable-disable-next-line cramped-padding: The map divider meets the scrollport. Its contents already have 32px side insets on desktop. -->
+    <!-- impeccable-disable-next-line cramped-padding: The map divider meets the scrollport. Its contents already have 24px side insets on desktop. -->
     <section class="panel" aria-label="スケジュール">
       <div id="results" tabindex="-1" aria-label="検索結果" aria-busy="true">
         <div id="tools" hidden>
