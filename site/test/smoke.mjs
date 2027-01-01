@@ -142,8 +142,11 @@ try {
   await $("#results").evaluate(el => { el.scrollTop = 0; });
   await filters();
   const categoryRow = await $("#category").boundingBox();
-  for (const chip of await $("#tod button").all()) {
+  const hints = ["午前 12:00より前", "昼 12:00〜16:59", "夕 17:00〜17:59", "夜 18:00〜"];
+  assert.deepEqual(await $("#tod button").allTextContents(), ["午前", "昼", "夕", "夜"]);
+  for (const [i, chip] of (await $("#tod button").all()).entries()) {
     await chip.hover();
+    assert.equal(await $("#hint").innerText(), hints[i]);
     await checkHint(page);
     assert.deepEqual(await $("#category").boundingBox(), categoryRow);
   }
@@ -277,12 +280,13 @@ try {
   assert.ok(await phone.locator("#category").evaluate(row => row.scrollWidth <= row.clientWidth));
   assert.deepEqual(await phone.locator("article").first().boundingBox(), restingRow);
   const session = await phone.context().newCDPSession(phone);
-  for (const chip of await phone.locator("#tod button").all()) {
+  for (const [i, chip] of (await phone.locator("#tod button").all()).entries()) {
     const box = await chip.boundingBox();
     await session.send("Input.dispatchTouchEvent", {
       type: "touchStart", touchPoints: [{ x: box.x + 20, y: box.y + 20 }],
     });
     await phone.locator("#hint").waitFor();
+    assert.equal(await phone.locator("#hint").innerText(), hints[i]);
     await checkHint(phone);
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     assert.ok(await phone.locator("#hint").isVisible());
@@ -484,7 +488,7 @@ async function checkDaySwipes(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors, { hasTouch: true, isMobile: true });
   page.setDefaultTimeout(5000);
   const first = "2032-01-02", middle = "2032-01-05", last = "2032-01-06";
-  const filters = { view: "timeline", cat: "yose", tod: "noon,night", q: "新春" };
+  const filters = { view: "timeline", cat: "yose", tod: "morning,noon,night", q: "新春" };
   // The 3rd has only nonmatching shows, the 4th has none. The first two
   // matching days scroll vertically, the last has only one listing.
   const show = data.events[0];

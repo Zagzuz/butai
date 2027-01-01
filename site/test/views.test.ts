@@ -30,21 +30,32 @@ test("opening dates, missing and invalid starts never get badges", () => {
   expect(badgePeriod({ time: "17:00", opening_date_only: true })).toBeNull();
 });
 
-test("all JST minutes belong to one quick filter and one independent programme section", () => {
-  const counts = { noon: 0, evening: 0, night: 0 };
+test("all JST minutes belong to one quick filter and one programme section", () => {
+  const counts = { morning: 0, noon: 0, evening: 0, night: 0 };
   const tonight = timeFilter("tonight", now);
   for (let i = 0; i < 1440; i++) {
     const time = new Date(i * 60000).toISOString().slice(11, 16);
     counts[bucket(time)]++;
     expect(badgePeriod({ time })).toBe(bucket(time));
-    expect(bucket(time)).toBe(i < 1020 ? "noon" : i < 1080 ? "evening" : "night");
+    expect(bucket(time)).toBe(i < 720 ? "morning" : i < 1020 ? "noon" : i < 1080 ? "evening" : "night");
     expect(tonight({ date: today, time })).toBe(i >= 1080);
-    expect(slot(time)).toBe(i < 720 ? "午前" : i < 1080 ? "昼" : i < 1260 ? "夜" : "レイト");
+    expect(slot(time)).toBe(i < 720 ? "午前" : i < 1020 ? "昼" : i < 1080 ? "夕" : i < 1260 ? "夜" : "レイト");
   }
-  expect(counts).toEqual({ noon: 1020, evening: 60, night: 360 });
+  expect(counts).toEqual({ morning: 720, noon: 300, evening: 60, night: 360 });
   expect(slot(null)).toBe("公開日・時刻未定");
-  expect(buckets.map(b => range(b).hint)).toEqual(["17:00より前", "17:00〜17:59", "18:00〜"]);
+  expect(buckets.map(b => range(b).hint)).toEqual(["12:00より前", "12:00〜16:59", "17:00〜17:59", "18:00〜"]);
   expect(range("night").description).toBe("18:00以降");
+});
+
+test("morning and noon split at midday in every view without matching unknown starts", () => {
+  const events = ["00:00", "11:59", "12:00", "16:59", "17:00", null].map(time =>
+    show(time, { date: "2032-01-03" }));
+  for (const view of Object.keys(views)) {
+    const run = (tod: string) => filterSchedule({ ...fixture, events }, parseState(`?view=${view}&tod=${tod}`), now);
+    expect(run("morning").events).toEqual(events.slice(0, 2));
+    expect(run("noon").events).toEqual(events.slice(2, 4));
+    expect(run("noon,morning").events).toEqual(events.slice(0, 4));
+  }
 });
 
 test("searches individual facts across venues and intersects date, category and OR times", () => {
@@ -71,7 +82,7 @@ test("URL round trips date choices, Unicode, categories and every time combinati
   for (const view of Object.keys(views)) {
     for (const date of [...Object.keys(periods), "2032-02-29"]) {
       for (const cat of ["yose", "comedy", "cinema", ""]) {
-        for (let mask = 0; mask < 8; mask++) {
+        for (let mask = 0; mask < 2 ** buckets.length; mask++) {
           const tod = buckets.filter((_, i) => mask & (1 << i));
           const state = parseState(`?view=${view}&date=${date}&cat=${cat}&tod=${tod}&q=落語%26%2B`);
           expect(state).toMatchObject({ view, date, cat: cat || undefined, tod, q: "落語&+" });

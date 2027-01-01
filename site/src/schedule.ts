@@ -80,10 +80,11 @@ export const views = { list: "一覧", timeline: "タイムライン", map: "地
 export type View = keyof typeof views;
 
 // Ordered JST starts. The next boundary is exclusive, including for tooltips.
-const starts = { noon: "00:00", evening: "17:00", night: "18:00" };
+const starts = { morning: "00:00", noon: "12:00", evening: "17:00", night: "18:00" };
 export type Bucket = keyof typeof starts;
 export const buckets = Object.keys(starts) as Bucket[];
-export const labels = { noon: "昼", evening: "夕", night: "夜" };
+const latestFirst = [...buckets].reverse();
+export const labels = { morning: "午前", noon: "昼", evening: "夕", night: "夜" } as const;
 
 export function minutes(time: string) {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -93,23 +94,21 @@ export function range(key: Bucket) {
   const start = starts[key];
   const next = buckets[buckets.indexOf(key) + 1];
   if (!next) return { hint: start + "〜", description: start + "以降" };
-  if (key === "noon") return { hint: starts[next] + "より前", description: starts[next] + "より前" };
+  if (key === buckets[0]) return { hint: starts[next] + "より前", description: starts[next] + "より前" };
   const last = minutes(starts[next]) - 1;
   const end = String(Math.floor(last / 60)).padStart(2, "0") + ":" + String(last % 60).padStart(2, "0");
   return { hint: start + "〜" + end, description: start + "から" + end + "まで" };
 }
 
 export function bucket(time: string): Bucket {
-  return time < starts.evening ? "noon" : time < starts.night ? "evening" : "night";
+  return latestFirst.find(key => time >= starts[key]) ?? "morning";
 }
 
-// The programme's printed sections intentionally differ from the filter chips.
-export const slots = ["午前", "昼", "夜", "レイト", "公開日・時刻未定"] as const;
+// The printed programme subdivides 夜 and also includes untimed listings.
+export const slots = [...buckets.map(key => labels[key]), "レイト", "公開日・時刻未定"] as const;
 export function slot(time: string | null) {
-  if (time === null) return slots[4];
-  if (time < "12:00") return slots[0];
-  if (time < starts.night) return slots[1];
-  return time < "21:00" ? slots[2] : slots[3];
+  if (time === null) return "公開日・時刻未定";
+  return time < "21:00" ? labels[bucket(time)] : "レイト";
 }
 
 export function shiftDate(date: string, days: number) {

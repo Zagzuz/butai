@@ -24,7 +24,7 @@ Visitors check the site shortly before going out, often on a phone, sometimes on
 
 ## Capabilities and Constraints
 
-- Views: list grouped by date and show slot, daily timeline, and map. Quick filters for date, time of day (昼 / 夕 / 夜) and text search. View, filters and date live in the URL.
+- Views: list grouped by date and show slot, daily timeline, and map. Quick filters for date, time of day (午前 / 昼 / 夕 / 夜) and text search. View, filters and date live in the URL.
 - Light theme and night theme. The night theme follows the device setting and can be chosen manually.
 - Collect only schedule facts from venues. Never collect synopses or venue images. Confident cinema matches may show posters directly from TMDB under the project's non-commercial terms.
 - Every listing links back to the venue's own schedule or event page.

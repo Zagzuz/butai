@@ -26,7 +26,9 @@ function badge(period: Bucket, large: boolean) {
     "stroke-linejoin": "round", focusable: "false",
   });
   const solid = { fill: "currentColor", stroke: "none" };
-  if (period === "noon") {
+  if (period === "morning") {
+    icon.append(svg("path", { d: "M2 19h20M5 16a7 7 0 0 1 14 0M12 12V2M8 6l4-4 4 4" }));
+  } else if (period === "noon") {
     icon.append(svg("circle", { cx: 12, cy: 12, r: 4.2, ...solid }),
       svg("path", { d: "M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" }));
   } else if (period === "evening") {
