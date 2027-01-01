@@ -493,11 +493,11 @@ async function checkDaySwipes(browser, serve, errors) {
     const venue_id = "hall-" + i;
     data.venues.push({ ...data.venues[0], id: venue_id, name_ja: "第" + (i + 1) + "ホール", status: "fresh" });
     for (const date of [first, middle]) {
-      data.events.push({ ...show, venue_id, date, time: i % 2 ? "11:00" : "10:00", title: "新春朝席" },
+      data.events.push({ ...show, venue_id, date, time: i % 2 ? "11:00" : "10:00", title: "新春朝席 " + date },
         { ...show, venue_id, date, time: i % 2 ? "20:30" : "21:00", title: "新春夜席" });
     }
   }
-  data.events.push({ ...show, date: last });
+  data.events.push({ ...show, date: last, title: "新春特別公演 " + last });
   const session = await page.context().newCDPSession(page);
   async function touch(type, ...touchPoints) {
     const finish = type === "touchEnd" || type === "touchCancel";
@@ -506,27 +506,41 @@ async function checkDaySwipes(browser, serve, errors) {
       // this event to bubble past the grid, even when the day won't change.
       await page.evaluate(name => {
         window.touchFinished = false;
-        window.addEventListener(name, () => { window.touchFinished = true; }, { once: true, passive: true });
+        window.addEventListener(name, () => {
+          window.animated = document.querySelector(".day-track").getAnimations({ subtree: true }).length > 0;
+          window.touchFinished = true;
+        }, { once: true, passive: true });
       }, type.toLowerCase());
     }
     await session.send("Input.dispatchTouchEvent", { type, touchPoints });
-    if (finish) await page.waitForFunction(() => window.touchFinished);
+    if (finish) {
+      await page.waitForFunction(() => window.touchFinished && document.querySelector(".day-pull").hidden);
+      assert.equal(await page.locator(".timeline").count(), 1);
+      assert.equal((await grid.boundingBox()).x, 0);
+    }
   }
   // Chrome 159 can replay a fourth move during the next CDP gesture, even
   // across navigation. Report invalid input separately from a missing hint.
   await page.addInitScript(() => {
     let start;
-    window.addEventListener("touchstart", e => { start = e.timeStamp; }, { passive: true });
+    window.addEventListener("touchstart", e => {
+      start = e.timeStamp;
+      window.claimed = false;
+    }, { passive: true });
     window.addEventListener("touchmove", e => {
       if (e.timeStamp < start) throw new Error("CDP delivered a touchmove older than touchstart");
+      if (e.defaultPrevented) window.claimed = true;
     }, { passive: true });
   });
-  const grid = page.locator(".timeline");
+  const grid = page.locator(".timeline:not([inert])");
+  const preview = page.locator(".timeline[inert]");
   const hint = page.locator(".day-pull");
+  let reduce;
   async function pull(dx, dy = 0, x = page.viewportSize().width / 2) {
     const box = await grid.boundingBox();
     const y = Math.round(box.y + box.height * 0.7);
     await touch("touchStart", { x, y });
+    assert.equal(await preview.count(), 0);
     for (const fraction of [0.25, 0.5, 1])
       await touch("touchMove", { x: x + dx * fraction, y: y + dy * fraction });
     assert.deepEqual(errors, []);
@@ -537,33 +551,59 @@ async function checkDaySwipes(browser, serve, errors) {
     assert.equal(await page.locator(".dates [aria-pressed=true]").getAttribute("data-day"), date);
     assert.ok(await hint.isHidden());
   }
-  async function checkHint(text) {
+  async function checkHint(text, dx, target) {
     await hint.waitFor();
     assert.equal(await hint.innerText(), text);
     const box = await hint.boundingBox();
     const { width, height } = page.viewportSize();
     assert.ok(box.x >= 0 && box.x + box.width <= width);
     assert.ok(box.y >= 0 && box.y + box.height <= height);
-    assert.equal(box.x < width / 2, text === "前日" || text === "初日");
+    const current = await grid.boundingBox();
+    assert.ok(Math.abs(dx > 0 ? box.x - current.x : box.x + box.width - current.x - current.width) <= 1,
+      "the hint stays on the pulled edge of the current day");
     assert.ok(await hint.evaluate(el => {
       const style = getComputedStyle(el);
       return el.checkVisibility({ opacityProperty: true }) && style.color !== style.backgroundColor &&
         el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight;
     }), "pull hint should be visible and fit its header cell");
+    assert.equal(await preview.count(), target && !reduce ? 1 : 0);
+    if (reduce) {
+      assert.equal(current.x, 0);
+    } else if (target) {
+      assert.equal(current.x, dx);
+      const neighbor = await preview.boundingBox();
+      assert.deepEqual(neighbor, { ...current, x: dx < 0 ? dx + width : dx - width });
+      assert.ok((await preview.innerText()).includes(target));
+      assert.ok(await preview.evaluate((el, forward) => forward ? el.scrollLeft === 0 :
+        el.scrollWidth - el.clientWidth - el.scrollLeft <= 1, dx < 0));
+    } else {
+      assert.ok(current.x / dx > 0 && current.x / dx < 1, "resist at the day limit");
+    }
+  }
+  async function release(type = "touchEnd") {
+    await touch(type);
+    assert.equal(await page.evaluate(() => window.animated), !reduce);
+  }
+  async function ignoredPull(dx, x) {
+    await pull(dx, 0, x);
+    assert.ok(await hint.isHidden());
+    assert.equal(await preview.count(), 0);
+    await touch("touchEnd");
+    assert.equal(await page.evaluate(() => window.claimed), false);
   }
   const atEnd = () => grid.evaluate(el => el.scrollWidth - el.clientWidth - el.scrollLeft <= 1);
   async function swipeTo(dx, date) {
+    const url = page.url();
     await pull(dx);
-    await checkHint(dx < 0 ? "翌日" : "前日");
-    await touch("touchEnd");
+    await checkHint(dx < 0 ? "翌日" : "前日", dx, date);
+    assert.equal(page.url(), url);
+    await release();
     await checkDay(date);
     if (dx < 0) assert.equal(await grid.evaluate(el => el.scrollLeft), 0);
     else assert.ok(await atEnd());
   }
-  for (const [width, height, colorScheme, reducedMotion] of [
-    [390, 844, "light", "no-preference"], [390, 844, "dark", "reduce"],
-    [320, 568, "light", "no-preference"], [320, 568, "dark", "reduce"],
-  ]) {
+  async function checkPhone(width, height, colorScheme, reducedMotion) {
+    reduce = reducedMotion === "reduce";
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme, reducedMotion });
     await page.goto("http://localhost/preview/index.html?" + new URLSearchParams({ ...filters, date: first }));
@@ -586,8 +626,8 @@ async function checkDaySwipes(browser, serve, errors) {
     await checkDay(first);
     await grid.evaluate(el => { el.scrollLeft = 0; });
     await pull(96);
-    await checkHint("初日");
-    await touch("touchEnd");
+    await checkHint("初日", 96);
+    await release();
     await checkDay(first);
     assert.equal(await grid.evaluate(el => el.scrollLeft), 0);
 
@@ -599,31 +639,28 @@ async function checkDaySwipes(browser, serve, errors) {
     await touch("touchEnd");
     await checkDay(first);
 
-    await pull(-96, 0, width - 12);
-    await touch("touchEnd");
+    await ignoredPull(-96, width - 12);
     await checkDay(first);
     await pull(-59);
-    await checkHint("翌日");
-    await touch("touchEnd");
+    await checkHint("翌日", -59, middle);
+    await release();
     await checkDay(first);
     await pull(-96);
-    await checkHint("翌日");
-    await touch("touchCancel");
+    await checkHint("翌日", -96, middle);
+    await release("touchCancel");
     await checkDay(first);
     await pull(-72, -140);
     await touch("touchEnd");
+    assert.equal(await page.evaluate(() => window.claimed), false);
     await page.waitForFunction(() => document.querySelector(".timeline").scrollTop > 0);
     await checkDay(first);
     assert.ok(await atEnd());
 
     // Reverse immediately at each landing, with no intervening touch or scroll.
     await swipeTo(-60, middle);
-    if (reducedMotion === "reduce")
-      assert.equal(await grid.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
     await swipeTo(96, first);
     await swipeTo(-100, middle);
-    await pull(96, 0, 12);
-    await touch("touchEnd");
+    await ignoredPull(96, 12);
     await checkDay(middle);
 
     await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
@@ -632,10 +669,8 @@ async function checkDaySwipes(browser, serve, errors) {
     await checkDay(last);
     await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
     await pull(-96);
-    await checkHint("最終日");
-    if (reducedMotion === "reduce")
-      assert.equal(await grid.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
-    await touch("touchEnd");
+    await checkHint("最終日", -96);
+    await release();
     await checkDay(last);
     assert.ok(await atEnd());
 
@@ -651,11 +686,26 @@ async function checkDaySwipes(browser, serve, errors) {
     assert.equal(await page.locator(".dates").count(), 0);
     await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
     await pull(-96);
-    await checkHint("予定なし");
-    await touch("touchEnd");
+    await checkHint("予定なし", -96);
+    await release();
     assert.ok(await hint.isHidden());
     assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), Object.fromEntries(empty));
   }
+  for (const [width, height] of [[390, 844], [320, 568]]) {
+    for (const theme of ["light", "dark"]) {
+      await checkPhone(width, height, theme, "no-preference");
+      await checkPhone(width, height, theme, "reduce");
+    }
+  }
+
+  // A touch-capable desktop still uses the day strip, even when the grid scrolls.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("http://localhost/preview/index.html?" + new URLSearchParams({ ...filters, date: first }));
+  await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+  await ignoredPull(-96);
+  await checkDay(first);
+  await page.locator(`[data-day="${middle}"]`).tap();
+  await checkDay(middle);
   await page.close();
 }
 

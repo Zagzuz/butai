@@ -6,11 +6,36 @@ import { button, element, icon, incomplete, linkOnly, official, stale, tag } fro
 export type Landing = "start" | "end";
 type SelectDay = (day: string, landing?: Landing) => void;
 
-export function dateStrip(board: ReturnType<typeof timeline>, dates: string[], date: string, today: string,
-    change: SelectDay) {
-  const previous = dates.filter(d => d < date).at(-1);
-  const next = dates.find(d => d > date);
-  daySwipes(board, change, { previous, next, listed: dates.includes(date) });
+interface Days {
+  dates: string[];
+  day: string;
+  today: string;
+  clock: string;
+  matches: Show[];
+  desktop: MediaQueryList;
+  change: SelectDay;
+}
+
+export function timeline(venues: Venue[], events: Show[], select: (v: Venue) => void, days: Days) {
+  const { dates, day, today, clock, matches } = days;
+  const adjacent = {
+    previous: dates.filter(d => d < day).at(-1),
+    next: dates.find(d => d > day),
+  };
+  const board = dayGrid(venues, events, day === today ? clock : undefined, select);
+  const viewport = element("div", "", "day-viewport");
+  const track = element("div", "", "day-track");
+  viewport.append(track);
+  track.append(board.grid);
+  // The strip and previews use the same matches, before the date filter.
+  daySwipes(board, track, days, adjacent, date =>
+    dayGrid(venues, matches.filter(e => e.date === date), date === today ? clock : undefined, select));
+  return { ...board, viewport, strip: dateStrip(days, adjacent) };
+}
+
+interface Adjacent { previous?: string; next?: string }
+
+function dateStrip({ dates, day: date, today, change }: Days, { previous, next }: Adjacent) {
   if (!dates.length) return;
 
   const nav = element("div", "", "dates");
@@ -36,61 +61,108 @@ export function dateStrip(board: ReturnType<typeof timeline>, dates: string[], d
   return nav;
 }
 
-function daySwipes({ grid, header }: ReturnType<typeof timeline>, change: SelectDay,
-    { previous, next, listed }: { previous?: string; next?: string; listed: boolean }) {
+type Grid = ReturnType<typeof dayGrid>;
+
+function daySwipes({ grid, header }: Grid, track: HTMLElement, { dates, day, change, desktop }: Days,
+    { previous, next }: Adjacent, preview: (date: string) => Grid) {
   const threshold = 60;
+  const listed = dates.includes(day);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const hint = element("span", "", "day-pull");
   hint.hidden = true;
   header.append(hint);
 
   // Only touchstart can arm a pull. Native scrolling and momentum may reach
   // an edge later, but neither can turn that same drag into a day change.
-  let pull: { x: number; y: number; forward: boolean } | undefined;
-  function cancel() {
+  let pull: { x: number; y: number; direction: 1 | -1; target?: string; active: boolean } | undefined;
+  let neighbor: Grid | undefined;
+  let settling = false;
+
+  function disarm() {
     pull = undefined;
+    grid.removeEventListener("touchmove", move);
+  }
+  function reset() {
+    disarm();
     hint.hidden = true;
+    track.style.transform = "";
+    neighbor?.grid.remove();
+    neighbor = undefined;
   }
   grid.addEventListener("touchstart", event => {
-    cancel();
+    if (desktop.matches || settling) return;
+    reset();
     if (event.touches.length !== 1) return;
     const { clientX: x, clientY: y } = event.touches[0]!;
     if (x <= 24 || x >= innerWidth - 24) return;
     const max = grid.scrollWidth - grid.clientWidth;
     if (max <= 1 || (grid.scrollLeft > 1 && grid.scrollLeft < max - 1)) return;
     const forward = grid.scrollLeft >= max - 1;
-    pull = { x, y, forward };
+    pull = { x, y, direction: forward ? -1 : 1, target: forward ? next : previous, active: false };
+    // Only a candidate at a grid edge needs a cancelable move listener.
+    grid.addEventListener("touchmove", move, { passive: false });
     hint.classList.toggle("next", forward);
     if (forward) hint.textContent = next ? "翌日" : listed ? "最終日" : "予定なし";
     else hint.textContent = previous ? "前日" : listed ? "初日" : "予定なし";
   }, { passive: true });
 
-  function distance(touch: Touch) {
-    if (!pull) return 0;
-    const dx = (touch.clientX - pull.x) * (pull.forward ? -1 : 1);
-    const dy = Math.abs(touch.clientY - pull.y);
-    if (Math.max(Math.abs(dx), dy) < 10) return 0;
-    if (dx < 1.5 * dy) {
-      cancel();
-      return 0;
-    }
-    return dx;
-  }
-  grid.addEventListener("touchmove", event => {
+  function move(event: TouchEvent) {
     if (!pull) return;
-    if (event.touches.length !== 1) return cancel();
-    hint.hidden = !distance(event.touches[0]!);
-  }, { passive: true });
-  grid.addEventListener("touchcancel", cancel, { passive: true });
-  grid.addEventListener("touchend", event => {
-    if (!pull || event.touches.length || distance(event.changedTouches[0]!) < threshold) return cancel();
-    const { forward } = pull;
-    cancel();
-    const day = forward ? next : previous;
-    if (day) change(day, forward ? "start" : "end");
-  }, { passive: true });
+    if (event.touches.length !== 1) return reset();
+    const { x, y, target, direction } = pull;
+    const touch = event.touches[0]!;
+    const dx = (touch.clientX - x) * direction;
+    if (!pull.active) {
+      const dy = Math.abs(touch.clientY - y);
+      if (Math.max(Math.abs(dx), dy) < 10) return;
+      if (dx < 1.5 * dy) return reset();
+      pull.active = true;
+      hint.hidden = false;
+    }
+    if (event.cancelable) event.preventDefault();
+    if (reduced.matches) return;
+
+    if (target && !neighbor) {
+      neighbor = preview(target);
+      neighbor.grid.inert = true;
+      neighbor.grid.style.transform = `translateX(${-direction * 100}%)`;
+      track.append(neighbor.grid);
+      neighbor.initialScroll(direction < 0 ? "start" : "end");
+    }
+    // Move the pair as one. At a limit the pull meets increasing resistance.
+    const distance = Math.max(0, dx);
+    const offset = target ? distance : 32 * distance / (distance + 80);
+    track.style.transform = `translateX(${direction * offset}px)`;
+  }
+
+  function release(touch?: Touch) {
+    if (!pull) return;
+    if (!pull.active) return disarm();
+    const { x, direction, target } = pull;
+    const destination = touch && (touch.clientX - x) * direction >= threshold ? target : undefined;
+    disarm();
+    function finish() {
+      settling = false;
+      reset();
+      if (destination && grid.isConnected) change(destination, direction < 0 ? "start" : "end");
+    }
+    if (reduced.matches || !track.style.transform) return finish();
+    settling = true;
+    const end = destination ? direction * 100 : 0;
+    const animation = track.animate([
+      { transform: track.style.transform }, { transform: `translateX(${end}%)` },
+    ], { duration: destination ? 240 : 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "forwards" });
+    animation.onfinish = () => {
+      animation.cancel();
+      finish();
+    };
+  }
+  grid.addEventListener("touchcancel", () => release(), { passive: true });
+  grid.addEventListener("touchend", event => release(event.touches.length ? undefined : event.changedTouches[0]),
+    { passive: true });
 }
 
-export function timeline(venues: Venue[], events: Show[], current: string | undefined,
+function dayGrid(venues: Venue[], events: Show[], current: string | undefined,
     select: (v: Venue) => void) {
   const grid = element("div", "", "timeline");
   grid.tabIndex = 0;

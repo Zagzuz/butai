@@ -6,7 +6,7 @@ import {
   filterSchedule, isDate, parseState, range, stateUrl, timestamp,
   type Schedule, type Show, type State, type Venue, type View,
 } from "./schedule";
-import { dateStrip, timeline, type Landing } from "./timeline";
+import { timeline, type Landing } from "./timeline";
 import { themeControls } from "./theme";
 import { button, element, linkOnly, official } from "./ui";
 
@@ -175,7 +175,7 @@ function start(data: Schedule) {
     const local = timestamp(now);
     const today = local.slice(0, 10);
     const clock = local.slice(11);
-    const { venues, pins, events, dates } = filterSchedule(data, state, now);
+    const { venues, pins, events, dates, matches } = filterSchedule(data, state, now);
     const selected = panel.venue ? byId.get(panel.venue) : undefined;
     const group = panel.nearby;
     const nearby = group ? venues.filter(v => group.includes(v.id)) : venues;
@@ -226,13 +226,15 @@ function start(data: Schedule) {
     } else {
       if (selected) content.append(place(selected));
       if (isTimeline) {
-        board = timeline(venues, visible, day === today ? clock : undefined, select);
-        const strip = dateStrip(board, dates, day, today, (date, edge) => {
-          if (!isDate(date)) return;
-          change({ date }, edge);
-          if (!edge) tools.querySelector<HTMLElement>(".dates [aria-pressed=true]")?.focus({ preventScroll: true });
+        board = timeline(venues, visible, select, {
+          dates, day, today, clock, matches, desktop,
+          change(date, edge) {
+            if (!isDate(date)) return;
+            change({ date }, edge);
+            if (!edge) tools.querySelector<HTMLElement>(".dates [aria-pressed=true]")?.focus({ preventScroll: true });
+          },
         });
-        if (strip) tools.append(strip);
+        if (board.strip) tools.append(board.strip);
       }
       if (!visible.length) {
         if (selected && linkOnly(selected)) {
@@ -249,7 +251,7 @@ function start(data: Schedule) {
         }
       }
       if (board) {
-        content.append(board.grid);
+        content.append(board.viewport);
         board.initialScroll(landing);
         const chip = tools.querySelector<HTMLElement>(".dates [aria-pressed=true]");
         if (chip) chip.parentElement!.scrollLeft = chip.offsetLeft - chip.parentElement!.clientWidth / 3;

@@ -168,7 +168,7 @@ export function filterSchedule(data: Schedule, state: State, now: Date) {
   // The unfiltered map and directory must include halls without a collected schedule.
   const pins = query || state.tod.length || state.date !== "all"
     ? venues.filter(v => sites.has(v.id)) : venues;
-  return { venues, pins, events, dates };
+  return { venues, pins, events, dates, matches };
 }
 
 export function isDate(value: string): value is Exclude<Period, keyof typeof periods> {

@@ -382,14 +382,16 @@ article details[open] { padding-bottom: 12px; }
 /* The header, labels and starts share a single scrolling coordinate system. */
 body[data-view=timeline] #results, body[data-view=timeline] #content { display: flex; flex-direction: column; }
 body[data-view=timeline] #content { flex: 1 0 auto; }
-body[data-view=timeline] #content > :not(.timeline) { flex: none; }
+body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
 .dates { display: flex; gap: 8px; margin: 4px var(--pad) 8px; }
 .dates .strip { gap: 8px; }
 .dates [aria-pressed=true] span { color: inherit; }
 .dates .outline { padding: 0; border: none; }
 .dates .icon { width: 1.25rem; height: 1.25rem; }
+.day-viewport { flex: 1 0 0; min-height: 224px; position: relative; overflow: clip; }
+.day-track, .timeline { position: absolute; inset: 0; }
 .timeline {
-  flex: 1 0 0; min-height: 224px; overflow: auto; position: relative; isolation: isolate;
+  overflow: auto; isolation: isolate;
   container-type: inline-size; --venue: 112px; --scale: 4.5rem; --lane: max(64px, 4.125rem);
   scroll-padding: 56px 8px 8px calc(var(--venue) + 8px); font-size: var(--meta);
 }
