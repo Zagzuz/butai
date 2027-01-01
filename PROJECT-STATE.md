@@ -1,11 +1,14 @@
 # butai project state
 
-Current as of 2027-01-01. The current `main` commit is `5df2e00`.
+Current as of 2027-01-02. The current `main` commit is `2a69bed`.
 
 ## Live
 
 - The private GitHub Pages test is live at <https://zagzuz.github.io/butai/>.
   Daily Pages export and deploy from `main`; hosted TMDB matching works.
+- 番組切符 went live in `77fd5d0` for both light and dark. The follow-ups
+  `b9e54ce`, `e611f49` and `2a69bed` fixed Japanese title and venue wrapping
+  and strengthened the Chrome checks.
 - The catalog has 18 venues. Seven parsers are active; the four Yoshimoto
   halls remain official-link pins with collection disabled after a robots
   refusal. 元町映画館 remains excluded pending linking permission.
@@ -41,10 +44,17 @@ Current as of 2027-01-01. The current `main` commit is `5df2e00`.
   or paid access, [review poster licensing](RULES-AND-VALIDATION.md#tmdb-film-poster-licensing).
   Obtain a commercial agreement or disable posters and use venue tiles.
 
+## On dev
+
+- `da18539` separates the desktop views at 1024 px. 一覧 centers tickets
+  in one column and switches to two at 1280 px. 地図 pairs a wide map with
+  a results rail. タイムライン spans the full width with one row of controls.
+  All views share the filter dialog.
+- `73ddfd6` fits detail posters to the viewport on desktop and phones
+  while keeping the venue tile fallback.
+
 ## Open items
 
-- Ruslan chose 番組切符. The implementation is on the separate
-  `theme-ticket` branch. It is not yet live and awaits integration.
 - Resolve the empty 出典 line for 第七藝術劇場 and 京都シネマ.
 - Consider an optional venue URL parameter.
 - Candidate follow-ups: favorites, `.ics`, month calendar, venue pages and

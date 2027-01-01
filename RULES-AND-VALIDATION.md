@@ -141,6 +141,13 @@ Keep lints enabled and preserve test coverage. No check needs a live venue.
 - Impeccable is installed for Codex under `.agents/` without the design hook. Product facts are in [PRODUCT.md](PRODUCT.md). Run it with `IMPECCABLE_OFFLINE=1` and `DO_NOT_TRACK=1`. Priority order: project rules and trust labels, then deslop-ui, then Impeccable.
 - CI runs `npx impeccable detect --github site --report-unused-ignores`. Exit code 2 means findings. Waive a deliberate choice with `npx impeccable ignores add-value <rule> <value> --reason "..."`, or with an inline ignore comment when a single value cannot be waived in the config. Check a finding against the rendered page before changing anything.
 
+## Versions
+
+- Check widths of 1920, 1440, 1280, 1024, 390 and 320 CSS pixels.
+- Cover 一覧 (list), タイムライン (timeline), 地図 (map), 会場一覧 (venue
+  directory), listing detail and 情報 (site information).
+- Check each view at each width in light and dark. The site is Japanese only.
+
 ## TMDB film poster licensing
 
 - The TMDB API key is registered for non-commercial use.
