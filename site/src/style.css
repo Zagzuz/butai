@@ -327,11 +327,15 @@ h1, .when .time { font-size-adjust: ch-width .456; }
 .when::after { bottom: -6px; }
 .links { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-size: var(--meta); color: var(--muted); }
 article .links { column-gap: 6px; line-height: 1.4; }
-article .links:has(.tag + .venue-link + .external) { flex-wrap: nowrap; }
 article .tag .icon { display: none; }
 article .external { flex: none; }
 article .external:not(:first-child) { margin-left: auto; }
 .venue-link { text-wrap: balance; overflow-wrap: anywhere; text-align: left; text-decoration: underline dotted var(--control); line-height: 1.6; }
+/* Reserve the longest word before fitting the source link alongside it. */
+article .venue-link {
+  display: block; flex: 1 1 min-content; max-width: max-content;
+  word-break: keep-all; overflow-wrap: break-word;
+}
 article details[open] { padding-bottom: 12px; }
 .place { padding-block: 16px; font-size: var(--meta); color: var(--muted); }
 .place h2 { color: var(--ink); font: 800 1.625rem/1.4 var(--display); }

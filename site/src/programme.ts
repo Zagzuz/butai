@@ -114,10 +114,24 @@ function when(show: Show) {
   return node;
 }
 
+function venueLink(name: string, select: () => void, expanded: boolean) {
+  if (expanded) return button(name, select, "venue-link");
+  const link = button("", select, "venue-link");
+  // Break around katakana runs (including ー) and known compounds.
+  // プラネット + プラスワン may need two lines with enlarged text.
+  const parts = name.split(/(プラネット(?=プラスワン)|[\p{Script=Katakana}ー]{2,}・?|森ノ宮|お笑い|繁昌亭|藝術劇場|漫才劇場)/u);
+  for (const part of parts) {
+    if (!part) continue;
+    if (link.hasChildNodes()) link.append(element("wbr"));
+    link.append(part);
+  }
+  return link;
+}
+
 function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => void, expanded = false) {
   const links = element("div", "", "links");
   if (select || expanded) links.append(tag(venue.category));
-  if (select) links.append(button(venue.name_ja, select, "venue-link"));
+  if (select) links.append(venueLink(venue.name_ja, select, expanded));
   else if (expanded) links.append(element("span", venue.name_ja));
   if (show.origin === "manual" && (select || expanded || venue.status !== "manual"))
     links.append(element("span", "手動掲載"));

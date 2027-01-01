@@ -380,7 +380,7 @@ try {
   await checkListNotice();
   await phone.close();
   await checkCompactSchedule(browser, serve, errors);
-  await checkTicketTitles(browser, serve, errors);
+  await checkTicketText(browser, serve, errors);
   await checkDaySwipes(browser, serve, errors);
   await checkLongList(browser, serve, errors);
   await checkTileInk(browser, serve, errors);
@@ -664,11 +664,16 @@ async function checkCompactSchedule(browser, serve, errors) {
   await page.close();
 }
 
-async function checkTicketTitles(browser, serve, errors) {
+async function checkTicketText(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors, { isMobile: true });
   const film = data.events.find(e => e.venue_id === "cinema");
+  const cinema = data.venues.find(v => v.id === film.venue_id);
+  const names = ["アップリンク京都", "シアターセブン", "シネ・リーブル神戸"];
+  data.venues = names.map((name_ja, i) => ({ ...cinema, id: "cinema-" + i, name_ja }));
   const titles = ["特別上映 アマデウス 4Kレストア版", "アマデウス 4Kレストア版", "AB12".repeat(64)];
-  data.events = titles.map(title => ({ ...film, title, time: "18:00" }));
+  data.events = titles.map((title, i) => ({
+    ...film, title, venue_id: data.venues[i].id, origin: "scraped", time: "18:00",
+  }));
   await page.reload();
   const listings = page.locator(".listing");
   await listings.first().waitFor();
@@ -676,8 +681,22 @@ async function checkTicketTitles(browser, serve, errors) {
   for (const [width, height] of [[320, 568], [360, 740], [390, 844]]) {
     await page.setViewportSize({ width, height });
     assert.deepEqual(await listings.allTextContents(), titles);
-    assert.ok(await page.locator("body, #results, article, .listing").evaluateAll(nodes =>
+    assert.ok(await page.locator("body, #results, article, .listing, article .links, .venue-link").evaluateAll(nodes =>
       nodes.every(el => el.scrollWidth <= el.clientWidth)));
+    const venues = page.locator("article .venue-link");
+    assert.deepEqual(await venues.allTextContents(), names);
+    assert.ok(await venues.evaluateAll(nodes => nodes.every(link => {
+      const range = document.createRange();
+      for (const [word] of link.textContent.matchAll(/[ァ-ヺー]+/g)) {
+        const node = [...link.childNodes].find(n => n.textContent.includes(word));
+        if (!node) return false; // No explicit break inside the word.
+        const start = node.textContent.indexOf(word);
+        range.setStart(node, start);
+        range.setEnd(node, start + word.length);
+        if (range.getClientRects().length !== 1) return false;
+      }
+      return true;
+    })), "each katakana word stays on one line");
     assert.ok(await listings.evaluateAll(nodes => nodes.every(el => el.scrollHeight <= el.clientHeight)));
     assert.ok(await page.locator(".when .time").evaluateAll(times => times.every(time =>
       time.offsetWidth <= time.parentElement.clientWidth)));
