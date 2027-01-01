@@ -622,9 +622,17 @@ async function checkDaySwipes(browser, serve, errors) {
       const { right, top } = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(right - 10, top + 20));
     }), "a drag from the screen edge must not hide the tile");
+    // Momentum can outlast touchend and move the grid off zero again.
+    // Listen before releasing so even a drag without inertia is covered.
+    await grid.evaluate(el => {
+      window.scrollFinished = false;
+      el.addEventListener("scrollend", () => { window.scrollFinished = true; }, { once: true });
+    });
     await touch("touchEnd");
+    await page.waitForFunction(() => window.scrollFinished);
     await checkDay(first);
     await grid.evaluate(el => { el.scrollLeft = 0; });
+    assert.equal(await grid.evaluate(el => el.scrollLeft), 0);
     await pull(96);
     await checkHint("初日", 96);
     await release();
