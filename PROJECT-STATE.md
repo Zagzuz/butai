@@ -1,7 +1,7 @@
 # butai project state
 
-Tasks 1–17 are implemented locally on `dev` with the Yoshimoto limitation
-below. The supervisor handles pushes and hosted CI. Read the
+Local work on `dev` includes Tasks 1–19 and 21–22, with the Yoshimoto
+limitation below. The supervisor handles pushes and hosted CI. Read the
 [collection and validation rules](RULES-AND-VALIDATION.md) before
 adding a venue.
 
@@ -110,9 +110,16 @@ except when the timeline fills the width.
   link. Stale events retain a warning and the last successful collection
   time if known. Check 出典 before visiting.
 - **タイムライン** shows one day, including earlier starts today in muted
-  text. Switch dates using the strip. The current time line moves every
-  minute. Each timed block spans one hour for layout only. The data supplies
-  no end times. Close starts stack in separate lanes. Untimed entries
+  text. Switch dates using the strip or start a new touch swipe while
+  already at a grid edge. Swipe left at the right edge for the next listed
+  day or right at the left edge for the previous one. A pull of at least
+  60 px changes the day on release, skipping dates without matching shows.
+  The strip and URL follow the date. The next day opens at the start and
+  the previous day at the end. At the limits, 初日 or 最終日 appears
+  during the pull and the date stays put.
+  The current time line moves every minute. Each timed block spans one
+  hour for layout only. The data supplies no end times. Close starts
+  stack in separate lanes. Untimed entries
   appear under their venue. Tap a block for the full title, billing,
   notices and source. Link-only rows lead to official schedules.
 - **地図** uses keyless maps with linked attribution in both themes.
@@ -454,3 +461,17 @@ or failed fetch ends the attempt for that venue.
 17. **Done locally.** Normalize TMDB credentials and diagnose search failures.
     The first run recorded no status or network error code, so its exact
     cause remains unknown.
+18. **Done locally.** Move mobile search and filters into a sheet to leave
+    more room for the list and timeline.
+19. **Done locally.** Keep the incomplete-data notice and update time
+    visible on phones.
+20. **Concepts only.** Four theme concepts exist only on the local
+    `themes` branch. None has been chosen or implemented.
+21. **Done locally.** Add timeline edge swipes and day-limit hints while
+    keeping the date strip available to mouse and keyboard users.
+22. **Reviewed locally.** Chrome 159 touch emulation replayed a move from
+    the previous gesture, even on a plain scroller. This cancelled both
+    the return swipe and the final-day hint in review. With clean input,
+    immediate reversals and both limit hints worked on the local snapshot
+    at 390 and 320 px in both themes. The smoke suite now covers these
+    cases. Site behavior is unchanged. Physical iOS testing remains open.
