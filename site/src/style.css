@@ -599,7 +599,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   body[data-view=map] #results { --pad: 14px; }
   body[data-view=map] .show-map { display: none; }
   .atlas { grid-column: 2; }
-  body[data-view=list] #content { max-width: 960px; margin-inline: auto; }
+  body[data-view=list]:not(.schedule-list) #content { max-width: 960px; margin-inline: auto; }
   body[data-view=list] .day { font-size: 2rem; }
   .place h2 { font-size: 1.875rem; }
   body[data-view=list] article {
@@ -618,25 +618,39 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   .schedule-list header { padding-inline: var(--edge); }
   .schedule-list main {
     margin-inline: var(--edge);
-    grid-template-columns: min(50%, 512px) minmax(0, 1fr); column-gap: var(--pad);
+    grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--pad);
   }
   .schedule-list #tools > nav { padding-left: 0; }
   .schedule-list .summary { padding-right: 0; }
   .schedule-list :is(#expand, #applied, #clear) { display: none; }
+  .schedule-list #results { margin-left: calc(var(--edge) / 2); }
   .schedule-list article { margin-inline: 0; }
+  /* Use the extra room within a wide ticket to line up venue and source. */
+  @container (width >= 52rem) {
+    .schedule-list article .when + div {
+      display: grid; grid-template-columns: minmax(0, 1fr) max(18rem, 40%);
+      align-items: center; column-gap: var(--pad);
+    }
+    .schedule-list article :is(details, .warning) { grid-column: 1 / -1; justify-self: start; }
+  }
   /* The last loaded day must reach the top before Next can reveal more.
      Allow for the 44px expansion button and its top margin as well. */
   .schedule-list .day-group:has(+ .more) {
     min-height: calc(100cqh - var(--footer-height) - 44px - 20px);
   }
   .schedule-list #list-panel {
-    grid-area: 3 / 2; align-self: start; max-height: 100%;
+    grid-area: 3 / 2; width: 288px; min-height: 0;
+    margin-right: calc(var(--edge) / 2); margin-bottom: 12px; --pad: 16px;
     display: flex; flex-direction: column; background: var(--raised);
   }
   #list-panel .list-dates { flex: none; background: var(--subtle); }
   #list-panel .list-dates [data-day] { flex: 1 0 auto; }
   #list-panel #filters { display: block; container-type: inline-size; overflow: auto; padding: var(--pad); }
   #list-panel #period { gap: 8px; margin-bottom: var(--pad); }
+  @container (width >= 15rem) {
+    #list-panel #period { display: grid; grid-template-columns: 1fr 1fr auto; }
+    #list-panel #period::before { grid-column: 1 / -1; }
+  }
   #list-panel .fields { gap: var(--pad); }
   #list-panel :is(#period, #tod, #category)::before {
     content: attr(aria-label); flex-basis: 100%; font-weight: 700;
@@ -646,9 +660,6 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   #list-panel #active button:disabled { visibility: visible; }
   #list-panel #category button[aria-pressed=true] { background: var(--surface); }
   #list-panel #tod button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
-  @container (width >= 32rem) {
-    #list-panel #period button { flex-basis: auto; }
-  }
 
   /* A single venue still uses the full-width programme. */
   body[data-view=list] #content:has(.place ~ .day-group) { max-width: none; }

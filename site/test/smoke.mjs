@@ -813,9 +813,20 @@ async function checkCompactSchedule(browser, serve, errors) {
     assert.ok(a.x === b.x && a.bottom <= b.top);
     const panel = await page.locator("#list-panel").boundingBox();
     const column = await page.locator("#results").boundingBox();
-    assert.ok(column.width >= 480 && column.width <= 540);
-    assert.ok(a.x > 0 && a.right <= width / 2 && a.right < panel.x);
-    assert.ok(Math.abs(width - panel.x - panel.width - a.x) < 1);
+    const tools = await page.locator("#tools").boundingBox();
+    const edge = width / 32;
+    assert.equal((await page.locator("h1").boundingBox()).x, edge);
+    assert.equal((await page.locator("#tools nav").boundingBox()).x, edge);
+    assert.equal(a.x, edge * 1.5);
+    assert.equal(width - panel.x - panel.width, a.x);
+    assert.equal(panel.x - column.x - column.width, 24);
+    assert.equal(a.width, await page.locator("#results").evaluate(el => el.clientWidth));
+    assert.ok(panel.width >= 280 && panel.width <= 340);
+    assert.equal(panel.y, tools.y + tools.height);
+    assert.equal(panel.y, column.y);
+    assert.equal(panel.y + panel.height, page.viewportSize().height - 12);
+    assert.ok(await page.locator("#filters, #period, #tod, #category").evaluateAll(groups =>
+      groups.every(group => group.scrollWidth <= group.clientWidth)), "only the day strip can scroll horizontally");
     assert.equal(await page.locator("#list-panel #period [aria-pressed=true]").innerText(), "2032-01-03");
     await desktopView("timeline");
   }
@@ -1036,11 +1047,13 @@ async function checkLongList(browser, serve, errors) {
   assert.ok(await search.evaluate((el, original) => el === original, input));
   assert.equal(await page.locator("dialog[open], #expand:visible").count(), 0);
   const results = page.locator("#results");
+  const panelBefore = await panel.boundingBox();
   const before = await dates.boundingBox();
   const scroll = el => { el.scrollTop = 0; el.scrollTop = 300; return el.scrollTop; };
   assert.ok(await results.evaluate(scroll) > 0);
   assert.deepEqual(await dates.boundingBox(), before);
   assert.ok(await panel.locator("#filters").evaluate(scroll) > 0);
+  assert.deepEqual(await panel.boundingBox(), panelBefore);
   assert.deepEqual(await dates.boundingBox(), before);
   assert.ok(await results.evaluate(el => el.scrollTop > 0));
   assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));

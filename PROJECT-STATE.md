@@ -2,6 +2,16 @@
 
 Current as of 2027-01-02. `b64bf4e` was fast-forwarded to `dev` and `main`; dev CI passed, and the [Pages deployment](https://github.com/Zagzuz/butai/actions/runs/53179103228) succeeded. The live site was verified at 1440, 1024 and 390 px.
 
+## Local work on `list-narrow`
+
+Task 34 changes 一覧 from 1024 px. A 288 px filter panel runs from the
+bottom of the toolbar to 12 px above the viewport edge. The day strip
+stays in place as filters scroll. One ticket column fills the remaining
+width. Its left margin and the panel’s right margin are 1.5 times the
+header inset. The header, tabs and phone layout keep their previous spacing.
+Local checks and light and dark comparisons against `6950e67` passed.
+This change has not been published.
+
 ## Main
 
 - The private [GitHub Pages test](https://zagzuz.github.io/butai/) uses
