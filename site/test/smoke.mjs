@@ -34,7 +34,7 @@ try {
   const filters = () => $("#expand").click();
   const closeSheet = async () => {
     await click("閉じる");
-    await $("#tools #filters").waitFor({ state: "attached" });
+    await $("#list-panel #filters").waitFor({ state: "attached" });
   };
   async function checkPins() {
     const pins = await $(".pin").evaluateAll(nodes => nodes.map(node => ({
@@ -141,7 +141,8 @@ try {
     assert.ok(hint.y >= fields.y + fields.height && hint.y + hint.height <= categories.y);
   }
   await $("#results").evaluate(el => { el.scrollTop = 0; });
-  await filters();
+  assert.ok(await $("#list-panel #period").isVisible());
+  assert.ok(await $("#expand").isHidden());
   const categoryRow = await $("#category").boundingBox();
   const hints = ["午前 12:00より前", "昼 12:00〜16:59", "夕 17:00〜17:59", "夜 18:00〜"];
   assert.deepEqual(await $("#tod button").allTextContents(), ["午前", "昼", "夕", "夜"]);
@@ -165,7 +166,7 @@ try {
   await night.click();
   assert.deepEqual(await $("#category").boundingBox(), categoryRow);
   assert.equal(await $("article").count(), 1);
-  await closeSheet();
+  assert.equal(await $("#applied:visible, #clear:visible").count(), 0);
   await view("map");
   assert.equal(await $(".pin").count(), 1);
   await filters();
@@ -788,7 +789,7 @@ async function checkCompactSchedule(browser, serve, errors) {
   }
   await page.locator("#expand").click();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.locator("#tools #filters").waitFor({ state: "attached" });
+  await page.locator("#list-panel #filters").waitFor({ state: "attached" });
   assert.equal(await page.locator("dialog[open]").count(), 0);
   assert.equal(await page.locator("#applied").innerText(), "2032-01-03");
   await page.locator("#expand").click();
@@ -806,8 +807,12 @@ async function checkCompactSchedule(browser, serve, errors) {
     assert.ok(await page.locator(".atlas").isHidden());
     const [a, b] = await page.locator("article").evaluateAll(rows =>
       rows.map(row => row.getBoundingClientRect().toJSON()));
-    assert.ok(a.y === b.y && a.right < b.left && b.right >= width - 48);
     assert.equal(await page.locator(".list-dates button:disabled").count(), 2);
+    assert.ok(a.x === b.x && a.bottom <= b.top);
+    const panel = await page.locator("#list-panel").boundingBox();
+    assert.ok(a.x > 0 && a.right < panel.x && a.width < panel.width);
+    assert.ok(Math.abs(width - panel.x - panel.width - a.x) < 1);
+    assert.equal(await page.locator("#list-panel #period [aria-pressed=true]").innerText(), "2032-01-03");
     await desktopView("timeline");
   }
   await page.close();

@@ -35,7 +35,7 @@ interface Panel {
 
 function position() {
   const grid = content.querySelector(".timeline");
-  const scope = ["header", "#tools", ".list-dates", "#results", ".atlas", ".bottom"]
+  const scope = ["header", "#tools", ".list-dates", "#list-panel", "#results", ".atlas", ".bottom"]
     .find(s => document.activeElement?.closest(s));
   return {
     top: results.scrollTop, x: grid?.scrollLeft, y: grid?.scrollTop,
@@ -136,8 +136,8 @@ function start(data: Schedule) {
   }
   function clear() {
     change({ date: "all", cat: undefined, tod: [], q: "" });
-    const target = get("#filters").closest("dialog") ? "[data-period=all]" : "#expand";
-    get(target).focus();
+    const all = get("[data-period=all]");
+    (all.offsetWidth ? all : get("#expand")).focus();
   }
   function browse() { navigate("list", { directory: true }); }
   function select(v: Venue) { navigate(state.view === "map" ? "map" : "list", { venue: v.id }); }
@@ -199,6 +199,7 @@ function start(data: Schedule) {
     removeListDates?.();
     removeListDates = undefined;
     document.body.dataset.view = state.view;
+    document.body.classList.toggle("schedule-list", state.view === "list" && !panel.directory && !selected);
     ui(state, !!panel.directory);
     compact.textContent = (stamp.startsWith(today) ? "" : stamp.slice(5, 10).replace("-", "/") + " ") +
       stamp.slice(11) + "更新";

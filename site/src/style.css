@@ -87,7 +87,7 @@
 ::selection { background: var(--accent); color: var(--on-accent); }
 input { caret-color: var(--accent); }
 * { box-sizing: border-box; }
-#results, .timeline, dialog { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
+#results, #list-panel, .timeline, dialog { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
 [hidden] { display: none !important; }
 body, h1, h2, h3, h4, p { margin: 0; }
 body {
@@ -204,7 +204,7 @@ main { display: grid; flex: 1; min-height: 0; grid-template: auto auto minmax(0,
 #results { overflow: auto; isolation: isolate; scroll-padding-top: 64px; }
 #tools, nav { font-size: var(--ui); }
 #tools { grid-column: 1 / -1; max-height: 45dvh; overflow: auto; scrollbar-width: thin; }
-#tools > nav, #tools > #filters { display: none; }
+#tools > nav, #list-panel { display: none; }
 #venues { padding-inline: 8px; }
 #venues, #expand, .views { font-weight: 700; }
 #expand { color: var(--accent); font-size: var(--ui); gap: 6px; }
@@ -608,13 +608,46 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   .venue, .group .tag { padding-inline: 16px; }
   .venue { flex-flow: row wrap; align-items: center; justify-content: start; gap: 4px; }
   .venue button { font-size: .9375rem; }
-  body[data-view=list] #content:has(.day-group) { max-width: none; }
-  body[data-view=list] .day-group {
+
+  /* Keep the filters in the viewport beside the scrolling ticket column.
+     Each column can scroll independently in a short window. */
+  .schedule-list { --edge: min(3.125vw, 80px); }
+  .schedule-list header { padding-inline: var(--edge); }
+  .schedule-list main {
+    margin-inline: var(--edge);
+    grid-template-columns: min(46%, 672px) minmax(0, 1fr); column-gap: var(--pad);
+  }
+  .schedule-list #tools > nav, .schedule-list .slot { padding-left: 0; }
+  .schedule-list .summary { padding-right: 0; }
+  .schedule-list :is(#expand, #applied, #clear) { display: none; }
+  .schedule-list article { margin-inline: 0; }
+  .schedule-list #list-panel {
+    grid-area: 3 / 2; align-self: start; max-height: 100%; overflow: auto;
+    container-type: inline-size; background: var(--raised); padding: var(--pad);
+    display: block;
+  }
+  #list-panel #period { gap: 8px; margin-bottom: var(--pad); }
+  #list-panel .fields { gap: var(--pad); }
+  #list-panel :is(#period, #tod, #category)::before {
+    content: attr(aria-label); flex-basis: 100%; font-weight: 700;
+  }
+  #list-panel #tod::before { content: "時間帯"; }
+  #list-panel #active { text-align: end; margin-top: 8px; }
+  #list-panel #active button:disabled { visibility: visible; }
+  #list-panel #category button[aria-pressed=true] { background: var(--surface); }
+  #list-panel #tod button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+  @container (width >= 32rem) {
+    #list-panel #period button { flex-basis: auto; }
+  }
+
+  /* A single venue still uses the full-width programme. */
+  body[data-view=list] #content:has(.place ~ .day-group) { max-width: none; }
+  body[data-view=list] .place ~ .day-group {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 20px; padding-inline: var(--pad);
   }
-  body[data-view=list] :is(.day, .slot) { grid-column: 1 / -1; margin-inline: calc(-1 * var(--pad)); }
-  body[data-view=list] article { margin-inline: 0; }
+  body[data-view=list] .place ~ .day-group :is(.day, .slot) { grid-column: 1 / -1; margin-inline: calc(-1 * var(--pad)); }
+  body[data-view=list] .place ~ .day-group article { margin-inline: 0; }
 }
 @media (width < 420px) {
   #category { gap: 4px; }
@@ -642,6 +675,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   article .venue-tile { grid-area: 1 / 2; }
 }
 @media (hover: hover) {
+  #list-panel button[aria-pressed=false]:hover { background: var(--surface); text-decoration: underline; text-underline-offset: 4px; }
   article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover, #theme:hover,
   .list-dates [data-day]:not([aria-current]):hover { background-color: var(--raised); }
   a:hover, .venue-link:hover, .name:hover, .back:hover, summary:hover, #about:hover { color: var(--accent); }

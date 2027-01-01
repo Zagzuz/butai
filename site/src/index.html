@@ -41,6 +41,14 @@
         <div class="views track"></div>
         <button id="venues">会場一覧</button>
       </nav>
+      <div class="summary">
+        <button id="expand" aria-haspopup="dialog" aria-describedby="applied">検索・絞り込み</button>
+        <span id="applied"></span>
+        <button id="clear" hidden>条件解除</button>
+        <time></time>
+      </div>
+    </div>
+    <aside id="list-panel" aria-label="検索・絞り込み">
       <div id="filters">
         <div id="period" class="track strip" role="group" aria-label="日程（日本時間）"></div>
         <div class="query">
@@ -59,13 +67,7 @@
           <div id="active"><button disabled>条件解除</button></div>
         </div>
       </div>
-      <div class="summary">
-        <button id="expand" aria-haspopup="dialog" aria-describedby="applied">検索・絞り込み</button>
-        <span id="applied"></span>
-        <button id="clear" hidden>条件解除</button>
-        <time></time>
-      </div>
-    </div>
+    </aside>
     <section id="results" tabindex="-1" aria-label="検索結果" aria-busy="true">
       <div id="content">
         <div class="empty loading">予定を読み込み中…<div></div><div></div><div></div></div>

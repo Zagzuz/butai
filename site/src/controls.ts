@@ -135,7 +135,7 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
   const expand = get("#expand");
   expand.prepend(icon("search"));
   const filters = get("#filters");
-  const summary = get(".summary");
+  const panel = get("#list-panel");
   expand.onclick = () => {
     const sheet = openDialog("検索・絞り込み", filters);
     const close = () => sheet.close();
@@ -144,7 +144,7 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     sheet.addEventListener("close", () => {
       desktop.removeEventListener("change", close);
       window.removeEventListener("popstate", close);
-      summary.before(filters);
+      panel.append(filters);
       get("#hint").hidden = true;
       if (search.value !== state.q) change({ q: search.value });
     });
