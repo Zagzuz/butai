@@ -434,8 +434,7 @@ body[data-view=timeline] #content > :not(.timeline) { flex: none; }
   font-size: var(--meta); line-height: 1.3; text-align: left; background: var(--tint);
   border: 1px solid var(--raised);
 }
-.block strong { color: var(--color); }
-.block.clipped { clip-path: inset(50%); }
+.block strong { color: var(--color); position: sticky; left: calc(var(--venue) + 4px); }
 .block span {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   width: 100%; overflow: hidden;

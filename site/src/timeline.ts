@@ -163,19 +163,13 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
     }
   }
 
-  // Hide fragments whose start time is under the sticky column. Measure
-  // before writing and keep clipped buttons in the keyboard tab order.
+  // The sticky column covers only the overlapping pixels. Reveal the
+  // entire start when keyboard navigation reaches a partly covered tile.
   const timed = [...sheet.querySelectorAll<HTMLButtonElement>(".block")];
-  function clipStarts() {
-    const edge = corner.getBoundingClientRect().right;
-    const clipped = timed.map(node => node.getBoundingClientRect().left < edge);
-    timed.forEach((node, i) => node.classList.toggle("clipped", clipped[i]));
-  }
-  grid.addEventListener("scroll", clipStarts);
-  new ResizeObserver(clipStarts).observe(grid);
   grid.addEventListener("focusin", event => {
     const node = event.target;
-    if (node instanceof HTMLButtonElement && node.matches(".block.clipped"))
+    if (node instanceof HTMLButtonElement && node.matches(".block") &&
+        node.getBoundingClientRect().left < corner.getBoundingClientRect().right)
       node.scrollIntoView({ block: "nearest", inline: "start" });
   });
 
@@ -197,7 +191,6 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
   function initialScroll(landing?: Landing) {
     if (landing) {
       grid.scrollLeft = landing === "start" ? 0 : grid.scrollWidth;
-      clipStarts();
       return;
     }
     const first = events.find(e => e.time)?.time;
@@ -207,7 +200,6 @@ export function timeline(venues: Venue[], events: Show[], current: string | unde
       const offset = (minutes(current ?? first!) / 60 - start) * hour;
       // Start on a whole tick, with room to read the current time on either side.
       grid.scrollLeft = Math.floor((offset - (current ? available / 3 : 0)) / hour) * hour;
-      clipStarts();
     }
   }
   return { grid, header, initialScroll, update };

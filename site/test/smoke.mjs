@@ -351,17 +351,14 @@ try {
   const left = (await label.boundingBox()).x;
   assert.ok(await grid.evaluate(el => el.scrollWidth > el.clientWidth));
   const start = await firstBlock.evaluate(el => el.offsetLeft);
-  async function scrollToStart(offset, clipped) {
+  for (const offset of [0, 1, hour - 1]) {
     await grid.evaluate((el, x) => { el.scrollLeft = x; }, start + offset);
-    await phone.waitForFunction(expected =>
-      (getComputedStyle(document.querySelector(".block")).clipPath !== "none") === expected, clipped);
+    assert.ok(await firstBlock.evaluate(el => {
+      const { right, top } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(right - 0.5, top + 10));
+    }), "the exposed part of a tile stays tappable up to the venue column");
   }
-  await scrollToStart(hour - 1, true);
-  await scrollToStart(0, false);
-  await scrollToStart(1, true);
-  assert.equal(await phone.locator(".block").nth(1).evaluate(el => getComputedStyle(el).clipPath), "none");
   await firstBlock.focus();
-  await phone.waitForFunction(() => getComputedStyle(document.querySelector(".block")).clipPath === "none");
   assert.ok((await firstBlock.boundingBox()).x >= left + (await label.boundingBox()).width);
   await grid.evaluate(el => { el.scrollLeft = el.scrollWidth; });
   assert.equal((await label.boundingBox()).x, left);
@@ -572,6 +569,21 @@ async function checkDaySwipes(browser, serve, errors) {
     await page.goto("http://localhost/preview/index.html?" + new URLSearchParams({ ...filters, date: first }));
     await checkDay(first);
     assert.equal(await page.locator("html").getAttribute("data-theme"), colorScheme);
+    // Start inside the reserved screen edge. A little native scroll puts
+    // the start under the sticky label while most of the tile is exposed.
+    const tile = grid.locator(".block").first();
+    await tile.evaluate(el => { el.closest(".timeline").scrollLeft = el.offsetLeft; });
+    await pull(-28, 0, width - 10);
+    await page.waitForFunction(() => {
+      const el = document.querySelector(".block");
+      return el.closest(".timeline").scrollLeft > el.offsetLeft;
+    });
+    assert.ok(await tile.evaluate(el => {
+      const { right, top } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(right - 10, top + 20));
+    }), "a drag from the screen edge must not hide the tile");
+    await touch("touchEnd");
+    await checkDay(first);
     await grid.evaluate(el => { el.scrollLeft = 0; });
     await pull(96);
     await checkHint("初日");
