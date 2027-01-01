@@ -591,7 +591,18 @@ async function checkDaySwipes(browser, serve, errors) {
     await touch("touchEnd");
     assert.equal(await page.evaluate(() => window.claimed), false);
   }
-  const atEnd = () => grid.evaluate(el => el.scrollWidth - el.clientWidth - el.scrollLeft <= 1);
+  async function finishNativeScroll() {
+    // Momentum can outlast touchend. Listen before releasing so even a
+    // drag without inertia finishes before the next gesture.
+    await grid.evaluate(el => {
+      window.scrollFinished = false;
+      el.addEventListener("scrollend", () => { window.scrollFinished = true; }, { once: true });
+    });
+    await touch("touchEnd");
+    await page.waitForFunction(() => window.scrollFinished);
+    assert.equal(await page.evaluate(() => window.claimed), false);
+  }
+  const atEnd = el => el.scrollWidth - el.clientWidth - el.scrollLeft <= 1;
   async function swipeTo(dx, date) {
     const url = page.url();
     await pull(dx);
@@ -600,7 +611,7 @@ async function checkDaySwipes(browser, serve, errors) {
     await release();
     await checkDay(date);
     if (dx < 0) assert.equal(await grid.evaluate(el => el.scrollLeft), 0);
-    else assert.ok(await atEnd());
+    else assert.ok(await grid.evaluate(atEnd));
   }
   async function checkPhone(width, height, colorScheme, reducedMotion) {
     reduce = reducedMotion === "reduce";
@@ -622,14 +633,7 @@ async function checkDaySwipes(browser, serve, errors) {
       const { right, top } = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(right - 10, top + 20));
     }), "a drag from the screen edge must not hide the tile");
-    // Momentum can outlast touchend and move the grid off zero again.
-    // Listen before releasing so even a drag without inertia is covered.
-    await grid.evaluate(el => {
-      window.scrollFinished = false;
-      el.addEventListener("scrollend", () => { window.scrollFinished = true; }, { once: true });
-    });
-    await touch("touchEnd");
-    await page.waitForFunction(() => window.scrollFinished);
+    await finishNativeScroll();
     await checkDay(first);
     await grid.evaluate(el => { el.scrollLeft = 0; });
     assert.equal(await grid.evaluate(el => el.scrollLeft), 0);
@@ -640,11 +644,13 @@ async function checkDaySwipes(browser, serve, errors) {
     assert.equal(await grid.evaluate(el => el.scrollLeft), 0);
 
     await grid.evaluate(el => { el.scrollLeft = el.scrollWidth - el.clientWidth - 32; });
-    assert.ok(!await atEnd());
+    assert.ok(!await grid.evaluate(atEnd));
     await pull(-128);
-    assert.ok(await atEnd());
+    // CDP can acknowledge touchMove before the compositor's scroll is
+    // visible to JS. The drag itself must reach the edge before release.
+    await page.waitForFunction(atEnd, await grid.elementHandle());
     assert.ok(await hint.isHidden());
-    await touch("touchEnd");
+    await finishNativeScroll();
     await checkDay(first);
 
     await ignoredPull(-96, width - 12);
@@ -658,11 +664,11 @@ async function checkDaySwipes(browser, serve, errors) {
     await release("touchCancel");
     await checkDay(first);
     await pull(-72, -140);
-    await touch("touchEnd");
-    assert.equal(await page.evaluate(() => window.claimed), false);
     await page.waitForFunction(() => document.querySelector(".timeline").scrollTop > 0);
+    await finishNativeScroll();
+    assert.ok(await grid.evaluate(el => el.scrollTop > 0));
     await checkDay(first);
-    assert.ok(await atEnd());
+    assert.ok(await grid.evaluate(atEnd));
 
     // Reverse immediately at each landing, with no intervening touch or scroll.
     await swipeTo(-60, middle);
@@ -680,7 +686,7 @@ async function checkDaySwipes(browser, serve, errors) {
     await checkHint("最終日", -96);
     await release();
     await checkDay(last);
-    assert.ok(await atEnd());
+    assert.ok(await grid.evaluate(atEnd));
 
     // After going back, return to the left edge for another previous day.
     await grid.evaluate(el => { el.scrollLeft = 0; });
