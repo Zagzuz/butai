@@ -21,7 +21,7 @@ export function dayStep(direction: "previous" | "next", label: string, jump: () 
   return node;
 }
 
-export function listDates(results: HTMLElement, dates: string[], today: string, reveal: () => void) {
+export function listDates(results: HTMLElement, panel: HTMLElement, dates: string[], today: string, reveal: () => void) {
   const nav = element("nav", "", "dates list-dates");
   nav.setAttribute("aria-label", "一覧の日付");
   const strip = element("div", "", "strip");
@@ -32,11 +32,11 @@ export function listDates(results: HTMLElement, dates: string[], today: string, 
   const chips = dates.map((date, i) => dayChip(date, () => jump(i), date === today));
   strip.append(...chips);
   nav.append(previous, strip, next);
-  results.before(nav);
+  panel.prepend(nav);
 
   function jump(index: number) {
     if (index >= groups.length) reveal();
-    // Only the results scroll. The tools and strip occupy their own rows above it.
+    // Align the day with the results viewport regardless of the strip's position.
     const offset = groups[index]!.getBoundingClientRect().top - results.getBoundingClientRect().top;
     results.scrollTo({
       top: results.scrollTop + offset,
@@ -63,6 +63,7 @@ export function listDates(results: HTMLElement, dates: string[], today: string, 
     strip.scrollLeft = chip.offsetLeft + (chip.offsetWidth - strip.clientWidth) / 2;
   }
   const resize = new ResizeObserver(() => sync(true));
+  resize.observe(strip);
   resize.observe(results);
   resize.observe(results.firstElementChild!);
   results.onscroll = () => sync();

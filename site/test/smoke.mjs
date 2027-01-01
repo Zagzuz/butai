@@ -807,7 +807,9 @@ async function checkCompactSchedule(browser, serve, errors) {
     assert.ok(await page.locator(".atlas").isHidden());
     const [a, b] = await page.locator("article").evaluateAll(rows =>
       rows.map(row => row.getBoundingClientRect().toJSON()));
-    assert.equal(await page.locator(".list-dates button:disabled").count(), 2);
+    assert.equal(await page.locator(".list-dates").count(), 1);
+    assert.equal(await page.locator("#list-panel .list-dates button:disabled").count(), 2);
+    assert.deepEqual(await page.locator("#list-panel #tod button:visible").allTextContents(), ["午前", "昼", "夕", "夜"]);
     assert.ok(a.x === b.x && a.bottom <= b.top);
     const panel = await page.locator("#list-panel").boundingBox();
     const column = await page.locator("#results").boundingBox();
@@ -912,7 +914,7 @@ async function checkTicketText(browser, serve, errors) {
       time.offsetWidth <= time.parentElement.clientWidth)));
     if (width >= 1024) {
       const slots = page.locator(".slot");
-      assert.deepEqual(await slots.allTextContents(), ["午前", "昼", "夜", "レイト", "公開日・時刻未定"]);
+      assert.deepEqual(await slots.allTextContents(), ["午前", "昼", "夕", "夜", "レイト", "公開日・時刻未定"]);
       assert.ok(await slots.evaluateAll(nodes => {
         const results = document.querySelector("#results").getBoundingClientRect();
         const date = document.querySelector(".day time").getBoundingClientRect();
@@ -984,48 +986,66 @@ async function checkLongList(browser, serve, errors) {
       const strip = document.querySelector(".list-dates");
       const chip = strip.querySelector("[aria-current=true]");
       const heading = document.querySelector("#day-" + day);
+      const top = document.querySelector("#results").getBoundingClientRect().top;
       return chip.dataset.day === day && chip.offsetLeft >= chip.parentNode.scrollLeft &&
         chip.offsetLeft + chip.offsetWidth <= chip.parentNode.scrollLeft + chip.parentNode.clientWidth + 1 &&
-        Math.abs(heading.parentNode.getBoundingClientRect().top - strip.getBoundingClientRect().bottom) <= 1;
+        Math.abs(heading.parentNode.getBoundingClientRect().top - top) <= 1;
     }, day);
   }
-  await chips.nth(1).click();
-  await atDay("2032-01-03");
+  async function checkJumps() {
+    await chips.nth(1).click();
+    await atDay("2032-01-03");
+    await next.click();
+    await atDay("2032-01-05");
+    await previous.click();
+    await atDay("2032-01-03");
+    await chips.last().click();
+    await atDay("2032-01-12");
+    assert.ok(await more.isHidden() && await next.isDisabled());
+    assert.equal(new URL(page.url()).search, "?view=list&tod=night");
+    await page.locator("#results").evaluate(el => { el.scrollTop = 0; });
+    await atDay("2032-01-02");
+    assert.ok(await previous.isDisabled());
+  }
+  await checkJumps();
+  // In a tall panel layout even a one-ticket day before More must align
+  // with the top of the list so the next arrow can advance past it.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await more.waitFor();
+  await chips.nth(6).click();
+  await atDay("2032-01-09");
   await next.click();
-  await atDay("2032-01-05");
-  await previous.click();
-  await atDay("2032-01-03");
-  await chips.last().click();
   await atDay("2032-01-12");
-  assert.ok(await more.isHidden() && await next.isDisabled());
-  assert.equal(new URL(page.url()).search, "?view=list&tod=night");
-  await page.locator("#results").evaluate(el => { el.scrollTop = 0; });
-  await atDay("2032-01-02");
-  assert.ok(await previous.isDisabled());
-
-  await page.goto("http://localhost/preview/index.html?view=list");
+  assert.ok(await more.isHidden());
+  await page.reload();
+  await more.waitFor();
 
   // Crossing the breakpoint with the sheet open must return the same
   // controls to the panel, even when neither column fits vertically.
   await page.setViewportSize({ width: 1023, height: 480 });
+  const nav = await dates.elementHandle();
   await page.locator("#expand").click();
   const search = page.getByRole("searchbox");
   const input = await search.elementHandle();
   await page.setViewportSize({ width: 1024, height: 480 });
   const panel = page.locator("#list-panel");
   await panel.locator("input[type=search]").waitFor();
+  assert.ok(await dates.evaluate((el, original) => el === original, nav));
+  await checkJumps();
   assert.ok(await search.evaluate((el, original) => el === original, input));
   assert.equal(await page.locator("dialog[open], #expand:visible").count(), 0);
   const results = page.locator("#results");
-  const period = panel.locator("#period");
-  const before = await period.boundingBox();
+  const before = await dates.boundingBox();
   const scroll = el => { el.scrollTop = 0; el.scrollTop = 300; return el.scrollTop; };
   assert.ok(await results.evaluate(scroll) > 0);
-  assert.deepEqual(await period.boundingBox(), before);
-  assert.ok(await panel.evaluate(scroll) > 0);
+  assert.deepEqual(await dates.boundingBox(), before);
+  assert.ok(await panel.locator("#filters").evaluate(scroll) > 0);
+  assert.deepEqual(await dates.boundingBox(), before);
   assert.ok(await results.evaluate(el => el.scrollTop > 0));
   assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight));
 
+  await panel.locator("#active button").click();
   await panel.locator("[data-period=today]").click();
   await search.fill("公演1");
   await panel.locator("[data-tod=night]").click();

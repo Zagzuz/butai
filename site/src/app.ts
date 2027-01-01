@@ -266,7 +266,7 @@ function start(data: Schedule) {
           panel.expanded ? undefined : () => { panel.expanded = true; replace(); });
         content.append(bill.list);
         if (state.view === "list" && !selected && bill.dates.length)
-          removeListDates = listDates(results, bill.dates, today, bill.reveal);
+          removeListDates = listDates(results, get("#list-panel"), bill.dates, today, bill.reveal);
       }
     }
     if (!isTimeline) content.append(footer());

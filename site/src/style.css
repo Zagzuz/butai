@@ -87,7 +87,7 @@
 ::selection { background: var(--accent); color: var(--on-accent); }
 input { caret-color: var(--accent); }
 * { box-sizing: border-box; }
-#results, #list-panel, .timeline, dialog { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
+#results, #list-panel > #filters, .timeline, dialog { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
 [hidden] { display: none !important; }
 body, h1, h2, h3, h4, p { margin: 0; }
 body {
@@ -392,9 +392,9 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
 .list-dates .strip { flex: 1; gap: 4px; }
 .list-dates > button { flex: none; outline-offset: -3px; }
 /* Leave room to align a short final day above the 44px footer link and its padding. */
-.list-dates + #results { container-type: size; }
-.list-dates + #results .day-group + .day-group:has(+ footer) {
-  min-height: calc(100cqh - 44px - 2 * 24px); align-content: start;
+.schedule-list #results { container-type: size; --footer-height: calc(44px + 2 * 24px); }
+.schedule-list #results .day-group + .day-group:has(+ footer) {
+  min-height: calc(100cqh - var(--footer-height)); align-content: start;
 }
 .day-viewport { flex: 1 0 0; min-height: 224px; position: relative; overflow: clip; }
 .day-track, .timeline { position: absolute; inset: 0; }
@@ -521,6 +521,9 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   }
   .strip { scrollbar-width: none; }
   #tools .dates .outline { display: none; }
+  /* The strip takes the second main row. Filters still open in the phone sheet. */
+  .schedule-list #list-panel { display: contents; }
+  #list-panel > #filters { display: none; }
   /* Keep 44px targets in a 40px row. Only the transparent lower edge
      extends into the non-interactive date heading, away from the filters. */
   .list-dates { z-index: 1; }
@@ -621,11 +624,18 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   .schedule-list .summary { padding-right: 0; }
   .schedule-list :is(#expand, #applied, #clear) { display: none; }
   .schedule-list article { margin-inline: 0; }
-  .schedule-list #list-panel {
-    grid-area: 3 / 2; align-self: start; max-height: 100%; overflow: auto;
-    container-type: inline-size; background: var(--raised); padding: var(--pad);
-    display: block;
+  /* The last loaded day must reach the top before Next can reveal more.
+     Allow for the 44px expansion button and its top margin as well. */
+  .schedule-list .day-group:has(+ .more) {
+    min-height: calc(100cqh - var(--footer-height) - 44px - 20px);
   }
+  .schedule-list #list-panel {
+    grid-area: 3 / 2; align-self: start; max-height: 100%;
+    display: flex; flex-direction: column; background: var(--raised);
+  }
+  #list-panel .list-dates { flex: none; background: var(--subtle); }
+  #list-panel .list-dates [data-day] { flex: 1 0 auto; }
+  #list-panel #filters { display: block; container-type: inline-size; overflow: auto; padding: var(--pad); }
   #list-panel #period { gap: 8px; margin-bottom: var(--pad); }
   #list-panel .fields { gap: var(--pad); }
   #list-panel :is(#period, #tod, #category)::before {
