@@ -15,3 +15,4 @@
 - 2027-01-02 — Added the 午前 filter (`e24b058`), pinned matching-day navigation and full-width desktop list (`a26d44c`), and tightened desktop detail popups with uncropped posters (`44e7863`) on dev.
 - 2027-01-02 — Fitted desktop poster and tile dialogs to the widest text (`d5ed3a5`), reduced the phone day strip to 40 px with 44 px targets (`184aca2`), and documented the narrower `tod=noon` range.
 - 2027-01-02 — Reproduced the Linux dialog CI failure on Ubuntu 26.04 and corrected the smoke test to measure the widest rendered text while retaining the 1 px alignment limit.
+- 2027-01-02 — Recorded the desktop list release on dev and main, its successful Pages deployment and live checks at 1440, 1024 and 390 px, the existing phone date highlight issue, and the requested local CI check and pre-push hook; standalone Chrome smoke passed after earlier fixture-load timeouts.

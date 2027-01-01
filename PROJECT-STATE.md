@@ -1,16 +1,25 @@
 # butai project state
 
-Current as of 2027-01-02. `main` is at `998d624`. Task 30 is on `dev`.
+Current as of 2027-01-02. `b64bf4e` was fast-forwarded to `dev` and `main`; dev CI passed, and the [Pages deployment](https://github.com/Zagzuz/butai/actions/runs/53179103228) succeeded. The live site was verified at 1440, 1024 and 390 px.
 
 ## Main
 
 - The private [GitHub Pages test](https://zagzuz.github.io/butai/) uses
   番組切符 in light and dark. Hosted TMDB matching works. All views share
   検索・絞り込み and preserve the unofficial label and schedule warnings.
-- From 1024 px, 一覧 centers tickets in one column and switches to two at
-  1280 px. 地図 uses a results rail. タイムライン spans the width under one
-  row of controls. Detail posters fit the viewport without cropping on
-  phones and desktops, with venue tiles as fallback.
+- From 1024 px, 一覧 has one 480–512 px ticket column beside a sticky
+  right panel with the day strip, ‹ › navigation and filters. On phones,
+  the day strip stays at the top. Matching-day navigation skips gaps,
+  reveals later days and respects reduced motion. At 390 px, unusually short
+  days near the expansion boundary can leave the highlighted date behind the
+  requested date; this predates the release.
+- 午前, 昼, 夕 and 夜 split JST starts at 12:00, 17:00 and 18:00.
+  `tod=morning,noon` replaces the old before-17:00 `tod=noon` range;
+  レイト remains a subdivision of 夜. 地図 uses a results rail and
+  タイムライン spans the width under one row of controls. 会場一覧 includes
+  venues without matches. Desktop detail dialogs fit their text; posters stay
+  uncropped on phones and desktops, with venue tiles as fallback. 情報 retains
+  the site's trust and source information.
 - Timeline edge touches clip only the pixels under the sticky venue column.
   On phones, an edge pull lazily renders the adjacent matching day and
   moves both grids together 1:1. Pulling at least 60 px changes days.
@@ -20,24 +29,6 @@ Current as of 2027-01-02. `main` is at `998d624`. Task 30 is on `dev`.
 - Asia/Tokyo dates and showtimes apply throughout. Shared URLs support
   `view`, `date`, `cat`, `tod` and `q`. Explicit views override saved
   preferences. 会場一覧 includes venues without matches.
-
-## On dev
-
-- `e24b058` splits JST starts into 午前 before 12:00, 昼 12:00–16:59,
-  夕 17:00–17:59 and 夜 18:00 onward. `tod=morning` joins `noon`, `evening`
-  and `night`. Old `tod=noon` links now select 昼 only. Use
-  `tod=morning,noon` for the former before-17:00 range. レイト remains
-  a subdivision of 夜 in the list.
-- `a26d44c` pins matching dates above 一覧. 前日 and 翌日 skip gaps.
-  Scrolling centers the current chip. Jumps can reveal days beyond the
-  first seven and respect reduced motion. From 1024 px, 一覧 uses a
-  full-width two-column layout. With `184aca2` the strip is 40 px on phones and
-  44 px on desktop. All date and arrow targets are at least 44 px.
-- `44e7863` and `d5ed3a5` fit the desktop detail popup to its text for
-  posters and venue tiles. 出典を見る has its own row below the venue.
-  Posters remain uncropped on both layouts. Chrome checks the widest
-  rendered text and 閉じる against the padding edge. On Ubuntu the date
-  and time can be wider than the incomplete-data notice.
 
 ## Operations
 
@@ -60,7 +51,9 @@ Current as of 2027-01-02. `main` is at `998d624`. Task 30 is on `dev`.
 ## Next
 
 1. Resolve the empty 出典 lines for 第七藝術劇場 and 京都シネマ.
-2. Decide on a venue URL parameter. Other candidates include favorites,
+2. Add a simple local check that runs the same commands as CI before pushing,
+   plus a pre-push hook, and record this as a project rule.
+3. Decide on a venue URL parameter. Other candidates include favorites,
    `.ics`, a month calendar, venue pages and GoatCounter.
 
 ## Pointers
