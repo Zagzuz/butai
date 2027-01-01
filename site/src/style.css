@@ -615,9 +615,9 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   .schedule-list header { padding-inline: var(--edge); }
   .schedule-list main {
     margin-inline: var(--edge);
-    grid-template-columns: min(46%, 672px) minmax(0, 1fr); column-gap: var(--pad);
+    grid-template-columns: min(50%, 512px) minmax(0, 1fr); column-gap: var(--pad);
   }
-  .schedule-list #tools > nav, .schedule-list .slot { padding-left: 0; }
+  .schedule-list #tools > nav { padding-left: 0; }
   .schedule-list .summary { padding-right: 0; }
   .schedule-list :is(#expand, #applied, #clear) { display: none; }
   .schedule-list article { margin-inline: 0; }

@@ -810,7 +810,9 @@ async function checkCompactSchedule(browser, serve, errors) {
     assert.equal(await page.locator(".list-dates button:disabled").count(), 2);
     assert.ok(a.x === b.x && a.bottom <= b.top);
     const panel = await page.locator("#list-panel").boundingBox();
-    assert.ok(a.x > 0 && a.right < panel.x && a.width < panel.width);
+    const column = await page.locator("#results").boundingBox();
+    assert.ok(column.width >= 480 && column.width <= 540);
+    assert.ok(a.x > 0 && a.right <= width / 2 && a.right < panel.x);
     assert.ok(Math.abs(width - panel.x - panel.width - a.x) < 1);
     assert.equal(await page.locator("#list-panel #period [aria-pressed=true]").innerText(), "2032-01-03");
     await desktopView("timeline");
@@ -887,8 +889,10 @@ async function checkTicketText(browser, serve, errors) {
   const names = venuePatterns.map(plain);
   data.venues = names.map((name_ja, i) => ({ ...cinema, id: "cinema-" + i, name_ja }));
   const titles = [...titlePatterns.map(plain), "AB12".repeat(64)];
+  // Cover every printed slot on a future date so morning shows are visible.
+  const times = ["10:00", "12:00", "14:00", "17:30", "18:00", "19:00", "21:00", null];
   data.events = titles.map((title, i) => ({
-    ...film, title, venue_id: data.venues[i].id, origin: "scraped", date: "2032-01-02", time: "18:00",
+    ...film, title, venue_id: data.venues[i].id, origin: "scraped", date: "2032-01-03", time: times[i],
   }));
   await page.reload();
   const listings = page.locator(".listing");
@@ -906,6 +910,21 @@ async function checkTicketText(browser, serve, errors) {
     assert.ok(await listings.evaluateAll(textFits), "every line of each listing title fits");
     assert.ok(await page.locator(".when .time").evaluateAll(times => times.every(time =>
       time.offsetWidth <= time.parentElement.clientWidth)));
+    if (width >= 1024) {
+      const slots = page.locator(".slot");
+      assert.deepEqual(await slots.allTextContents(), ["午前", "昼", "夜", "レイト", "公開日・時刻未定"]);
+      assert.ok(await slots.evaluateAll(nodes => {
+        const results = document.querySelector("#results").getBoundingClientRect();
+        const date = document.querySelector(".day time").getBoundingClientRect();
+        return nodes.every(slot => {
+          const range = document.createRange();
+          range.selectNodeContents(slot);
+          const text = range.getBoundingClientRect();
+          return text.left > results.left && text.left === date.left && text.right <= results.right;
+        });
+      }), "slot labels are inset with the date and fit inside the ticket column");
+      return;
+    }
     await listings.last().click();
     assert.equal(await page.locator("dialog h2").textContent(), titles.at(-1));
     assert.ok(await page.locator("dialog").evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -918,7 +937,7 @@ async function checkTicketText(browser, serve, errors) {
       nodes.every(el => el.scrollWidth <= el.clientWidth)));
     await page.locator(".bottom [data-view=list]").click();
   }
-  const sizes = [[320, 568], [360, 740], [390, 844]];
+  const sizes = [[320, 568], [360, 740], [390, 844], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]];
   for (const size of sizes) await checkSize(...size);
   // Exercise full-width kana even on systems with proportional Japanese UI fonts.
   await page.addStyleTag({
