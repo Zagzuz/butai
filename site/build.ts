@@ -1,3 +1,4 @@
+import { ja } from "./src/ja";
 import { copyFile, mkdir } from "node:fs/promises";
 
 const fixture = process.argv.includes("--fixture");
@@ -22,7 +23,11 @@ if (!result.success) {
   process.exit(1);
 }
 // A document served directly at /butai would resolve ./ against the host root.
-const html = await Bun.file("src/index.html").text();
+const template = await Bun.file("src/index.html").text();
+const html = template.replace(/\{\{(\w+)\}\}/g, (_, key: keyof typeof ja) => {
+  if (!Object.hasOwn(ja, key) || !ja[key].trim()) throw new Error("Missing Japanese label: " + key);
+  return ja[key];
+});
 await Bun.write(`${outdir}/index.html`,
   pages ? html.replace('<base href="./">', '<base href="/butai/">') : html);
 // Reuse the dark tokens if the early theme script is blocked.

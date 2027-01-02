@@ -1,3 +1,4 @@
+import { ja } from "./ja";
 import { axis, blockMinutes, layout } from "./layout";
 import { dayChip, dayStep } from "./dates";
 import { showDetail, venueButton } from "./programme";
@@ -49,11 +50,11 @@ function dateStrip({ dates, day: date, today, change }: Days, { previous, next }
   const tomorrow = shiftDate(today, 1);
   for (const day of dates) {
     const chip = dayChip(day, () => change(day));
-    if (day === today || day === tomorrow) chip.append(day === today ? " 今日" : " 明日");
+    if (day === today || day === tomorrow) chip.append(day === today ? " " + ja.today : " " + ja.tomorrow);
     chip.ariaPressed = String(day === date);
     strip.append(chip);
   }
-  nav.append(step("previous", "前の開催日", previous), strip, step("next", "次の開催日", next));
+  nav.append(step("previous", ja.previousEvent, previous), strip, step("next", ja.nextEvent, next));
   return nav;
 }
 
@@ -98,8 +99,8 @@ function daySwipes({ grid, header }: Grid, track: HTMLElement, { dates, day, cha
     // Only a candidate at a grid edge needs a cancelable move listener.
     grid.addEventListener("touchmove", move, { passive: false });
     hint.classList.toggle("next", forward);
-    if (forward) hint.textContent = next ? "翌日" : listed ? "最終日" : "予定なし";
-    else hint.textContent = previous ? "前日" : listed ? "初日" : "予定なし";
+    if (forward) hint.textContent = next ? ja.next : listed ? ja.lastDay : ja.noEvents;
+    else hint.textContent = previous ? ja.previous : listed ? ja.firstDay : ja.noEvents;
   }, { passive: true });
 
   function move(event: TouchEvent) {
@@ -163,14 +164,14 @@ function dayGrid(venues: Venue[], events: Show[], current: string | undefined,
   const grid = element("div", "", "timeline");
   grid.tabIndex = 0;
   grid.setAttribute("role", "region");
-  grid.setAttribute("aria-label", "タイムライン（横にスクロールできます）");
+  grid.setAttribute("aria-label", ja.timelineLabel);
   const sheet = element("div", "", "sheet");
   grid.append(sheet);
   const { start, end } = axis(events, current);
   sheet.style.setProperty("--hours", String(end - start));
   const position = (minute: number) => `calc(var(--hour) * ${minute / 60 - start})`;
   const header = element("div", "", "axis");
-  const corner = element("span", "日本時間", "venue");
+  const corner = element("span", ja.japanTime, "venue");
   header.append(corner);
   for (let hour = start; hour < end; hour++) {
     const label = element("span", String(hour).padStart(2, "0") + ":00", "tick");

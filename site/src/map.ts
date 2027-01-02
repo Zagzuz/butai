@@ -1,3 +1,4 @@
+import { ja } from "./ja";
 import { basemap } from "./basemap";
 import { categories, type Venue } from "./schedule";
 import { element, icon } from "./ui";
@@ -51,7 +52,7 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
     minZoom: 8, maxZoom: 17, maxPitch: 0, dragRotate: false, touchPitch: false,
     renderWorldCopies: false,
     locale: {
-      "Map.Title": "会場地図", "NavigationControl.ZoomIn": "拡大", "NavigationControl.ZoomOut": "縮小",
+      "Map.Title": ja.mapTitle, "NavigationControl.ZoomIn": ja.zoomIn, "NavigationControl.ZoomOut": ja.zoomOut,
     },
     attributionControl: { compact: false },
   });

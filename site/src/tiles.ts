@@ -1,3 +1,4 @@
+import { ja } from "./ja";
 import { bucket, categories, labels, type Bucket, type Show, type Venue } from "./schedule";
 import { element, svg } from "./ui";
 import { posterSource } from "./poster";
@@ -130,7 +131,7 @@ export function eventTile(venue: Venue, show: Show, size: 64 | 160) {
   if (!src) return fallback();
   const image = element("img", "", "venue-tile");
   image.width = image.height = size;
-  image.alt = show.title + "のポスター";
+  image.alt = show.title + ja.poster;
   image.loading = "lazy";
   image.referrerPolicy = "no-referrer";
   image.onerror = () => image.replaceWith(fallback());

@@ -1,3 +1,4 @@
+import { ja } from "./ja";
 import { controls, get } from "./controls";
 import { listDates } from "./dates";
 import { timelineDate } from "./layout";
@@ -47,7 +48,7 @@ function position() {
 function start(data: Schedule) {
   const byId = new Map(data.venues.map(v => [v.id, v]));
   const stamp = timestamp(new Date(data.generated_at));
-  updated = "最終更新 " + stamp + "（日本時間）";
+  updated = ja.updated + stamp + ja.jst;
   get("#updated").textContent = updated;
   const compact = get<HTMLTimeElement>(".summary time");
   compact.dateTime = stamp.replace(" ", "T") + "+09:00";
@@ -132,7 +133,7 @@ function start(data: Schedule) {
     panel.expanded = false;
     replace();
     const count = render(false, landing);
-    get("#status").textContent = "公演・上映 " + count + "件";
+    get("#status").textContent = ja.shows + count + ja.count;
   }
   function clear() {
     change({ date: "all", cat: undefined, tod: [], q: "" });
@@ -202,7 +203,7 @@ function start(data: Schedule) {
     document.body.classList.toggle("schedule-list", state.view === "list" && !panel.directory && !selected);
     ui(state, !!panel.directory);
     compact.textContent = (stamp.startsWith(today) ? "" : stamp.slice(5, 10).replace("-", "/") + " ") +
-      stamp.slice(11) + "更新";
+      stamp.slice(11) + ja.update;
     notice.hidden = !!panel.directory || !!selected || isTimeline;
     notice.open = false;
     tools.querySelector(".dates")?.remove();
@@ -210,9 +211,9 @@ function start(data: Schedule) {
     content.replaceChildren();
     if (panel.directory || selected) {
       const actions = element("div", "", "actions");
-      actions.append(button(panel.fromMap && !desktop.matches ? "地図に戻る" : "← 戻る",
+      actions.append(button(panel.fromMap && !desktop.matches ? ja.backMap : ja.back,
         () => history.back(), "back"));
-      if (selected) actions.append(button("地図で見る", () => {
+      if (selected) actions.append(button(ja.showMap, () => {
         highlight = selected;
         navigate("map");
       }, "outline show-map"));
@@ -220,14 +221,14 @@ function start(data: Schedule) {
     }
 
     if (state.date === "tonight")
-      content.append(element("p", "本日" + range("night").description + "（日本時間）", "helper"));
+      content.append(element("p", ja.tonightPrefix + range("night").description + ja.jst, "helper"));
     if (panel.directory) {
       const city = nearby[0]?.city;
-      const area = panel.nearby && city && nearby.every(v => v.city === city) ? city + "の会場" : "会場一覧";
+      const area = panel.nearby && city && nearby.every(v => v.city === city) ? city + ja.area : ja.venues;
       const heading = element("h2", area, "directory");
       heading.tabIndex = -1;
       content.append(heading);
-      if (panel.nearby) content.append(button("← すべての会場", browse, "back"));
+      if (panel.nearby) content.append(button(ja.allVenues, browse, "back"));
       for (const v of nearby) content.append(place(v, () => select(v)));
     } else {
       if (selected) content.append(place(selected));
@@ -244,16 +245,16 @@ function start(data: Schedule) {
       }
       if (!visible.length) {
         if (selected && linkOnly(selected)) {
-          content.append(empty("この会場の予定は公式サイトでご確認ください", "", official(selected)));
+          content.append(empty(ja.checkOfficial, "", official(selected)));
         } else if (selected && !data.events.some(e => e.venue_id === selected.id)) {
-          content.append(empty("掲載中の予定はありません",
-            "公演・上映がないとは限りません。公式情報もご確認ください。", official(selected)));
+          content.append(empty(ja.noListings,
+            ja.checkAgain, official(selected)));
         } else {
           const next = dates.find(d => d > day);
-          const actions = [button("すべての予定を見る", clear, "outline")];
+          const actions = [button(ja.allShows, clear, "outline")];
           if (isTimeline && next && isDate(next))
-            actions.unshift(button("次の開催日へ", () => change({ date: next }), "outline"));
-          content.append(empty("条件に合う予定はありません", "別の日程やジャンルをお試しください。", ...actions));
+            actions.unshift(button(ja.nextDate, () => change({ date: next }), "outline"));
+          content.append(empty(ja.noMatch, ja.tryAgain, ...actions));
         }
       }
       if (board) {
@@ -293,8 +294,8 @@ async function load() {
     start(await response.json());
   } catch {
     results.ariaBusy = "false";
-    const error = empty("予定を読み込めませんでした", "通信状況を確認して、もう一度お試しください。",
-      button("再読み込み", load, "outline"));
+    const error = empty(ja.loadError, ja.retryHint,
+      button(ja.retry, load, "outline"));
     error.classList.add("danger");
     content.replaceChildren(error);
   }

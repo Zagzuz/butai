@@ -1,7 +1,8 @@
+import { ja } from "./ja";
 import { element, icon } from "./ui";
 
 const key = "butai-theme";
-const choices = { system: "端末に合わせる", light: "ライト", dark: "ダーク" };
+const choices = { system: ja.system, light: ja.light, dark: ja.dark };
 type Choice = keyof typeof choices;
 
 function preference(value: string | null): Choice {
@@ -13,7 +14,7 @@ export function themeControls(toggle: HTMLButtonElement, change: (dark: boolean)
   const root = document.documentElement;
   const color = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!;
   const field = element("fieldset");
-  field.append(element("legend", "表示テーマ"));
+  field.append(element("legend", ja.theme));
   let choice: Choice = "system";
   try { choice = preference(localStorage.getItem(key)); } catch { /* Storage is optional. */ }
 
@@ -22,7 +23,7 @@ export function themeControls(toggle: HTMLButtonElement, change: (dark: boolean)
     const changed = dark !== (root.dataset.theme === "dark");
     root.dataset.theme = dark ? "dark" : "light";
     color.content = getComputedStyle(root).getPropertyValue("--bg").trim();
-    toggle.ariaLabel = toggle.title = dark ? "ライト表示に切り替える" : "ダーク表示に切り替える";
+    toggle.ariaLabel = toggle.title = dark ? ja.lightToggle : ja.darkToggle;
     toggle.replaceChildren(icon(dark ? "sun" : "moon"));
     for (const input of field.querySelectorAll("input")) input.checked = input.value === choice;
     if (changed) change(dark);

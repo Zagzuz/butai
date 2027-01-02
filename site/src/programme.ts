@@ -1,3 +1,4 @@
+import { ja } from "./ja";
 import { weekday } from "./dates";
 import {
   safeUrl, shiftDate, slot, slots, timeLabel, type Show, type Venue,
@@ -7,10 +8,10 @@ import {
   button, element, icon, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag,
 } from "./ui";
 
-const explanation = "一部の会場では情報が不完全な場合があります。お出かけ前に各会場の公式情報をご確認ください。";
+const explanation = ja.explanation;
 
 function correction() {
-  const link = element("a", "掲載内容の修正・削除を依頼", "correction");
+  const link = element("a", ja.correction, "correction");
   link.href = "https://github.com/Zagzuz/butai/issues";
   return link;
 }
@@ -24,13 +25,13 @@ function posterCredit() {
   logo.height = 12;
   const english = element("p", "This product uses the TMDB API but is not endorsed or certified by TMDB.");
   english.lang = "en";
-  credit.append(logo, element("p", "当サイトはTMDB APIを使用していますが、TMDBの推薦・認定は受けていません。"), english);
+  credit.append(logo, element("p", ja.tmdb), english);
   return credit;
 }
 
 export function about(updated: string, themes: HTMLFieldSetElement) {
-  openDialog("butaiについて",
-    element("p", "butaiは関西の寄席・お笑い・ミニシアターをまとめた非公式の無料サイトです。"),
+  openDialog(ja.aboutTitle,
+    element("p", ja.aboutText),
     element("p", updated), element("p", explanation), themes, correction(), posterCredit());
 }
 
@@ -54,7 +55,7 @@ export function disclosure() {
 
 export function staleBanner(venues: Venue[]) {
   const banner = element("details", "", "banner warning");
-  banner.append(summary(venues.length + "会場で更新に失敗しました。前回取得した情報を表示しています。"));
+  banner.append(summary(venues.length + ja.failed));
   for (const v of venues) banner.append(element("p", v.name_ja + "　" + lastSuccess(v)));
   return banner;
 }
@@ -92,24 +93,24 @@ export function place(v: Venue, select?: () => void) {
   const links = element("div", "", "links");
   const only = linkOnly(v);
   if (v.coverage !== "full" || only) links.append(select ? incomplete(only) : coverage());
-  if (v.status === "manual") links.append(element("span", "手動掲載"));
-  if (v.status === "blocked") links.append(element("span", "掲載停止中", "badge"));
+  if (v.status === "manual") links.append(element("span", ja.manual));
+  if (v.status === "blocked") links.append(element("span", ja.blocked, "badge"));
   if (v.status === "stale") links.append(stale(v), element("span", lastSuccess(v)));
   if (only) {
     if (select) links.append(official(v));
-    else links.append(element("span", "リンクのみ", "badge"));
+    else links.append(element("span", ja.linkOnly, "badge"));
   } else {
     const href = [v.source_url, v.schedule_url, v.official_url].map(safeUrl).find(Boolean);
-    links.append(source("出典", v.name_ja, href ?? ""));
+    links.append(source(ja.source, v.name_ja, href ?? ""));
     if (safeUrl(v.official_url) && safeUrl(v.official_url) !== href)
-      links.append(source("公式サイト", v.name_ja, v.official_url));
+      links.append(source(ja.official, v.name_ja, v.official_url));
   }
   row.append(links);
   return row;
 }
 
 function when(show: Show) {
-  if (!show.time) return element("strong", show.opening_date_only ? timeLabel(show) : "時刻未定");
+  if (!show.time) return element("strong", show.opening_date_only ? timeLabel(show) : ja.unknownTime);
   const node = element("time", show.time, "time");
   node.dateTime = show.date + "T" + show.time + "+09:00";
   return node;
@@ -165,8 +166,8 @@ function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => v
   if (select) links.append((expanded ? button : venueButton)(venue.name_ja, select, "venue-link"));
   else if (expanded) links.append(element("span", venue.name_ja));
   if (show.origin === "manual" && (select || expanded || venue.status !== "manual"))
-    links.append(element("span", "手動掲載"));
-  const credit = source(expanded ? "出典を見る" : "出典", show.title,
+    links.append(element("span", ja.manual));
+  const credit = source(expanded ? ja.sourceDetail : ja.source, show.title,
     show.source_url, venue.source_url, venue.schedule_url, venue.official_url);
   links.append(credit);
   body.append(links);
@@ -174,8 +175,8 @@ function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => v
   if (show.performers.length || program.length) {
     const details = element("details");
     details.open = expanded;
-    details.append(summary(venue.category === "cinema" ? "上映情報" : "出演・演目"));
-    if (show.performers.length) details.append(element("p", "出演　" + show.performers.join("、")));
+    details.append(summary(venue.category === "cinema" ? ja.screening : ja.cast));
+    if (show.performers.length) details.append(element("p", ja.performers + show.performers.join("、")));
     if (program.length) details.append(element("p", program.join("、")));
     body.append(details);
   }
@@ -208,7 +209,7 @@ function dayHeading(date: string, today: string) {
   time.append(weekday(date, true));
   heading.append(time);
   if (date === today || date === shiftDate(today, 1))
-    heading.append(element("span", date === today ? "今日" : "明日", "today"));
+    heading.append(element("span", date === today ? ja.today : ja.tomorrow, "today"));
   return heading;
 }
 
@@ -261,7 +262,7 @@ export function programme(events: Show[], byId: Map<string, Venue>, today: strin
     return rest[0]!.querySelector("h2")!;
   }
   if (groups.length > initial) {
-    more = button("残りの日程を表示", () => {
+    more = button(ja.more, () => {
       const heading = reveal()!;
       heading.tabIndex = -1;
       heading.focus();

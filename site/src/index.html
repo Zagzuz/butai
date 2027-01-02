@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <title>butai | 関西の公演・上映情報</title>
+  <title>{{title}}</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <meta name="theme-color" content="#f4ce55">
   <script>
@@ -25,64 +25,64 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <a class="skip" href="#results">予定へ移動</a>
+  <a class="skip" href="#results">{{skip}}</a>
   <header>
     <h1 aria-label="butai">BUTAI</h1>
-    <span class="subtitle">関西の公演・上映情報</span>
-    <span class="badge">非公式</span>
+    <span class="subtitle">{{subtitle}}</span>
+    <span class="badge">{{unofficial}}</span>
     <span id="updated"></span>
-    <button id="browse" hidden>会場一覧</button>
+    <button id="browse" hidden>{{venues}}</button>
     <button id="theme" hidden></button>
-    <button id="about">情報</button>
+    <button id="about">{{info}}</button>
   </header>
   <main>
     <div id="tools" hidden>
-      <nav aria-label="表示切り替え">
+      <nav aria-label="{{switchView}}">
         <div class="views track"></div>
-        <button id="venues">会場一覧</button>
+        <button id="venues">{{venues}}</button>
       </nav>
       <div class="summary">
-        <button id="expand" aria-haspopup="dialog" aria-describedby="applied">検索・絞り込み</button>
+        <button id="expand" aria-haspopup="dialog" aria-describedby="applied">{{filters}}</button>
         <span id="applied"></span>
-        <button id="clear" hidden>条件解除</button>
+        <button id="clear" hidden>{{clear}}</button>
         <time></time>
       </div>
     </div>
-    <aside id="list-panel" aria-label="検索・絞り込み">
+    <aside id="list-panel" aria-label="{{filters}}">
       <div id="filters">
-        <div id="period" class="track strip" role="group" aria-label="日程（日本時間）"></div>
+        <div id="period" class="track strip" role="group" aria-label="{{dates}}"></div>
         <div class="query">
           <div class="fields">
             <label class="search">
-              <input type="search" placeholder="作品名・出演者でさがす" aria-label="検索">
-              <span aria-hidden="true">検索</span>
+              <input type="search" placeholder="{{searchHint}}" aria-label="{{search}}">
+              <span aria-hidden="true">{{search}}</span>
             </label>
-            <button id="erase" aria-label="検索を消去" hidden>×</button>
-            <div id="tod" role="group" aria-label="時間帯（日本時間）"></div>
+            <button id="erase" aria-label="{{erase}}" hidden>×</button>
+            <div id="tod" role="group" aria-label="{{times}}"></div>
           </div>
           <div id="hint" aria-hidden="true" hidden></div>
         </div>
         <div class="genres">
-          <div id="category" class="strip" role="group" aria-label="ジャンル"></div>
-          <div id="active"><button disabled>条件解除</button></div>
+          <div id="category" class="strip" role="group" aria-label="{{genre}}"></div>
+          <div id="active"><button disabled>{{clear}}</button></div>
         </div>
       </div>
     </aside>
-    <section id="results" tabindex="-1" aria-label="検索結果" aria-busy="true">
+    <section id="results" tabindex="-1" aria-label="{{results}}" aria-busy="true">
       <div id="content">
-        <div class="empty loading">予定を読み込み中…<div></div><div></div><div></div></div>
+        <div class="empty loading">{{loading}}<div></div><div></div><div></div></div>
       </div>
     </section>
-    <section class="atlas" aria-label="関西の会場地図" hidden>
+    <section class="atlas" aria-label="{{mapLabel}}" hidden>
       <div id="map"></div>
-      <button id="reset" hidden>全体を表示</button>
+      <button id="reset" hidden>{{reset}}</button>
       <div id="legend"></div>
-      <div id="map-error" hidden>地図を表示できません。一覧から会場をご確認ください。
-        <button class="outline">会場一覧を見る</button>
+      <div id="map-error" hidden>{{mapError}}
+        <button class="outline">{{browse}}</button>
       </div>
     </section>
   </main>
-  <nav class="views bottom" aria-label="表示切り替え"></nav>
+  <nav class="views bottom" aria-label="{{switchView}}"></nav>
   <div id="status" class="sr" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { ja } from "./ja";
 import {
   buckets, categories, isDate, labels, periods, range, views,
   type Bucket, type Category, type Schedule, type State, type View,
@@ -80,14 +81,14 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
   }
   const input = element("input");
   input.type = "date";
-  input.setAttribute("aria-label", "日付を選ぶ");
+  input.setAttribute("aria-label", ja.pickDate);
   const dates = data.events.map(e => e.date).sort();
   input.min = dates[0] ?? "";
   input.max = dates.at(-1) ?? "";
   input.onchange = () => {
     if (isDate(input.value) && input.validity.valid) change({ date: input.value });
   };
-  const picker = button("日付を選ぶ", () => {
+  const picker = button(ja.pickDate, () => {
     if (input.showPicker) input.showPicker();
     else {
       input.classList.remove("sr");
@@ -117,7 +118,7 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
   };
   erase.onclick = () => { change({ q: "" }); search.focus(); };
   const category = get("#category");
-  const all = button("すべて", () => change({ cat: undefined }));
+  const all = button(ja.all, () => change({ cat: undefined }));
   all.dataset.category = "";
   category.append(all);
   for (const key of Object.keys(categories) as Category[]) {
@@ -137,7 +138,7 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
   const filters = get("#filters");
   const panel = get("#list-panel");
   expand.onclick = () => {
-    const sheet = openDialog("検索・絞り込み", filters);
+    const sheet = openDialog(ja.filters, filters);
     const close = () => sheet.close();
     desktop.addEventListener("change", close);
     window.addEventListener("popstate", close);
@@ -155,7 +156,7 @@ export function controls(data: Schedule, change: (patch: Partial<State>) => void
     const date = state.date;
     const custom = isDate(date);
     picker.ariaPressed = String(custom);
-    picker.textContent = custom ? date : "日付を選ぶ";
+    picker.textContent = custom ? date : ja.pickDate;
     input.value = custom ? date : "";
     clearTimeout(timer);
     if (search.value !== state.q) search.value = state.q;

@@ -1,14 +1,15 @@
+import { ja } from "./ja";
 import { button, element, icon } from "./ui";
 
 export function weekday(date: string, full = false) {
   const day = new Date(date).getUTCDay();
-  return element("span", "日月火水木金土"[day] + (full ? "曜日" : ""),
+  return element("span", ja.weekdays[day] + (full ? ja.weekday : ""),
     day === 0 ? "sun" : day === 6 ? "sat" : "");
 }
 
 export function dayChip(date: string, jump: () => void, today = false) {
   const d = new Date(date);
-  const chip = button(today ? "今日" : (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + " ", jump);
+  const chip = button(today ? ja.today : (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + " ", jump);
   if (!today) chip.append(weekday(date));
   chip.dataset.day = date;
   return chip;
@@ -23,12 +24,12 @@ export function dayStep(direction: "previous" | "next", label: string, jump: () 
 
 export function listDates(results: HTMLElement, panel: HTMLElement, dates: string[], today: string, reveal: () => void) {
   const nav = element("nav", "", "dates list-dates");
-  nav.setAttribute("aria-label", "一覧の日付");
+  nav.setAttribute("aria-label", ja.listDates);
   const strip = element("div", "", "strip");
   const groups = results.getElementsByClassName("day-group");
   let current = -1;
-  const previous = dayStep("previous", "前日", () => jump(current - 1));
-  const next = dayStep("next", "翌日", () => jump(current + 1));
+  const previous = dayStep("previous", ja.previous, () => jump(current - 1));
+  const next = dayStep("next", ja.next, () => jump(current + 1));
   const chips = dates.map((date, i) => dayChip(date, () => jump(i), date === today));
   strip.append(...chips);
   nav.append(previous, strip, next);

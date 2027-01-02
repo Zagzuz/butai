@@ -1,8 +1,9 @@
+import { ja } from "./ja";
 export const categories = {
-  yose: "寄席",
-  comedy: "お笑い",
-  cinema: "映画",
-  theater: "演劇",
+  yose: ja.yose,
+  comedy: ja.comedy,
+  cinema: ja.cinema,
+  theater: ja.theater,
 };
 export type Category = keyof typeof categories;
 
@@ -65,18 +66,18 @@ export function timestamp(instant: Date): string {
 
 export function dateLabel(date: string): string {
   const day = new Date(date);
-  return `${day.getUTCMonth() + 1}月${day.getUTCDate()}日（${"日月火水木金土"[day.getUTCDay()]}）`;
+  return `${day.getUTCMonth() + 1}月${day.getUTCDate()}日（${ja.weekdays[day.getUTCDay()]}）`;
 }
 
 export function timeLabel(show: Pick<Show, "time" | "opening_date_only">): string {
-  return show.time ?? (show.opening_date_only ? "公開日" : "未定");
+  return show.time ?? (show.opening_date_only ? ja.opening : ja.unknown);
 }
 
 export const periods = {
-  all: "すべて", today: "今日", tomorrow: "明日", tonight: "今夜", weekend: "今週末",
+  all: ja.all, today: ja.today, tomorrow: ja.tomorrow, tonight: ja.tonight, weekend: ja.weekend,
 };
 export type Period = keyof typeof periods | `${number}-${number}-${number}`;
-export const views = { list: "一覧", timeline: "タイムライン", map: "地図" };
+export const views = { list: ja.list, timeline: ja.timeline, map: ja.map };
 export type View = keyof typeof views;
 
 // Ordered JST starts. The next boundary is exclusive, including for tooltips.
@@ -84,7 +85,7 @@ const starts = { morning: "00:00", noon: "12:00", evening: "17:00", night: "18:0
 export type Bucket = keyof typeof starts;
 export const buckets = Object.keys(starts) as Bucket[];
 const latestFirst = [...buckets].reverse();
-export const labels = { morning: "午前", noon: "昼", evening: "夕", night: "夜" } as const;
+export const labels = { morning: ja.morning, noon: ja.noon, evening: ja.evening, night: ja.night } as const;
 
 export function minutes(time: string) {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -105,10 +106,10 @@ export function bucket(time: string): Bucket {
 }
 
 // The printed programme subdivides 夜 and also includes untimed listings.
-export const slots = [...buckets.map(key => labels[key]), "レイト", "公開日・時刻未定"] as const;
+export const slots = [...buckets.map(key => labels[key]), ja.late, ja.untimed] as const;
 export function slot(time: string | null) {
-  if (time === null) return "公開日・時刻未定";
-  return time < "21:00" ? labels[bucket(time)] : "レイト";
+  if (time === null) return ja.untimed;
+  return time < "21:00" ? labels[bucket(time)] : ja.late;
 }
 
 export function shiftDate(date: string, days: number) {

@@ -1,7 +1,8 @@
+import { ja } from "./ja";
 import type { Map, StyleSpecification } from "maplibre-gl";
 
 function pale(filtered: boolean): StyleSpecification {
-  const credit = filtered ? "地理院タイル（淡色地図）を加工して作成" : "地理院タイル";
+  const credit = filtered ? ja.processedTiles : ja.tiles;
   return {
     version: 8,
     sources: {
@@ -9,7 +10,7 @@ function pale(filtered: boolean): StyleSpecification {
         type: "raster", tileSize: 256, minzoom: 9, maxzoom: 18,
         tiles: ["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"],
         attribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">${credit}</a>` +
-          (filtered ? "" : "（加工）"),
+          (filtered ? "" : ja.processed),
       },
     },
     layers: [

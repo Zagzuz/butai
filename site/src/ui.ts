@@ -1,6 +1,7 @@
+import { ja } from "./ja";
 import { categories, safeUrl, timestamp, type Category, type Venue } from "./schedule";
 
-export const notice = "情報が不完全な場合があります";
+export const notice = ja.notice;
 
 export function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", css = "") {
   const node = document.createElement(tag);
@@ -52,12 +53,12 @@ export function tag(category: Category) {
 
 export function source(label: string, title: string, ...urls: string[]) {
   const href = urls.map(safeUrl).find(Boolean);
-  if (!href) return element("span", "リンクなし");
+  if (!href) return element("span", ja.noLink);
   const link = element("a", label, "external");
   link.href = href;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
-  link.setAttribute("aria-label", title + "の" + label + "（新しいタブで開きます）");
+  link.setAttribute("aria-label", title + "の" + label + ja.newTab);
   link.append(icon("external"));
   return link;
 }
@@ -67,22 +68,22 @@ export function linkOnly(v: Venue) {
 }
 
 export function official(v: Venue) {
-  return source(/^https:\/\/x\.com\//.test(v.schedule_url) ? "Xで予定を見る" : "公式サイトで予定を見る",
+  return source(/^https:\/\/x\.com\//.test(v.schedule_url) ? ja.xSchedule : ja.officialSchedule,
     v.name_ja, v.schedule_url, v.official_url, v.source_url);
 }
 
 export function incomplete(only = false) {
-  const badge = element("span", only ? "リンクのみ" : "一部情報", "badge partial");
+  const badge = element("span", only ? ja.linkOnly : ja.partial, "badge partial");
   badge.append(element("span", "：" + notice, "sr notice"));
   return badge;
 }
 
 export function lastSuccess(v: Venue) {
-  return v.last_success_at ? "最終取得 " + timestamp(new Date(v.last_success_at)) + "（日本時間）" : "取得履歴なし";
+  return v.last_success_at ? ja.lastFetch + timestamp(new Date(v.last_success_at)) + ja.jst : ja.noHistory;
 }
 
 export function stale(v: Venue) {
-  const node = element("span", "更新されていません", "badge warning");
+  const node = element("span", ja.stale, "badge warning");
   node.prepend(icon("clock"));
   node.append(element("span", lastSuccess(v), "sr"));
   return node;
@@ -93,7 +94,7 @@ export function openDialog(title: string, ...nodes: Element[]) {
   dialog.setAttribute("aria-labelledby", "dialog-title");
   const heading = element("h2", title);
   heading.id = "dialog-title";
-  const close = button("閉じる", () => dialog.close(), "outline");
+  const close = button(ja.close, () => dialog.close(), "outline");
   close.autofocus = true;
   dialog.append(heading, ...nodes, close);
   dialog.onclick = event => {
