@@ -1,24 +1,18 @@
 # butai project state
 
-Current as of 2027-01-02. `b64bf4e` was fast-forwarded to `dev` and `main`; dev CI passed, and the [Pages deployment](https://github.com/Zagzuz/butai/actions/runs/53179103228) succeeded. The live site was verified at 1440, 1024 and 390 px.
-
-## Local work on `list-narrow`
-
-Task 34 changes 一覧 from 1024 px. A 288 px filter panel runs from the
-bottom of the toolbar to 12 px above the viewport edge. The day strip
-stays in place as filters scroll. One ticket column fills the remaining
-width. Its left margin and the panel’s right margin are 1.5 times the
-header inset. The header, tabs and phone layout keep their previous spacing.
-Local checks and light and dark comparisons against `6950e67` passed.
-This change has not been published.
+Current as of 2027-01-02. The narrow desktop list went live with
+`50985e9` on both `dev` and `main`. CI and the Pages deployment passed
+last night. The scheduled Daily Pages run also succeeded this morning.
 
 ## Main
 
 - The private [GitHub Pages test](https://zagzuz.github.io/butai/) uses
   番組切符 in light and dark. Hosted TMDB matching works. All views share
   検索・絞り込み and preserve the unofficial label and schedule warnings.
-- From 1024 px, 一覧 has one 480–512 px ticket column beside a sticky
-  right panel with the day strip, ‹ › navigation and filters. On phones,
+- From 1024 px, 一覧 has one fluid ticket column beside a sticky 288 px
+  filter panel that fills the height from the toolbar to 12 px above the
+  viewport edge. The day strip and ‹ › navigation stay in place as filters
+  scroll. Both outer margins are 50% wider than the header inset. On phones,
   the day strip stays at the top. Matching-day navigation skips gaps,
   reveals later days and respects reduced motion. At 390 px, unusually short
   days near the expansion boundary can leave the highlighted date behind the
@@ -42,6 +36,8 @@ This change has not been published.
 
 ## Operations
 
+- The pre-push hook is enabled on Ruslan’s PC. It runs
+  `sh scripts/check-ci.sh` for Rust, Scout, Site and the design detector.
 - `butai.toml` has 18 venues and seven active parsers. Four Yoshimoto halls
   remain official-link pins after a robots refusal. Review permission and
   robots policy before enabling collection. 元町映画館 remains excluded
@@ -61,8 +57,7 @@ This change has not been published.
 ## Next
 
 1. Resolve the empty 出典 lines for 第七藝術劇場 and 京都シネマ.
-2. Add a simple local check that runs the same commands as CI before pushing,
-   plus a pre-push hook, and record this as a project rule.
+2. Revisit the list layout later at Ruslan’s request.
 3. Decide on a venue URL parameter. Other candidates include favorites,
    `.ics`, a month calendar, venue pages and GoatCounter.
 
