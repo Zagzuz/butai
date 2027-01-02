@@ -4,6 +4,25 @@ Current as of 2027-01-02. The narrow desktop list went live with
 `50985e9` on both `dev` and `main`. CI and the Pages deployment passed
 last night. The scheduled Daily Pages run also succeeded this morning.
 
+## Dev
+
+- Task 38 adds 45 verified link-only venues to the site bundle. The map and
+  会場一覧 now include 55 unsupported venues alongside the eight collected
+  or manual venues. The default-on map toggle hides grey pins. Mixed clusters
+  carry a grey dot. The unsupported cards show the venue type, city and
+  official link. AiiA 2.5 Theater Kobe has a closing notice for April 30, 2027.
+- The daily export still contains the 18 catalog venues. The site filters
+  unsupported IDs before matching events and building the timeline. The
+  supported schedule views matched the previous build at 1440 and 390 px
+  in both themes. The local review used synthetic showtimes and offline map
+  backgrounds. Screenshots and URL checks are under `target/grokbot/`.
+- The 14 イオンシネマ sites remain unverified after the robots refusal.
+  和歌山県民文化会館 also returned a robots refusal. MOVIX堺 redirected
+  to a missing page. The Alex Cinemas directory omitted 大津 and its venue
+  URL returned 404. びわ湖ホール is closed for renovation until the end
+  of February 2028 as planned. The existing シネ・ヌーヴォ robots request
+  timed out twice.
+
 ## Main
 
 - The private [GitHub Pages test](https://zagzuz.github.io/butai/) uses

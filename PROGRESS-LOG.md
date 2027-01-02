@@ -19,3 +19,4 @@
 - 2027-01-02 — Task 34 on `list-narrow` gave desktop 一覧 a full-height 288 px filter panel, wider outer margins and one fluid ticket column. Local validation passed, including Chrome smoke and comparisons with `6950e67` at six widths in both themes.
 - 2027-01-02 — Recorded the live narrow desktop list at `50985e9` and successful Pages runs. Enabled the Windows pre-push hook and verified that the full CI script and hook both pass and both stop on a forced Rust failure.
 - 2027-01-02 — Task 36 centralized Japanese labels, added 72-version checks to CI and the local script, and documented review tiers. All screenshot pairs matched. The tests caught a blank 非公式 label and a hidden 翌日 button at 320 px in dark mode.
+- 2027-01-02 — Task 38 added 45 verified venues to the static directory and gave 55 unsupported venues grey pins, official links and a separate 会場一覧 section. Reviewed 84 screenshots and extended parity checks across all 72 versions.
