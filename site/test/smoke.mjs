@@ -122,7 +122,8 @@ try {
     const fields = await target.locator(".query .fields").boundingBox();
     const categories = await target.locator("#category").boundingBox();
     assert.ok(hint.x >= 0 && hint.x + hint.width <= width && hint.y + hint.height <= height);
-    assert.ok(hint.y >= fields.y + fields.height && hint.y + hint.height <= categories.y);
+    assert.ok(hint.y >= fields.y + fields.height);
+    assert.ok(hint.y + hint.height <= categories.y || hint.x + hint.width <= categories.x);
   }
   await $("#results").evaluate(el => { el.scrollTop = 0; });
   assert.ok(await $("#list-panel #period").isVisible());
@@ -376,6 +377,7 @@ try {
   await checkTicketText(browser, serve, errors);
   await checkDaySwipes(browser, serve, errors);
   await checkLongList(browser, serve, errors);
+  await checkOverview(browser, serve, errors);
   await checkTileInk(browser, serve, errors);
   await checkPosters(browser, serve, errors);
   await checkThemes(browser, serve, errors);
@@ -788,14 +790,16 @@ async function checkCompactSchedule(browser, serve, errors) {
     const edge = width / 32;
     assert.equal((await page.locator("h1").boundingBox()).x, edge);
     assert.equal((await page.locator("#tools nav").boundingBox()).x, edge);
-    assert.equal(a.x, edge * 1.5);
+    const overview = await page.locator("#overview").boundingBox();
+    assert.equal(a.x, edge);
     assert.equal(width - panel.x - panel.width, a.x);
-    assert.equal(panel.x - column.x - column.width, 24);
-    assert.equal(a.width, await page.locator("#results").evaluate(el => el.clientWidth));
-    assert.ok(panel.width >= 280 && panel.width <= 340);
+    assert.equal(panel.x, edge);
+    assert.ok(Math.abs(width - overview.x - overview.width - edge) < 1);
+    assert.ok(overview.x >= a.right + 16 && a.width > overview.width);
     assert.equal(panel.y, tools.y + tools.height);
-    assert.equal(panel.y, column.y);
-    assert.equal(panel.y + panel.height, page.viewportSize().height - 12);
+    assert.ok(panel.y + panel.height <= column.y);
+    assert.equal(overview.y, column.y);
+    assert.ok(overview.height <= column.height);
     assert.ok(await page.locator("#filters, #period, #tod, #category").evaluateAll(groups =>
       groups.every(group => group.scrollWidth <= group.clientWidth)), "only the day strip can scroll horizontally");
     assert.equal(await page.locator("#list-panel #period [aria-pressed=true]").innerText(), "2032-01-03");
@@ -931,6 +935,55 @@ async function checkTicketText(browser, serve, errors) {
   await page.close();
 }
 
+async function checkOverview(browser, serve, errors) {
+  const { page, data } = await fixturePage(browser, serve, errors, {
+    viewport: { width: 1024, height: 768 }, reducedMotion: "reduce",
+  });
+  const $ = selector => page.locator(selector);
+  const venue = data.venues[0];
+  const show = data.events[2];
+  data.venues = Array.from({ length: 16 }, (_, i) => ({
+    ...venue, id: String(i), name_ja: "劇場" + i, status: "fresh", coverage: "full",
+  }));
+  data.events = data.venues.map(v => ({ ...show, title: "公演" + v.id, venue_id: v.id }));
+  data.events.push(
+    { ...data.events[0], date: "2032-01-03", time: "10:00" },
+    { ...data.events[1], date: "2032-01-03", time: "18:00" },
+    { ...data.events[0], date: "2032-01-03", time: "19:00" },
+  );
+  await page.reload();
+  await $("#overview").waitFor();
+  const counts = () => $("#overview section").evaluateAll(groups =>
+    groups.map(group => group.querySelectorAll("button:not([hidden])").length));
+  const small = await counts();
+  assert.ok(small.every(count => count > 0));
+  await page.setViewportSize({ width: 1024, height: 1200 });
+  await page.waitForFunction(before => [...document.querySelectorAll("#overview section")].every((group, i) =>
+    group.querySelectorAll("button:not([hidden])").length > before[i]), small);
+  assert.ok(await $("#overview").evaluate(el => el.scrollHeight <= el.clientHeight));
+  await page.setViewportSize({ width: 1024, height: 360 });
+  await page.waitForFunction(() => document.querySelectorAll("#overview button:not([hidden])").length === 2);
+  assert.ok(await $("#overview").evaluate(el => {
+    el.scrollTop = 100;
+    return el.scrollTop > 0 && el.getBoundingClientRect().bottom <= innerHeight;
+  }));
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.clock.setFixedTime(new Date("2032-01-02T05:01:00Z"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  assert.equal(await $(".relative").first().textContent(), "あと239分");
+  await page.clock.setFixedTime(new Date("2032-01-02T14:55:00Z"));
+  await page.goto("http://localhost/preview/index.html?view=list&date=tonight&q=公演0");
+  assert.equal(await $(".starts h2").innerText(), "明日の最初の開演");
+  assert.match(await $(".starts button").innerText(), /19:00.*公演0/s);
+  assert.equal(await $(".places h2").innerText(), "今日の会場");
+  assert.match(await $(".places button").innerText(), /劇場0.*1件/s);
+  assert.equal(await $("article, .relative").count(), 0);
+  await $(".list-dates [data-day='2032-01-03']").click();
+  assert.equal(await $(".places h2").innerText(), "明日の会場");
+  assert.deepEqual(await $(".starts .time").allTextContents(), ["10:00", "19:00"]);
+  await page.close();
+}
+
 async function checkLongList(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors);
   data.events = Array.from({ length: 8 }, (_, i) => ({
@@ -997,6 +1050,7 @@ async function checkLongList(browser, serve, errors) {
   await more.waitFor();
   await chips.nth(6).click();
   await atDay("2032-01-09");
+  assert.match(await page.locator(".places h2").innerText(), /^1月9日.*の会場$/);
   await next.click();
   await atDay("2032-01-12");
   assert.ok(await more.isHidden());
@@ -1004,7 +1058,7 @@ async function checkLongList(browser, serve, errors) {
   await more.waitFor();
 
   // Crossing the breakpoint with the sheet open must return the same
-  // controls to the panel, even when neither column fits vertically.
+  // controls to the bar, even in a short viewport.
   await page.setViewportSize({ width: 1023, height: 480 });
   const nav = await dates.elementHandle();
   await page.locator("#expand").click();
@@ -1023,7 +1077,11 @@ async function checkLongList(browser, serve, errors) {
   const scroll = el => { el.scrollTop = 0; el.scrollTop = 300; return el.scrollTop; };
   assert.ok(await results.evaluate(scroll) > 0);
   assert.deepEqual(await dates.boundingBox(), before);
-  assert.ok(await panel.locator("#filters").evaluate(scroll) > 0);
+  assert.equal(await panel.evaluate(scroll), 0);
+  assert.ok(await page.locator("#overview").evaluate(el => {
+    const box = el.getBoundingClientRect();
+    return box.top === el.parentElement.getBoundingClientRect().top && box.bottom <= innerHeight;
+  }));
   assert.deepEqual(await panel.boundingBox(), panelBefore);
   assert.deepEqual(await dates.boundingBox(), before);
   assert.ok(await results.evaluate(el => el.scrollTop > 0));

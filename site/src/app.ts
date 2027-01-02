@@ -3,6 +3,7 @@ import { controls, get } from "./controls";
 import { listDates } from "./dates";
 import { timelineDate } from "./layout";
 import { createMap } from "./map";
+import { overview } from "./overview";
 import { about, disclosure, empty, footer, place, programme, staleBanner } from "./programme";
 import {
   filterSchedule, isDate, parseState, range, stateUrl, timestamp, unsupported,
@@ -39,7 +40,7 @@ interface Panel {
 
 function position() {
   const grid = content.querySelector(".timeline");
-  const scope = ["header", "#tools", ".list-dates", "#list-panel", "#results", ".atlas", ".bottom"]
+  const scope = ["header", "#tools", ".list-dates", "#list-panel", "#overview", "#results", ".atlas", ".bottom"]
     .find(s => document.activeElement?.closest(s));
   return {
     top: results.scrollTop, x: grid?.scrollLeft, y: grid?.scrollTop,
@@ -84,6 +85,7 @@ function start(data: Schedule) {
   }
   let board: ReturnType<typeof timeline> | undefined;
   let removeListDates: (() => void) | undefined;
+  let summary: ReturnType<typeof overview> | undefined;
   let rendered = "";
   let previous: Show[] = [];
   const ui = controls(data, change, view => navigate(view), clear, desktop);
@@ -211,6 +213,7 @@ function start(data: Schedule) {
     if (tick && rendered === today && previous.length === visible.length &&
         previous.every((show, i) => visible[i] === show)) {
       if (day === today) board?.update(clock);
+      summary?.update(clock);
       return visible.length;
     }
     const top = tick ? results.scrollTop : 0;
@@ -219,6 +222,8 @@ function start(data: Schedule) {
     board = undefined;
     removeListDates?.();
     removeListDates = undefined;
+    summary?.remove();
+    summary = undefined;
     document.body.dataset.view = state.view;
     document.body.classList.toggle("schedule-list", state.view === "list" && !panel.directory && !selected);
     ui(state, !!panel.directory);
@@ -295,8 +300,14 @@ function start(data: Schedule) {
         const bill = programme(visible, byId, today, selected ? undefined : select,
           panel.expanded ? undefined : () => { panel.expanded = true; replace(); });
         content.append(bill.list);
-        if (state.view === "list" && !selected && bill.dates.length)
-          removeListDates = listDates(results, get("#list-panel"), bill.dates, today, bill.reveal);
+        if (state.view === "list" && !selected) {
+          summary = overview(results, desktop, byId, select, {
+            events, matches, period: state.date, day, today, clock,
+            fullDay: () => filterSchedule(data, state, now, true).events,
+          });
+          removeListDates = listDates(results, get("#list-panel"), bill.dates, today, bill.reveal, summary.follow,
+            { day, dates, change: date => { if (isDate(date)) change({ date }); } });
+        }
       }
     }
     if (!isTimeline) content.append(footer());

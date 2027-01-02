@@ -91,7 +91,7 @@
 ::selection { background: var(--accent); color: var(--on-accent); }
 input { caret-color: var(--accent); }
 * { box-sizing: border-box; }
-#results, #list-panel > #filters, .timeline, dialog { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
+#results, #overview, .timeline, dialog { scrollbar-width: thin; scrollbar-color: var(--control) transparent; }
 [hidden] { display: none !important; }
 body, h1, h2, h3, h4, p { margin: 0; }
 body {
@@ -231,7 +231,7 @@ dialog[open]:has(#filters) {
 }
 dialog:has(#filters) > * { margin: 0; }
 dialog:has(#filters) h2, #period, .query, #category { grid-column: 1 / -1; }
-#filters, .genres { display: contents; }
+#filters, .genres, .search-box { display: contents; }
 #period { flex-wrap: wrap; }
 #period button { flex: 1 0 30%; }
 #tod button, #category button { flex: 1 0 auto; }
@@ -547,6 +547,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   #tools .dates .outline { display: none; }
   /* The strip takes the second main row. Filters still open in the phone sheet. */
   .schedule-list #list-panel { display: contents; }
+  .list-dates.empty-dates { display: none; }
   #list-panel > #filters { display: none; }
   /* Keep 44px targets in a 40px row. Only the transparent lower edge
      extends into the non-interactive date heading, away from the filters. */
@@ -636,54 +637,104 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   .venue { flex-flow: row wrap; align-items: center; justify-content: start; gap: 4px; }
   .venue button { font-size: .9375rem; }
 
-  /* Keep the filters in the viewport beside the scrolling ticket column.
-     Each column can scroll independently in a short window. */
-  .schedule-list { --edge: min(3.125vw, 80px); }
-  .schedule-list header { padding-inline: var(--edge); }
-  .schedule-list main {
-    margin-inline: var(--edge);
-    grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--pad);
+  /* The masthead and filters stay above the scrolling programme. Keep the
+     scrollbar in the outer margin so both columns line up with the bar. */
+  .schedule-list {
+    --edge: min(3.125vw, 80px);
+    --gap: clamp(16px, 1.25vw, 32px);
+    --rail: clamp(336px, 31vw, 640px);
   }
+  .schedule-list header { padding-inline: var(--edge); }
+  .schedule-list main { margin-inline: var(--edge); }
+  .schedule-list #tools { border: none; }
   .schedule-list #tools > nav { padding-left: 0; }
   .schedule-list .summary { padding-right: 0; }
   .schedule-list :is(#expand, #applied, #clear) { display: none; }
-  .schedule-list #results { margin-left: calc(var(--edge) / 2); }
-  .schedule-list article { margin-inline: 0; }
-  /* Use the extra room within a wide ticket to line up venue and source. */
-  @container (width >= 52rem) {
+  .schedule-list #list-panel {
+    grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px 16px; padding: 8px 16px; margin-bottom: 16px;
+    background: var(--raised); z-index: 6;
+  }
+  #list-panel .list-dates { grid-area: 1 / 1; }
+  #list-panel .list-dates .strip { scroll-snap-type: x mandatory; }
+  #list-panel .list-dates [data-day] {
+    flex: 0 0 calc((100% + 4px) / var(--days, 1) - 4px); scroll-snap-align: start;
+  }
+  #list-panel #period { grid-area: 1 / 2 / 2 / -1; }
+  #list-panel #period button { flex: 1 0 auto; }
+  #list-panel .query { grid-area: 2 / 1; padding: 0; }
+  #list-panel .fields { flex-direction: row; gap: 16px; }
+  #list-panel .search-box { display: block; flex: 1; position: relative; min-width: 0; }
+  #list-panel .search { display: block; }
+  #list-panel #hint { top: calc(100% + 4px); }
+  #list-panel #category { grid-area: 2 / 2; }
+  #list-panel #active { grid-area: 2 / 3; }
+  #list-panel :is(#period, #tod, #category) { gap: 4px; }
+  #list-panel #active button:disabled { visibility: visible; }
+  #list-panel #category button[aria-pressed=true] { background: var(--surface); }
+  #list-panel #tod button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+  @media (width < 1280px) {
+    .schedule-list #list-panel { padding-inline: 8px; gap: 8px; }
+    #list-panel .fields { gap: 8px; }
+    #list-panel :is(#period, #tod, #category, .list-dates) button { padding-inline: 5px; }
+  }
+
+  .schedule-list #results {
+    display: grid; align-items: start; column-gap: var(--gap);
+    margin-right: calc(-1 * var(--edge));
+    grid-template-columns: calc(100cqw - 2 * var(--edge) - var(--gap) - var(--rail)) var(--rail);
+  }
+  .schedule-list #content { container-type: inline-size; }
+  .schedule-list article { margin-inline: 0; grid-template-columns: var(--tile) minmax(0, 1fr); }
+  .schedule-list article .venue-tile { grid-area: 1 / 1; }
+  .schedule-list article .links { column-gap: 12px; }
+  .schedule-list article .external { margin-left: 0; }
+  @container (width >= 60rem) {
     .schedule-list article .when + div {
-      display: grid; grid-template-columns: minmax(0, 1fr) max(18rem, 40%);
+      display: grid; grid-template-columns: minmax(0, 1fr) 23rem;
       align-items: center; column-gap: var(--pad);
     }
     .schedule-list article :is(details, .warning) { grid-column: 1 / -1; justify-self: start; }
+  }
+  @container (width < 46rem) {
+    body.schedule-list article { --stub-width: 6rem; gap: 12px; padding-right: 12px; }
+    body.schedule-list .when .time { font-size: 2.5rem; }
+    body.schedule-list h4 { font-size: 1.125rem; }
   }
   /* The last loaded day must reach the top before Next can reveal more.
      Allow for the 44px expansion button and its top margin as well. */
   .schedule-list .day-group:has(+ .more) {
     min-height: calc(100cqh - var(--footer-height) - 44px - 20px);
   }
-  .schedule-list #list-panel {
-    grid-area: 3 / 2; width: 288px; min-height: 0;
-    margin-right: calc(var(--edge) / 2); margin-bottom: 12px; --pad: 16px;
-    display: flex; flex-direction: column; background: var(--raised);
+
+  #overview {
+    position: sticky; top: 0; max-height: 100cqh; overflow: auto;
+    display: grid; gap: 16px; grid-auto-rows: max-content;
   }
-  #list-panel .list-dates { flex: none; background: var(--subtle); }
-  #list-panel .list-dates [data-day] { flex: 1 0 auto; }
-  #list-panel #filters { display: block; container-type: inline-size; overflow: auto; padding: var(--pad); }
-  #list-panel #period { gap: 8px; margin-bottom: var(--pad); }
-  @container (width >= 15rem) {
-    #list-panel #period { display: grid; grid-template-columns: 1fr 1fr auto; }
-    #list-panel #period::before { grid-column: 1 / -1; }
+  #overview section { background: var(--surface); padding: 12px var(--gap); }
+  #overview h2 { font-size: 1.25rem; line-height: 1.5; margin-bottom: 4px; }
+  #overview button {
+    display: grid; width: 100%; text-align: left; gap: 4px 12px; padding-block: 6px;
+    grid-template-columns: minmax(0, 1fr) auto auto; overflow-wrap: anywhere;
   }
-  #list-panel .fields { gap: var(--pad); }
-  #list-panel :is(#period, #tod, #category)::before {
-    content: attr(aria-label); flex-basis: 100%; font-weight: 700;
+  #overview button:hover { background: var(--raised); }
+  #overview button:focus-visible { outline-offset: -3px; }
+  #overview .starts button { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #overview .time { font: 800 2rem/1 var(--display); }
+  #overview .title { font-weight: 700; text-wrap: pretty; }
+  #overview .title, #overview .places button > span {
+    text-decoration: underline var(--line); text-underline-offset: 3px;
   }
-  #list-panel #tod::before { content: "時間帯"; }
-  #list-panel #active { text-align: end; margin-top: 8px; }
-  #list-panel #active button:disabled { visibility: visible; }
-  #list-panel #category button[aria-pressed=true] { background: var(--surface); }
-  #list-panel #tod button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
+  #overview small { display: block; color: var(--muted); font-size: var(--meta); font-weight: 400; }
+  #overview .title small { margin-top: 4px; }
+  #overview .badge { margin-left: 4px; }
+  #overview :is(.relative, .places strong, .places small) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #overview .places strong { min-width: 2.5em; text-align: right; }
+  @media (width < 1400px), (height < 840px) {
+    #overview section { padding: 8px 12px; }
+    #overview button { column-gap: 8px; }
+    #overview .time { font-size: 1.625rem; }
+  }
 
   /* A single venue still uses the full-width programme. */
   body[data-view=list] #content:has(.place ~ .day-group) { max-width: none; }

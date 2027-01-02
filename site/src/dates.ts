@@ -22,8 +22,17 @@ export function dayStep(direction: "previous" | "next", label: string, jump: () 
   return node;
 }
 
-export function listDates(results: HTMLElement, panel: HTMLElement, dates: string[], today: string, reveal: () => void) {
+export function listDates(results: HTMLElement, panel: HTMLElement, dates: string[], today: string,
+    reveal: () => void, onDay: (date: string) => void,
+    fallback: { day: string; dates: string[]; change: (date: string) => void }) {
   const nav = element("nav", "", "dates list-dates");
+  // An empty date has no headings to scroll to. Offer the other matching
+  // dates in the desktop bar, leaving the phone's empty state unchanged.
+  const empty = !dates.length;
+  if (empty) {
+    dates = [...new Set([fallback.day, ...fallback.dates])].sort();
+    nav.classList.add("empty-dates");
+  }
   nav.setAttribute("aria-label", ja.listDates);
   const strip = element("div", "", "strip");
   const groups = results.getElementsByClassName("day-group");
@@ -36,6 +45,7 @@ export function listDates(results: HTMLElement, panel: HTMLElement, dates: strin
   panel.prepend(nav);
 
   function jump(index: number) {
+    if (empty) return fallback.change(dates[index]!);
     if (index >= groups.length) reveal();
     // Align the day with the results viewport regardless of the strip's position.
     const offset = groups[index]!.getBoundingClientRect().top - results.getBoundingClientRect().top;
@@ -48,7 +58,7 @@ export function listDates(results: HTMLElement, panel: HTMLElement, dates: strin
   function sync(recenter = false) {
     // Section tops move with the list even while the headings stick.
     const top = results.getBoundingClientRect().top + 1;
-    let index = 0, end = groups.length;
+    let index = empty ? dates.indexOf(fallback.day) : 0, end = groups.length;
     while (index + 1 < end) {
       const mid = Math.floor((index + end) / 2);
       if (groups[mid]!.getBoundingClientRect().top <= top) index = mid;
@@ -62,8 +72,15 @@ export function listDates(results: HTMLElement, panel: HTMLElement, dates: strin
     previous.disabled = current === 0;
     next.disabled = current === chips.length - 1;
     strip.scrollLeft = chip.offsetLeft + (chip.offsetWidth - strip.clientWidth) / 2;
+    onDay(dates[current]!);
   }
-  const resize = new ResizeObserver(() => sync(true));
+  const resize = new ResizeObserver(() => {
+    // Fit whole date chips between the arrows on desktop. The phone strip
+    // retains its intrinsic widths and free scrolling.
+    const width = parseFloat(getComputedStyle(strip).fontSize) * 5.5;
+    strip.style.setProperty("--days", String(Math.max(1, Math.floor(strip.clientWidth / width))));
+    sync(true);
+  });
   resize.observe(strip);
   resize.observe(results);
   resize.observe(results.firstElementChild!);

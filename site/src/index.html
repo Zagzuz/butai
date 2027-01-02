@@ -53,11 +53,13 @@
         <div id="period" class="track strip" role="group" aria-label="{{dates}}"></div>
         <div class="query">
           <div class="fields">
-            <label class="search">
-              <input type="search" placeholder="{{searchHint}}" aria-label="{{search}}">
-              <span aria-hidden="true">{{search}}</span>
-            </label>
-            <button id="erase" aria-label="{{erase}}" hidden>×</button>
+            <div class="search-box">
+              <label class="search">
+                <input type="search" placeholder="{{searchHint}}" aria-label="{{search}}">
+                <span aria-hidden="true">{{search}}</span>
+              </label>
+              <button id="erase" aria-label="{{erase}}" hidden>×</button>
+            </div>
             <div id="tod" role="group" aria-label="{{times}}"></div>
           </div>
           <div id="hint" aria-hidden="true" hidden></div>

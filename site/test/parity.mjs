@@ -22,7 +22,8 @@ async function checkVersion(width, theme) {
   const errors = [];
   const desktop = width >= 1024;
   const { page, data } = await fixturePage(browser, fixtureServer(errors), errors, {
-    viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: "reduce",
+    viewport: { width, height: ({ 1920: 1080, 1280: 800, 1024: 768 })[width] ?? 900 },
+    colorScheme: theme, reducedMotion: "reduce",
   });
   page.setDefaultTimeout(5000);
   const $ = selector => page.locator(selector);
@@ -57,13 +58,60 @@ async function checkVersion(width, theme) {
   }
   async function filters() {
     const sheet = !desktop || view !== "一覧";
-    if (sheet) await button("検索・絞り込み").click();
+    if (sheet) {
+      assert.equal(await $("#overview, #list-panel #period:visible").count(), 0);
+      await button("検索・絞り込み").click();
+      await visible($("dialog #filters input[type=search]"));
+    }
+    await visible($("[data-category=theater]"), /^演劇$/);
     await visible($("[data-category=music]"), /^音楽$/);
     for (const name of ["午前", "昼", "夕", "夜"]) await visible(button(name));
     if (sheet) {
       await button("閉じる").click();
       await $("dialog").waitFor({ state: "detached" });
     }
+  }
+  async function listLayout() {
+    if (!desktop) {
+      await visible($(".bottom"));
+      await visible($(".summary #expand"));
+      assert.equal((await $(".list-dates").boundingBox()).height, 40);
+      return;
+    }
+    assert.equal(await $("#expand").isVisible(), false);
+    await visible($("#list-panel input[type=search]"));
+    assert.deepEqual(await $("#list-panel #period button").allTextContents(),
+      ["すべて", "今日", "明日", "今夜", "今週末", "日付を選ぶ"]);
+    const bar = await $("#list-panel").boundingBox();
+    const panel = await $("#overview").boundingBox();
+    const ticket = await $("article").first().boundingBox();
+    assert.equal(bar.x, width / 32);
+    assert.equal(bar.x, ticket.x);
+    assert.ok(bar.y + bar.height <= panel.y && ticket.x + ticket.width < panel.x);
+    assert.ok(Math.abs(panel.x + panel.width - bar.x - bar.width) < 1);
+    assert.ok(await $("#list-panel, #period, #tod, #category, #overview").evaluateAll(groups =>
+      groups.every(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)));
+    assert.ok(await $("#overview").evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return box.bottom <= innerHeight && box.bottom === el.lastElementChild.getBoundingClientRect().bottom;
+    }));
+    await visible($(".starts h2"), /^もうすぐ始まる$/);
+    await visible($(".starts button").first(), /18:00.*第一ホール.*あと240分/s);
+    await visible($(".places h2"), /^今日の会場$/);
+    const venue = $(".places button").first();
+    await venueMarks(venue);
+    await visible(venue, /第一ホール.*12-31 23:59更新.*1件/s);
+    await $(".starts button").first().click();
+    await detail();
+    await venue.click();
+    await visible($(".place h2"), /^第一ホール$/);
+    await page.goBack();
+    await venue.waitFor();
+    view = "一覧";
+    await $("[data-category=music]").click();
+    await visible($(".starts button"), /演奏会.*あと300分/s);
+    await visible($(".places button"), /音の家/);
+    await $("#active button").click();
   }
   async function listings() {
     await noUnsupported();
@@ -127,6 +175,7 @@ async function checkVersion(width, theme) {
       await visible(arrow.locator("svg path"));
     }
     await filters();
+    await listLayout();
     await listings();
     const poster = $("article.cinema img.venue-tile");
     await visible(poster);
