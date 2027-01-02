@@ -22,6 +22,7 @@ bun run typecheck
 bun test
 bun run build --fixture
 bun run smoke
+bun run parity
 
 echo "Impeccable design detector"
 cd ..

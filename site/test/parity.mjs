@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { performance } from "node:perf_hooks";
+import { fixturePage, fixtureServer, launch } from "./browser.mjs";
+
+const widths = [1920, 1440, 1280, 1024, 390, 320];
+const themes = ["light", "dark"];
+const started = performance.now();
+const browser = await launch();
+try {
+  for (const width of widths) {
+    for (const theme of themes) {
+      await checkVersion(width, theme);
+    }
+  }
+  const versions = widths.length * themes.length * 6;
+  console.log(`Parity passed for ${versions} versions in ${((performance.now() - started) / 1000).toFixed(1)}s`);
+} finally {
+  await browser.close();
+}
+
+async function checkVersion(width, theme) {
+  const errors = [];
+  const desktop = width >= 1024;
+  const { page, data } = await fixturePage(browser, fixtureServer(errors), errors, {
+    viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(5000);
+  const $ = selector => page.locator(selector);
+  const button = name => page.getByRole("button", { name, exact: true });
+  let view = "一覧";
+  async function visible(node, text) {
+    await node.waitFor();
+    if (text) assert.match(await node.innerText(), text, node.toString());
+    await node.scrollIntoViewIfNeeded();
+    assert.ok(await node.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        box.right > 0 && box.bottom > 0 &&
+        box.left < innerWidth && box.top < innerHeight;
+    }), node.toString());
+  }
+  async function link(node, href, text) {
+    await visible(node, text);
+    assert.equal(await node.getAttribute("href"), href);
+  }
+  async function correction(scope) {
+    await link($(scope + " .correction"), "https://github.com/Zagzuz/butai/issues", /修正・削除/);
+  }
+  async function chrome() {
+    assert.equal(await $("html").getAttribute("data-theme"), theme);
+    await visible($("header .badge"), /^非公式$/);
+    await visible(desktop ? $("#updated") : $(".summary time"),
+      desktop ? /最終更新 2032-01-02 14:00/ : /14:00更新/);
+    await visible($(".banner summary"), /更新に失敗.*前回取得/);
+    for (const label of ["一覧", "タイムライン", "地図"]) await visible(button(label));
+    await visible(button("情報"));
+  }
+  async function filters() {
+    const sheet = !desktop || view !== "一覧";
+    if (sheet) await button("検索・絞り込み").click();
+    for (const name of ["午前", "昼", "夕", "夜"]) await visible(button(name));
+    if (sheet) {
+      await button("閉じる").click();
+      await $("dialog").waitFor({ state: "detached" });
+    }
+  }
+  async function listings() {
+    await visible($("article.yose .warning").first(), /更新されていません/);
+    await correction("footer");
+    const sources = ["list", "post", "list"];
+    assert.equal(await $("article").count(), sources.length);
+    for (const [index, path] of sources.entries()) {
+      const source = $("article").nth(index).locator("a.external");
+      await link(source, "https://example.org/" + path, /出典/);
+    }
+  }
+  async function venueMarks(venue) {
+    await visible(venue.locator(".partial"), /一部情報/);
+    await visible(venue.locator(".warning"), /更新されていません/);
+  }
+  async function directory() {
+    const venue = $(".place.yose").filter({ hasText: "第一ホール" });
+    await venueMarks(venue);
+    await link(venue.locator("a.external").filter({ hasText: "出典" }), "https://example.org/list", /出典/);
+    await correction("footer");
+  }
+  async function detail() {
+    view = "listing detail";
+    await visible($("dialog .warning"), /更新されていません/);
+    await visible($("dialog p.notice"), /情報が不完全/);
+    await link($("dialog .links a"), "https://example.org/list", /出典を見る/);
+    await page.keyboard.press("Escape");
+    await $("dialog").waitFor({ state: "detached" });
+  }
+  try {
+    // Exercise the poster and both warnings in the same synthetic schedule.
+    const film = data.events.find(event => event.venue_id === "cinema");
+    film.poster_url = "https://image.tmdb.org/t/p/w185/film.jpg";
+    await page.route("https://image.tmdb.org/t/p/*/film.jpg", route => route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="342" height="513"/>',
+    }));
+    // The dark vector style is unavailable offline. Exercise the pale fallback.
+    await page.route("https://tiles.openfreemap.org/styles/dark", route => route.abort());
+    await page.reload();
+    await $("article").first().waitFor();
+    await chrome();
+    await visible($(".summary summary"), /情報が不完全/);
+    await visible($(".list-dates [data-day]").first(), /今日/);
+    for (const name of ["前日", "翌日"]) {
+      const arrow = $(".list-dates").getByRole("button", { name });
+      await visible(arrow);
+      await visible(arrow.locator("svg path"));
+    }
+    await filters();
+    await listings();
+    const poster = $("article.cinema img.venue-tile");
+    await visible(poster);
+    await poster.evaluate(img => img.decode());
+    await $("article.yose .listing").click();
+    await detail();
+
+    view = "情報";
+    await button("情報").click();
+    await visible($("dialog p").first(), /非公式/);
+    await visible($("dialog p").nth(1), /最終更新 2032-01-02 14:00/);
+    await visible($("dialog p").nth(2), /情報が不完全/);
+    await correction("dialog");
+    const logo = $("dialog img[alt=TMDB]");
+    await visible(logo);
+    await logo.evaluate(img => img.decode());
+    await visible($("dialog .notice p").first(), /TMDB API.*推薦・認定/);
+    await visible($("dialog .notice p[lang=en]"), /not endorsed or certified by TMDB/);
+    await page.keyboard.press("Escape");
+
+    view = "タイムライン";
+    await button(view).click();
+    await venueMarks($(".lane.yose").filter({ hasText: "第一ホール" }));
+    await link($(".lane.comedy a.external"), "https://example.org/list", /予定を見る/);
+    await chrome();
+    await filters();
+    await $(".block:not(.past)").click();
+    await detail();
+
+    view = "地図";
+    await button(view).click();
+    await visible($(".pin[title*=第一ホール]"));
+    await visible($(".maplibregl-canvas"));
+    await chrome();
+    await filters();
+    if (desktop) {
+      await visible($(".summary summary"), /情報が不完全/);
+      await listings();
+    } else {
+      await $(".pin[title*=第一ホール]").click();
+      await directory();
+      await button("一覧").click();
+    }
+
+    view = "会場一覧";
+    await button(view).click();
+    await visible($(".directory"), /会場一覧/);
+    await chrome();
+    await filters();
+    await directory();
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    throw new Error(`${width}px ${theme} ${view}: ${error.message}`, { cause: error });
+  } finally {
+    await page.close();
+  }
+}

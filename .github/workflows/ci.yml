@@ -55,6 +55,7 @@ jobs:
       - run: bun test
       - run: bun run build --fixture
       - run: bun run smoke
+      - run: bun run parity
       - name: Impeccable design detector
         working-directory: .
         env:
