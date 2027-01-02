@@ -1,7 +1,7 @@
 import { ja } from "./ja";
 import { weekday } from "./dates";
 import {
-  safeUrl, shiftDate, slot, slots, timeLabel, unsupported, type Show, type Venue,
+  dateLabel, safeUrl, shiftDate, slot, slots, timeLabel, unsupported, type Show, type Venue,
 } from "./schedule";
 import { eventTile } from "./tiles";
 import {
@@ -180,6 +180,20 @@ function titleParts(title: string) {
   return parts;
 }
 
+function showSource(show: Show, venue: Venue, expanded: boolean) {
+  return source(expanded ? ja.sourceDetail : ja.source, show.title,
+    show.source_url, venue.source_url, venue.schedule_url, venue.official_url);
+}
+
+function programmeNotes(show: Show, venue: Venue) {
+  const notes = document.createDocumentFragment();
+  if (show.performers.length)
+    notes.append(element("p", (venue.category === "music" ? "" : ja.performers) + show.performers.join("、")));
+  const program = show.program.filter(item => item !== show.title);
+  if (program.length) notes.append(element("p", program.join("、")));
+  return notes;
+}
+
 function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => void, expanded = false) {
   const links = element("div", "", "links");
   if (select || expanded) links.append(tag(venue.category));
@@ -187,18 +201,15 @@ function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => v
   else if (expanded) links.append(element("span", venue.name_ja));
   if (show.origin === "manual" && (select || expanded || venue.status !== "manual"))
     links.append(element("span", ja.manual));
-  const credit = source(expanded ? ja.sourceDetail : ja.source, show.title,
-    show.source_url, venue.source_url, venue.schedule_url, venue.official_url);
+  const credit = showSource(show, venue, expanded);
   links.append(credit);
   body.append(links);
-  const program = show.program.filter(item => item !== show.title);
-  if (show.performers.length || program.length) {
+  const notes = programmeNotes(show, venue);
+  if (notes.hasChildNodes()) {
     const details = element("details");
     details.open = expanded;
     const label = venue.category === "cinema" ? ja.screening : venue.category === "music" ? ja.musicCast : ja.cast;
-    details.append(summary(label));
-    if (show.performers.length) details.append(element("p", (venue.category === "music" ? "" : ja.performers) + show.performers.join("、")));
-    if (program.length) details.append(element("p", program.join("、")));
+    details.append(summary(label), notes);
     body.append(details);
   }
   if (venue.status === "stale") body.append(stale(venue));
@@ -219,6 +230,78 @@ export function showDetail(show: Show, v: Venue, select?: () => void) {
   openDialog(show.title, eventTile(v, show, 160), body);
 }
 
+function ticketDetails(show: Show, venue: Venue, select: () => void) {
+  const body = element("div");
+  const tile = eventTile(venue, show, 160);
+  const date = element("p", dateLabel(show.date), "show-date");
+  date.append(when(show));
+  const where = element("div", "", "links");
+  where.append(tag(venue.category), venueButton(venue.name_ja, select, "venue-link"));
+  if (venue.coverage !== "full") where.append(incomplete());
+  if (venue.status === "stale") where.append(stale(venue));
+  if (show.origin === "manual") where.append(element("span", ja.manual));
+  const actions = element("div", "", "links");
+  actions.append(showSource(show, venue, true),
+    button(ja.details, () => showDetail(show, venue, select), "outline"));
+  body.append(tile, date, element("h2", show.title), where, programmeNotes(show, venue), actions, correction());
+  if (tile instanceof HTMLImageElement) {
+    const credit = posterCredit();
+    body.append(credit);
+    tile.addEventListener("error", () => credit.remove(), { once: true });
+  }
+  return body;
+}
+
+export function ticketPane(results: HTMLElement, desktop: MediaQueryList, byId: Map<string, Venue>,
+    select: (venue: Venue) => void, initial: Show) {
+  const pane = element("aside");
+  pane.id = "ticket-pane";
+  pane.ariaLive = "polite";
+  let selected = initial;
+  let active: HTMLButtonElement | undefined;
+
+  function sync() {
+    if (!desktop.matches) {
+      active?.removeAttribute("aria-current");
+      pane.remove();
+      return;
+    }
+    const venue = byId.get(selected.venue_id)!;
+    pane.replaceChildren(ticketDetails(selected, venue, () => select(venue)));
+    if (!pane.isConnected) results.append(pane);
+    pane.scrollTop = 0;
+    if (active) active.ariaCurrent = "true";
+  }
+
+  sync();
+  return {
+    sync,
+    selected: () => selected,
+    remove: () => pane.remove(),
+    bind(row: HTMLElement, listing: HTMLButtonElement, show: Show) {
+      if (selected === show) {
+        active = listing;
+        if (desktop.matches) listing.ariaCurrent = "true";
+      }
+      function choose() {
+        if (!desktop.matches || selected === show) return;
+        active?.removeAttribute("aria-current");
+        active = listing;
+        selected = show;
+        sync();
+      }
+      row.addEventListener("focusin", choose);
+      // Keyboard activation can still open the dialog directly after focus
+      // selects the ticket. Pointer users have the pane's 詳細を見る button.
+      const open = listing.onclick!;
+      listing.onclick = event => {
+        if (desktop.matches && event.detail) choose();
+        else open.call(listing, event);
+      };
+    },
+  };
+}
+
 function dayHeading(date: string, today: string) {
   const heading = element("h2", "", "day");
   heading.id = "day-" + date;
@@ -235,7 +318,7 @@ function dayHeading(date: string, today: string) {
 }
 
 export function programme(events: Show[], byId: Map<string, Venue>, today: string,
-    select?: (v: Venue) => void, expand?: () => void) {
+    select?: (v: Venue) => void, expand?: () => void, pane?: ReturnType<typeof ticketPane>) {
   const list = document.createDocumentFragment();
   // Export order is chronological except that null starts may precede timed starts.
   const days = new Map<string, Show[]>();
@@ -260,7 +343,9 @@ export function programme(events: Show[], byId: Map<string, Venue>, today: strin
         const body = element("div");
         const title = element("h4");
         const openVenue = select && (() => select(venue));
-        title.append(wrappingButton(titleParts(show.title), () => showDetail(show, venue, openVenue), "listing"));
+        const listing = wrappingButton(titleParts(show.title), () => showDetail(show, venue, openVenue), "listing");
+        pane?.bind(row, listing, show);
+        title.append(listing);
         body.append(title);
         eventInfo(body, show, venue, openVenue);
         row.append(time, body, eventTile(venue, show, 64));

@@ -167,18 +167,19 @@ export function unsupported(v: Venue) {
     (v.status === "blocked" && !collected.has(v.id));
 }
 
-export function filterSchedule(data: Schedule, state: State, now: Date, includePastToday = state.view === "timeline") {
+export function filterSchedule(data: Schedule, state: State, now: Date) {
   const venues = data.venues.filter(v => !state.cat || state.cat === v.category);
   const scheduled = venues.filter(v => !unsupported(v));
   const ids = new Set(scheduled.map(v => v.id));
   const query = normalize(state.q);
-  const upcoming = timeFilter("all", now, includePastToday);
+  const timeline = state.view === "timeline";
+  const upcoming = timeFilter("all", now, timeline);
   const matches = data.events.filter(e =>
     ids.has(e.venue_id) && upcoming(e) &&
     (!state.tod.length || (e.time !== null && state.tod.includes(bucket(e.time)))) &&
     (!query || [e.title, ...e.performers, ...e.program].some(s => normalize(s).includes(query))));
   const dates = [...new Set(matches.map(e => e.date))].sort();
-  const events = matches.filter(timeFilter(state.date, now, includePastToday));
+  const events = matches.filter(timeFilter(state.date, now, timeline));
   const sites = new Set(events.map(e => e.venue_id));
   // The unfiltered map and directory must include halls without a collected schedule.
   const pins = query || state.tod.length || state.date !== "all"

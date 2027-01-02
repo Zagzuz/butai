@@ -59,7 +59,7 @@ try {
   assert.equal(await page.getByText("地理院タイル").getAttribute("href"),
     "https://maps.gsi.go.jp/development/ichiran.html");
   await view("list");
-  assert.equal(await $(".correction").getAttribute("href"), "https://github.com/Zagzuz/butai/issues");
+  assert.equal(await $("footer .correction").getAttribute("href"), "https://github.com/Zagzuz/butai/issues");
   assert.equal(await $("header .badge").innerText(), "非公式");
   assert.equal(await $('meta[name="robots"]').getAttribute("content"), "noindex");
   const icon = await $('link[rel="icon"]').evaluate(async link => {
@@ -91,6 +91,8 @@ try {
   assert.equal(await $("article.cinema a").first().getAttribute("href"), "https://example.org/post");
   // The time and title open details without swallowing the links or disclosure.
   await $("article").first().click({ position: { x: 12, y: 24 } });
+  assert.equal(await $("dialog").count(), 0);
+  await $("#ticket-pane .outline").click();
   assert.equal((await $('dialog .venue-tile[aria-hidden=true][focusable=false]').boundingBox()).width, 160);
   assert.ok((await $("dialog").boundingBox()).width < 576);
   assert.equal(await $("dialog h2").innerText(), "<img src=x onerror=alert(1)>");
@@ -98,6 +100,7 @@ try {
   assert.equal(await $("dialog a").getAttribute("href"), "https://example.org/list");
   await page.keyboard.press("Escape");
   await $("article.cinema .listing").first().click();
+  await $("#ticket-pane .outline").click();
   assert.deepEqual(await $("dialog a").evaluateAll(links => links.map(a => a.href)),
     ["https://example.org/post", "https://example.org/list"]);
   await page.keyboard.press("Escape");
@@ -377,7 +380,7 @@ try {
   await checkTicketText(browser, serve, errors);
   await checkDaySwipes(browser, serve, errors);
   await checkLongList(browser, serve, errors);
-  await checkOverview(browser, serve, errors);
+  await checkTicketPane(browser, serve, errors);
   await checkTileInk(browser, serve, errors);
   await checkPosters(browser, serve, errors);
   await checkThemes(browser, serve, errors);
@@ -790,16 +793,16 @@ async function checkCompactSchedule(browser, serve, errors) {
     const edge = width / 32;
     assert.equal((await page.locator("h1").boundingBox()).x, edge);
     assert.equal((await page.locator("#tools nav").boundingBox()).x, edge);
-    const overview = await page.locator("#overview").boundingBox();
+    const pane = await page.locator("#ticket-pane").boundingBox();
     assert.equal(a.x, edge);
     assert.equal(width - panel.x - panel.width, a.x);
     assert.equal(panel.x, edge);
-    assert.ok(Math.abs(width - overview.x - overview.width - edge) < 1);
-    assert.ok(overview.x >= a.right + 16 && a.width > overview.width);
+    assert.ok(Math.abs(width - pane.x - pane.width - edge) < 1);
+    assert.ok(pane.x >= a.right + 16 && a.width > pane.width);
     assert.equal(panel.y, tools.y + tools.height);
     assert.ok(panel.y + panel.height <= column.y);
-    assert.equal(overview.y, column.y);
-    assert.ok(overview.height <= column.height);
+    assert.equal(pane.y, column.y);
+    assert.ok(pane.height <= column.height);
     assert.ok(await page.locator("#filters, #period, #tod, #category").evaluateAll(groups =>
       groups.every(group => group.scrollWidth <= group.clientWidth)), "only the day strip can scroll horizontally");
     assert.equal(await page.locator("#list-panel #period [aria-pressed=true]").innerText(), "2032-01-03");
@@ -935,52 +938,45 @@ async function checkTicketText(browser, serve, errors) {
   await page.close();
 }
 
-async function checkOverview(browser, serve, errors) {
+async function checkTicketPane(browser, serve, errors) {
   const { page, data } = await fixturePage(browser, serve, errors, {
     viewport: { width: 1024, height: 768 }, reducedMotion: "reduce",
   });
   const $ = selector => page.locator(selector);
-  const venue = data.venues[0];
   const show = data.events[2];
-  data.venues = Array.from({ length: 16 }, (_, i) => ({
-    ...venue, id: String(i), name_ja: "劇場" + i, status: "fresh", coverage: "full",
-  }));
-  data.events = data.venues.map(v => ({ ...show, title: "公演" + v.id, venue_id: v.id }));
-  data.events.push(
-    { ...data.events[0], date: "2032-01-03", time: "10:00" },
-    { ...data.events[1], date: "2032-01-03", time: "18:00" },
-    { ...data.events[0], date: "2032-01-03", time: "19:00" },
-  );
+  const film = data.events[3];
+  data.events = [
+    { ...film, date: show.date },
+    { ...show, title: "先の公演" },
+    { ...show, time: "19:00", title: "長い演目".repeat(50), performers: ["出演者".repeat(100)] },
+  ];
   await page.reload();
-  await $("#overview").waitFor();
-  const counts = () => $("#overview section").evaluateAll(groups =>
-    groups.map(group => group.querySelectorAll("button:not([hidden])").length));
-  const small = await counts();
-  assert.ok(small.every(count => count > 0));
-  await page.setViewportSize({ width: 1024, height: 1200 });
-  await page.waitForFunction(before => [...document.querySelectorAll("#overview section")].every((group, i) =>
-    group.querySelectorAll("button:not([hidden])").length > before[i]), small);
-  assert.ok(await $("#overview").evaluate(el => el.scrollHeight <= el.clientHeight));
-  await page.setViewportSize({ width: 1024, height: 360 });
-  await page.waitForFunction(() => document.querySelectorAll("#overview button:not([hidden])").length === 2);
-  assert.ok(await $("#overview").evaluate(el => {
+  const pane = $("#ticket-pane");
+  assert.equal(await pane.locator("h2").innerText(), "先の公演");
+  assert.ok(await pane.evaluate(el => el.scrollHeight <= el.clientHeight));
+  const long = $(".listing").nth(1);
+  await long.focus();
+  assert.equal(await pane.locator("h2").textContent(), data.events[2].title);
+  assert.ok(await pane.evaluate(el => {
     el.scrollTop = 100;
-    return el.scrollTop > 0 && el.getBoundingClientRect().bottom <= innerHeight;
+    return el.scrollTop > 0 && el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight;
   }));
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await page.clock.setFixedTime(new Date("2032-01-02T05:01:00Z"));
+  await page.clock.setFixedTime(new Date("2032-01-02T09:01:00Z"));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  assert.equal(await $(".relative").first().textContent(), "あと239分");
-  await page.clock.setFixedTime(new Date("2032-01-02T14:55:00Z"));
-  await page.goto("http://localhost/preview/index.html?view=list&date=tonight&q=公演0");
-  assert.equal(await $(".starts h2").innerText(), "明日の最初の開演");
-  assert.match(await $(".starts button").innerText(), /19:00.*公演0/s);
-  assert.equal(await $(".places h2").innerText(), "今日の会場");
-  assert.match(await $(".places button").innerText(), /劇場0.*1件/s);
-  assert.equal(await $("article, .relative").count(), 0);
-  await $(".list-dates [data-day='2032-01-03']").click();
-  assert.equal(await $(".places h2").innerText(), "明日の会場");
-  assert.deepEqual(await $(".starts .time").allTextContents(), ["10:00", "19:00"]);
+  assert.equal(await $(".listing[aria-current]").textContent(), data.events[2].title);
+  await $(".listing").last().click();
+  assert.equal(await pane.evaluate(el => el.scrollTop), 0);
+  assert.equal(await pane.locator("h2").innerText(), film.title);
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await pane.waitFor({ state: "detached" });
+  assert.equal(await $(".listing[aria-current]").count(), 0);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  assert.equal(await pane.locator("h2").innerText(), film.title);
+  await page.goto("http://localhost/preview/index.html?view=list&date=today&q=該当なし");
+  await $(".empty .outline").waitFor();
+  assert.equal(await $("article, #ticket-pane").count(), 0);
+  await page.locator(".list-dates [data-day='2032-01-02']").click();
+  assert.equal(new URL(page.url()).searchParams.get("date"), "2032-01-02");
   await page.close();
 }
 
@@ -1050,9 +1046,10 @@ async function checkLongList(browser, serve, errors) {
   await more.waitFor();
   await chips.nth(6).click();
   await atDay("2032-01-09");
-  assert.match(await page.locator(".places h2").innerText(), /^1月9日.*の会場$/);
   await next.click();
   await atDay("2032-01-12");
+  await page.locator(".listing").last().click();
+  assert.match(await page.locator("#ticket-pane .show-date").innerText(), /1月12日/);
   assert.ok(await more.isHidden());
   await page.reload();
   await more.waitFor();
@@ -1078,7 +1075,7 @@ async function checkLongList(browser, serve, errors) {
   assert.ok(await results.evaluate(scroll) > 0);
   assert.deepEqual(await dates.boundingBox(), before);
   assert.equal(await panel.evaluate(scroll), 0);
-  assert.ok(await page.locator("#overview").evaluate(el => {
+  assert.ok(await page.locator("#ticket-pane").evaluate(el => {
     const box = el.getBoundingClientRect();
     return box.top === el.parentElement.getBoundingClientRect().top && box.bottom <= innerHeight;
   }));
@@ -1196,7 +1193,10 @@ async function checkPosters(browser, serve, errors) {
   const thumbnail = await checkImage(images, remote);
   assert.equal(Math.round(thumbnail.width), 52);
   assert.equal(Math.round(thumbnail.height), 69);
-  const open = () => page.locator("article.cinema .listing").first().click();
+  const open = async () => {
+    await page.locator("article.cinema .listing").first().click();
+    if (page.viewportSize().width >= 1024) await page.locator("#ticket-pane .outline").click();
+  };
   for (posterHeight of [513, 1100, 190]) {
     if (posterHeight !== 513) await page.reload();
     await open();
@@ -1233,6 +1233,8 @@ async function checkPosters(browser, serve, errors) {
   await open();
   const fallback = page.locator("dialog svg.venue-tile");
   await fallback.waitFor();
+  await page.locator("#ticket-pane svg.venue-tile").waitFor();
+  assert.equal(await page.locator("#ticket-pane img[alt=TMDB]").count(), 0);
   assert.equal((await fallback.boundingBox()).width, 160);
   await checkTextEdge();
   assert.ok(requests.every(r => r.referer === undefined));

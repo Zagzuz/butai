@@ -59,7 +59,7 @@ async function checkVersion(width, theme) {
   async function filters() {
     const sheet = !desktop || view !== "一覧";
     if (sheet) {
-      assert.equal(await $("#overview, #list-panel #period:visible").count(), 0);
+      assert.equal(await $("#ticket-pane, #list-panel #period:visible").count(), 0);
       await button("検索・絞り込み").click();
       await visible($("dialog #filters input[type=search]"));
     }
@@ -83,34 +83,44 @@ async function checkVersion(width, theme) {
     assert.deepEqual(await $("#list-panel #period button").allTextContents(),
       ["すべて", "今日", "明日", "今夜", "今週末", "日付を選ぶ"]);
     const bar = await $("#list-panel").boundingBox();
-    const panel = await $("#overview").boundingBox();
+    const panel = await $("#ticket-pane").boundingBox();
     const ticket = await $("article").first().boundingBox();
     assert.equal(bar.x, width / 32);
     assert.equal(bar.x, ticket.x);
     assert.ok(bar.y + bar.height <= panel.y && ticket.x + ticket.width < panel.x);
     assert.ok(Math.abs(panel.x + panel.width - bar.x - bar.width) < 1);
-    assert.ok(await $("#list-panel, #period, #tod, #category, #overview").evaluateAll(groups =>
+    assert.ok(await $("#list-panel, #period, #tod, #category, #ticket-pane").evaluateAll(groups =>
       groups.every(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)));
-    assert.ok(await $("#overview").evaluate(el => {
+    assert.ok(await $("#ticket-pane").evaluate(el => {
       const box = el.getBoundingClientRect();
       return box.bottom <= innerHeight && box.bottom === el.lastElementChild.getBoundingClientRect().bottom;
     }));
-    await visible($(".starts h2"), /^もうすぐ始まる$/);
-    await visible($(".starts button").first(), /18:00.*第一ホール.*あと240分/s);
-    await visible($(".places h2"), /^今日の会場$/);
-    const venue = $(".places button").first();
-    await venueMarks(venue);
-    await visible(venue, /第一ホール.*12-31 23:59更新.*1件/s);
-    await $(".starts button").first().click();
-    await detail();
-    await venue.click();
-    await visible($(".place h2"), /^第一ホール$/);
-    await page.goBack();
-    await venue.waitFor();
-    view = "一覧";
+    const pane = $("#ticket-pane");
+    await visible(pane.locator(".show-date"), /1月2日.*18:00/s);
+    await visible(pane.locator("svg.venue-tile"));
+    await visible(pane.locator(".tag"), /^寄席$/);
+    await visible(pane.locator(".venue-link"), /^第一ホール$/);
+    await venueMarks(pane);
+    await correction("#ticket-pane");
+    await link(pane.locator(".external"), "https://example.org/list", /出典を見る/);
+    await visible(pane.locator(".outline"), /^詳細を見る$/);
+    assert.equal(await $(".listing[aria-current=true]").textContent(), await pane.locator("h2").textContent());
+    const music = $("article.music .listing");
+    const before = await music.boundingBox();
+    await music.focus();
+    await visible(pane.locator("h2"), /^演奏会$/);
+    assert.deepEqual(await music.boundingBox(), before);
+    assert.equal(await $(".listing[aria-current=true]").innerText(), "演奏会");
+    await $("article.cinema .listing").first().click();
+    assert.equal(await $("dialog").count(), 0);
+    await pane.locator("img.venue-tile").evaluate(img => img.decode());
+    await visible(pane.locator("img[alt=TMDB]"));
+    await visible(pane.locator(".notice p").first(), /TMDB API.*推薦・認定/);
+    await visible(pane.locator(".notice p[lang=en]"), /not endorsed or certified by TMDB/);
     await $("[data-category=music]").click();
-    await visible($(".starts button"), /演奏会.*あと300分/s);
-    await visible($(".places button"), /音の家/);
+    await visible(pane.locator("h2"), /^演奏会$/);
+    await visible(pane.locator(".venue-link"), /音の家/);
+    assert.equal(await pane.locator("img").count(), 0);
     await $("#active button").click();
   }
   async function listings() {
@@ -181,10 +191,12 @@ async function checkVersion(width, theme) {
     await visible(poster);
     await poster.evaluate(img => img.decode());
     await $("article.yose .listing").click();
+    if (desktop) await $("#ticket-pane .outline").click();
     await detail();
 
     view = "listing detail";
     await $("article.music .listing").click();
+    if (desktop) await $("#ticket-pane .outline").click();
     await visible($("dialog .tag.music"), /^音楽$/);
     await visible($("dialog details"), /出演者.*見本楽団/s);
     await link($("dialog .links a"), "https://example.org/concert", /出典を見る/);

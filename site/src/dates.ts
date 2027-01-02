@@ -23,7 +23,7 @@ export function dayStep(direction: "previous" | "next", label: string, jump: () 
 }
 
 export function listDates(results: HTMLElement, panel: HTMLElement, dates: string[], today: string,
-    reveal: () => void, onDay: (date: string) => void,
+    reveal: () => void,
     fallback: { day: string; dates: string[]; change: (date: string) => void }) {
   const nav = element("nav", "", "dates list-dates");
   // An empty date has no headings to scroll to. Offer the other matching
@@ -72,7 +72,6 @@ export function listDates(results: HTMLElement, panel: HTMLElement, dates: strin
     previous.disabled = current === 0;
     next.disabled = current === chips.length - 1;
     strip.scrollLeft = chip.offsetLeft + (chip.offsetWidth - strip.clientWidth) / 2;
-    onDay(dates[current]!);
   }
   const resize = new ResizeObserver(() => {
     // Fit whole date chips between the arrows on desktop. The phone strip

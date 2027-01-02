@@ -3,8 +3,7 @@ import { controls, get } from "./controls";
 import { listDates } from "./dates";
 import { timelineDate } from "./layout";
 import { createMap } from "./map";
-import { overview } from "./overview";
-import { about, disclosure, empty, footer, place, programme, staleBanner } from "./programme";
+import { about, disclosure, empty, footer, place, programme, staleBanner, ticketPane } from "./programme";
 import {
   filterSchedule, isDate, parseState, range, stateUrl, timestamp, unsupported,
   type Schedule, type Show, type State, type Venue, type View,
@@ -40,7 +39,7 @@ interface Panel {
 
 function position() {
   const grid = content.querySelector(".timeline");
-  const scope = ["header", "#tools", ".list-dates", "#list-panel", "#overview", "#results", ".atlas", ".bottom"]
+  const scope = ["header", "#tools", ".list-dates", "#list-panel", "#ticket-pane", "#results", ".atlas", ".bottom"]
     .find(s => document.activeElement?.closest(s));
   return {
     top: results.scrollTop, x: grid?.scrollLeft, y: grid?.scrollTop,
@@ -85,7 +84,7 @@ function start(data: Schedule) {
   }
   let board: ReturnType<typeof timeline> | undefined;
   let removeListDates: (() => void) | undefined;
-  let summary: ReturnType<typeof overview> | undefined;
+  let pane: ReturnType<typeof ticketPane> | undefined;
   let rendered = "";
   let previous: Show[] = [];
   const ui = controls(data, change, view => navigate(view), clear, desktop);
@@ -213,7 +212,6 @@ function start(data: Schedule) {
     if (tick && rendered === today && previous.length === visible.length &&
         previous.every((show, i) => visible[i] === show)) {
       if (day === today) board?.update(clock);
-      summary?.update(clock);
       return visible.length;
     }
     const top = tick ? results.scrollTop : 0;
@@ -222,8 +220,9 @@ function start(data: Schedule) {
     board = undefined;
     removeListDates?.();
     removeListDates = undefined;
-    summary?.remove();
-    summary = undefined;
+    const current = tick ? pane?.selected() : undefined;
+    pane?.remove();
+    pane = undefined;
     document.body.dataset.view = state.view;
     document.body.classList.toggle("schedule-list", state.view === "list" && !panel.directory && !selected);
     ui(state, !!panel.directory);
@@ -297,15 +296,19 @@ function start(data: Schedule) {
         const chip = tools.querySelector<HTMLElement>(".dates [aria-pressed=true]");
         if (chip) chip.parentElement!.scrollLeft = chip.offsetLeft - chip.parentElement!.clientWidth / 3;
       } else {
+        const list = state.view === "list" && !selected;
+        if (list && visible.length) {
+          // List filtering already excludes elapsed starts. Untimed notices
+          // may precede the first timed show in the export.
+          const initial = current && visible.includes(current) ? current :
+            visible.find(show => show.time) ?? visible[0]!;
+          pane = ticketPane(results, desktop, byId, select, initial);
+        }
         const bill = programme(visible, byId, today, selected ? undefined : select,
-          panel.expanded ? undefined : () => { panel.expanded = true; replace(); });
+          panel.expanded ? undefined : () => { panel.expanded = true; replace(); }, pane);
         content.append(bill.list);
-        if (state.view === "list" && !selected) {
-          summary = overview(results, desktop, byId, select, {
-            events, matches, period: state.date, day, today, clock,
-            fullDay: () => filterSchedule(data, state, now, true).events,
-          });
-          removeListDates = listDates(results, get("#list-panel"), bill.dates, today, bill.reveal, summary.follow,
+        if (list) {
+          removeListDates = listDates(results, get("#list-panel"), bill.dates, today, bill.reveal,
             { day, dates, change: date => { if (isDate(date)) change({ date }); } });
         }
       }
@@ -319,6 +322,7 @@ function start(data: Schedule) {
   remember();
   render();
   desktop.onchange = () => {
+    pane?.sync();
     const { pins } = filterSchedule(data, state, new Date());
     displayMap(pins, panel.venue ? byId.get(panel.venue) : undefined);
   };
