@@ -168,6 +168,7 @@ fn facts(rows: RenderedSchedule, venue: &Venue, url: &Url) -> Option<ScrapedSche
             program: vec![],
             price: None,
             contact: None,
+            sellers: Default::default(),
             details_url: None,
         });
     }

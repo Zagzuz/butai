@@ -39,6 +39,7 @@ pub struct EventsByDate {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScrapedEvent {
+    pub sellers: crate::sellers::Sellers,
     pub venue_id: String,
     pub performers: Vec<String>,
     /// 演目 in billing order, or film and screening information for cinemas.

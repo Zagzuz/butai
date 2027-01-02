@@ -20,6 +20,7 @@ use url::Url;
 use crate::site::OrixTheater;
 
 mod plain;
+mod sellers;
 pub use plain::{fany, music, stage, yose};
 
 static EVENT: LazyLock<Selector> = LazyLock::new(|| selector(".event-content"));
@@ -119,6 +120,7 @@ fn parse_orix_event(
         opening_date_only: false,
         price: None,
         contact: None,
+        sellers: sellers::capture(event),
         details_url: None,
     };
 

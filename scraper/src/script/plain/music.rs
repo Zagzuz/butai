@@ -140,7 +140,7 @@ fn zepp(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
             times.insert(clock(&time)?);
         }
     }
-    add(days, date(month, m, d)?, show, times)
+    add(days, date(month, m, d)?, show, times, card)
 }
 
 fn bigcat(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
@@ -180,7 +180,7 @@ fn bigcat(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
             times.insert(clock(&time)?);
         }
     }
-    add(days, date(month, m, d)?, show, times)
+    add(days, date(month, m, d)?, show, times, card)
 }
 
 fn janus(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
@@ -206,7 +206,7 @@ fn janus(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
             }
         }
     }
-    add(days, date(month, m.trim_end_matches('/'), &d)?, show, times)
+    add(days, date(month, m.trim_end_matches('/'), &d)?, show, times, card)
 }
 
 fn muse(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
@@ -221,7 +221,7 @@ fn muse(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
     }
     let show = billing(Some(title), select_text(card, css!("dd h4")))?;
     let meta = select_text(card, css!("dd p")).unwrap_or_default();
-    add(days, day, show, starts(&meta)?)
+    add(days, day, show, starts(&meta)?, card)
 }
 
 fn chicken(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
@@ -241,7 +241,7 @@ fn chicken(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
         .and_then(|a| a.attr("href"))
         .map(str::to_owned);
     let meta = select_text(card, css!(".item-meta")).unwrap_or_default();
-    add(days, day, show, starts(&meta)?)
+    add(days, day, show, starts(&meta)?, card)
 }
 
 // The first paragraph is a dated heading. Subsequent paragraphs can
@@ -306,10 +306,10 @@ fn takutaku(card: ElementRef, month: NaiveDate, days: &mut Days) -> Option<()> {
         // Two-day entries repeat the dates beside the individual starts.
         let (_, first) = meta.split_once(&day.format("%-m/%-d(").to_string())?;
         let (a, b) = first.split_once(&other.format("%-m/%-d(").to_string())?;
-        add(days, day, show.clone(), starts(a)?)?;
-        add(days, other, show, starts(b)?)
+        add(days, day, show.clone(), starts(a)?, card)?;
+        add(days, other, show, starts(b)?, card)
     } else {
-        add(days, day, show, starts(&meta)?)
+        add(days, day, show, starts(&meta)?, card)
     }
 }
 

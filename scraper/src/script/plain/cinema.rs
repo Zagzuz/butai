@@ -44,7 +44,7 @@ pub(super) fn kyoto_cinema(html: &Html, now: NaiveDateTime, days: &mut Days) -> 
         for row in rows {
             let title = select_text(row, css!(".main-movie-title"))?;
             let times = times(row, css!(".main-movie-body table td"))?;
-            add(days, date, film(&title)?, times)?;
+            add(days, date, film(&title)?, times, row)?;
         }
     }
     (panels.next().is_none() && !days.is_empty()).then_some(())
@@ -62,7 +62,7 @@ pub(super) fn uplink_kyoto(html: &Html, _: NaiveDateTime, days: &mut Days) -> Op
         for row in rows {
             let title = select_text(row, css!(".list-calendar-heading"))?;
             let times = times(row, css!(".list-calendar-date"))?;
-            add(days, date, film(&title)?, times)?;
+            add(days, date, film(&title)?, times, row)?;
         }
     }
     (!days.is_empty()).then_some(())
@@ -102,13 +102,14 @@ pub(super) fn motoei(html: &Html, _: NaiveDateTime, days: &mut Days) -> Option<(
                 continue;
             }
             let time = start(&clock)?;
-            let film = film(&select_text(row, css!(".row .today_ttl"))?)?;
+            let mut film = film(&select_text(row, css!(".row .today_ttl"))?)?;
+            film.sellers = sellers::capture(row);
             for date in range
                 .start()
                 .iter_days()
                 .take_while(|date| date <= range.end())
             {
-                add(days, date, film.clone(), [time].into())?;
+                expand(days, date, film.clone(), [time].into())?;
             }
         }
     }

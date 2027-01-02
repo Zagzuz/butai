@@ -96,13 +96,17 @@ try {
   assert.equal((await $('dialog .venue-tile[aria-hidden=true][focusable=false]').boundingBox()).width, 160);
   assert.ok((await $("dialog").boundingBox()).width < 576);
   assert.equal(await $("dialog h2").innerText(), "<img src=x onerror=alert(1)>");
-  assert.equal(await $("dialog a").count(), 1);
-  assert.equal(await $("dialog a").getAttribute("href"), "https://example.org/list");
+  const searches = title => [
+    "https://t.pia.jp/pia/search_all.do?kw=" + encodeURIComponent(title),
+    "https://l-tike.com/search/?keyword=" + encodeURIComponent(title),
+  ];
+  assert.deepEqual(await $("dialog a").evaluateAll(links => links.map(a => a.href)),
+    ["https://example.org/list", ...searches("<img src=x onerror=alert(1)>")]);
   await page.keyboard.press("Escape");
   await $("article.cinema .listing").first().click();
   await $("#ticket-pane .outline").click();
   assert.deepEqual(await $("dialog a").evaluateAll(links => links.map(a => a.href)),
-    ["https://example.org/post", "https://example.org/list"]);
+    ["https://example.org/post", "https://example.org/list", ...searches("映画の会")]);
   await page.keyboard.press("Escape");
   await $("article summary").first().click();
   assert.match(await $("article details").first().innerText(), /<script>/);

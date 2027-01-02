@@ -25,6 +25,11 @@ async function checkVersion(width, theme) {
     viewport: { width, height: ({ 1920: 1080, 1280: 800, 1024: 768 })[width] ?? 900 },
     colorScheme: theme, reducedMotion: "reduce",
   });
+  const sellerRequests = [];
+  page.on("request", request => {
+    if (/(^|\.)(pia\.jp|l-tike\.com|eplus\.jp)\.?$/.test(new URL(request.url()).hostname))
+      sellerRequests.push(request.url());
+  });
   page.setDefaultTimeout(5000);
   const $ = selector => page.locator(selector);
   const button = name => page.getByRole("button", { name, exact: true });
@@ -106,11 +111,13 @@ async function checkVersion(width, theme) {
     await correction("#ticket-pane");
     await link(pane.locator(".external"), "https://example.org/list", /出典を見る/);
     await visible(pane.locator(".outline"), /^詳細を見る$/);
+    await sellers("#ticket-pane", false);
     assert.equal(await $(".listing[aria-current=true]").textContent(), await pane.locator("h2").textContent());
     const music = $("article.music .listing");
     const before = await music.boundingBox();
     await music.focus();
     await visible(pane.locator("h2"), /^演奏会$/);
+    await sellers("#ticket-pane", true);
     assert.deepEqual(await music.boundingBox(), before);
     assert.equal(await $(".listing[aria-current=true]").innerText(), "演奏会");
     await $("article.cinema .listing").first().click();
@@ -121,6 +128,7 @@ async function checkVersion(width, theme) {
     await visible(pane.locator(".notice p[lang=en]"), /not endorsed or certified by TMDB/);
     await $("[data-category=music]").click();
     await visible(pane.locator("h2"), /^演奏会$/);
+    await sellers("#ticket-pane", true);
     await visible(pane.locator(".venue-link"), /音の家/);
     assert.equal(await pane.locator("img").count(), 0);
     await $("#active button").click();
@@ -154,9 +162,26 @@ async function checkVersion(width, theme) {
     await link(venue.locator("a.external").filter({ hasText: "出典" }), "https://example.org/list", /出典/);
     await correction("footer");
   }
+  async function sellers(scope, direct) {
+    const links = $(scope + " .sellers a");
+    const expected = direct ? [
+      ["チケットぴあ", "https://t.pia.jp/show/1"], ["ローチケ", "https://l-tike.com/play/2"],
+      ["イープラス", "https://eplus.jp/event/3"],
+    ] : [
+      ["ぴあで探す", "https://t.pia.jp/pia/search_all.do?kw=" + encodeURIComponent(data.events[2].title)],
+      ["ローチケで探す", "https://l-tike.com/search/?keyword=" + encodeURIComponent(data.events[2].title)],
+    ];
+    assert.equal(await links.count(), expected.length);
+    for (const [i, [label, href]] of expected.entries()) {
+      await link(links.nth(i), href, new RegExp("^" + label + "$"));
+      assert.equal(await links.nth(i).getAttribute("target"), "_blank");
+      assert.equal(await links.nth(i).getAttribute("rel"), "noopener noreferrer");
+    }
+  }
   async function detail() {
     view = "listing detail";
     await link($("dialog .ticket-mark"), "https://ticket.fany.lol/reception/12/34", /FANYチケット 先着発売中/);
+    await sellers("dialog", false);
     await visible($("dialog .warning"), /更新されていません/);
     await visible($("dialog p.notice"), /情報が不完全/);
     await link($("dialog .links a"), "https://example.org/list", /出典を見る/);
@@ -175,6 +200,7 @@ async function checkVersion(width, theme) {
     data.venues.push({ ...data.venues[0], id: "music", name_ja: "音の家", category: "music",
       lat: 34.98, lon: 135.25, status: "fresh" });
     data.events.push({ ...film, date: "2032-01-02", time: "19:00", title: "演奏会", venue_id: "music",
+      sellers: { links: ["https://t.pia.jp/show/1", "https://l-tike.com/play/2", "https://eplus.jp/event/3"] },
       origin: "scraped", performers: ["見本楽団"], source_url: "https://example.org/concert" });
     film.poster_url = "https://image.tmdb.org/t/p/w185/film.jpg";
     await page.route("https://image.tmdb.org/t/p/*/film.jpg", route => route.fulfill({
@@ -206,6 +232,7 @@ async function checkVersion(width, theme) {
     view = "listing detail";
     await $("article.music .listing").click();
     if (desktop) await $("#ticket-pane .outline").click();
+    await sellers("dialog", true);
     await visible($("dialog .tag.music"), /^音楽$/);
     await visible($("dialog details"), /出演者.*見本楽団/s);
     await link($("dialog .links a"), "https://example.org/concert", /出典を見る/);
@@ -301,6 +328,7 @@ async function checkVersion(width, theme) {
     await link(rows.last().locator("a"), grey.official_url, /公式サイト/);
     await visible(rows.last(), /休止中/);
     assert.doesNotMatch(await rows.last().innerText(), /掲載停止中/);
+    assert.deepEqual(sellerRequests, []);
     assert.deepEqual(errors, []);
   } catch (error) {
     throw new Error(`${width}px ${theme} ${view}: ${error.message}`, { cause: error });

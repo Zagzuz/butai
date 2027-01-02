@@ -125,3 +125,44 @@ fn paired_dates_do_not_cross_multiply_or_overwrite_starts() {
     assert!(parse("takutaku", &pair.replace("1/9(金)", ""), jan()).is_none());
     assert!(parse("kyoto-muse", &MUSE.replace("0108", "0132"), jan()).is_none());
 }
+
+#[test]
+fn seller_links_and_printed_codes_stay_on_their_own_listing() {
+    let offers = r#"
+        <a href="https://t.pia.jp/pia/event?eventCd=123&amp;rlsCd=1">ぴあ</a>
+        <a href="//l-tike.com/play/42">予約</a><a href="https://eplus.jp/show/7">受付</a>
+        <a href="https://l-tike.com/play/42">同じ</a>
+        <p>【Ｐコード】<b>０１２－３４５</b>Lコード： 01234</p>
+        <p>Pコード 654321 Ｌコード ５４３２１</p><script>Pコード:123456</script>
+    "#;
+    let html = format!(
+        "{}{}{}",
+        BIGCAT.replace("</ul>", &format!("</ul>{offers}")),
+        BIGCAT,
+        offers
+    );
+    let days = parse("bigcat", &html, jan()).unwrap();
+    let shows = &days[&jan().with_day(8).unwrap()];
+    let sellers = &shows[0].sellers;
+    assert!(sellers.valid());
+    assert_eq!(
+        sellers.links.iter().map(|u| u.as_str()).collect::<Vec<_>>(),
+        [
+            "https://t.pia.jp/pia/event?eventCd=123&rlsCd=1",
+            "https://l-tike.com/play/42",
+            "https://eplus.jp/show/7",
+        ]
+    );
+    assert_eq!(sellers.p_codes, ["012345", "654321"]);
+    assert_eq!(sellers.l_codes, ["01234", "54321"]);
+    assert!(shows[1].sellers.is_empty());
+    let html = ZEPP.replace("single/?rid=42", "https://pia.jp/show/42");
+    let days = parse("zepp-namba", &html, jan()).unwrap();
+    let starts = &days[&jan().with_day(8).unwrap()];
+    assert_eq!(starts.len(), 2);
+    assert!(
+        starts
+            .iter()
+            .all(|show| show.sellers.links[0].as_str() == "https://pia.jp/show/42")
+    );
+}

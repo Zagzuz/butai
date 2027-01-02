@@ -88,12 +88,15 @@ fn timetable_respects_halls_rowspans_private_slots_and_multiple_starts() {
     <table><tr><th class=month>1月</th><th class=month></th><th class=month>2月</th></tr>
     <tr><td class=nosche rowspan=3></td><th>30<br>(金)</th><th>31</th><th>1</th></tr>
     <tr><td>12:30</td><td rowspan=2>休演</td><td>13:00 貸切</td></tr>
-    <tr><td>17:00</td><td>18:00</td></tr></table></div>
+    <tr><td><a href="https://eplus.jp/show">17:00</a></td><td>18:00</td></tr></table></div>
     <div class=main-box><h3>東京</h3><table><tr><th>1</th></tr><tr><td>09:00</td></tr></table></div></div>"#.into();
     run.apply(&doc).unwrap();
     let days = run.schedule("umegei").unwrap().events_by_date;
     assert_eq!(days.len(), 2);
     assert_eq!(days[0].events.len(), 2);
+    assert!(days[0].events[0].sellers.is_empty());
+    assert_eq!(days[0].events[1].sellers.links[0].as_str(), "https://eplus.jp/show");
+    assert!(days[1].events[0].sellers.is_empty());
     assert_eq!(days[1].date.to_string(), "2032-02-01");
     assert_eq!(days[1].events.len(), 1);
     assert_eq!(days[1].events[0].starts_at.unwrap().to_string(), "18:00:00");

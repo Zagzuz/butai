@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { dateLabel, safeUrl, timeFilter, timeLabel, timestamp } from "../src/schedule";
+import { dateLabel, safeUrl, sellerLinks, timeFilter, timeLabel, timestamp } from "../src/schedule";
 
 test("only confirmed opening dates get the opening label", () => {
   expect(timeLabel({ time: null, opening_date_only: true })).toBe("公開日");
@@ -47,4 +47,20 @@ test("only absolute public HTTP(S) links pass", () => {
     expect(safeUrl(url)).toBeUndefined();
   expect(safeUrl("HTTP://example.org")).toBe("http://example.org/");
   expect(safeUrl("https://example.org/a?b=1&c=2")).toBe("https://example.org/a?b=1&c=2");
+});
+
+test("use only seller event hosts, otherwise encode the exact title locally even with codes", () => {
+  const title = "見本 + 演奏 & #1/?";
+  const bad = ["javascript:alert(1)", "https://t.pia.jp.invalid/show", "https://noteplus.jp/event",
+    "https://pia.jp@else.invalid/t", "https://user@l-tike.com/t", "https://eplus.jp/", "https://pia.jp:8080/t"];
+  for (const sellers of [undefined, { links: bad }, { p_codes: ["012345"], l_codes: ["01234"] }]) {
+    const results = sellerLinks({ title, sellers });
+    expect(results.map(link => link.label)).toEqual(["ぴあで探す", "ローチケで探す"]);
+    expect(new URL(results[0]!.href).searchParams.get("kw")).toBe(title);
+    expect(new URL(results[1]!.href).searchParams.get("keyword")).toBe(title);
+    expect(results.every(link => !link.direct)).toBe(true);
+  }
+  const href = "https://eplus.jp/show/123";
+  expect(sellerLinks({ title, sellers: { links: [...bad, href, href] } }))
+    .toEqual([{ label: "イープラス", href, direct: true }]);
 });

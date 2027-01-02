@@ -115,6 +115,7 @@ impl Batch {
                 }
                 Some(Event {
                     origin: Origin::Fany,
+                    sellers: Default::default(),
                     venue_id: id.into(),
                     date: item.date,
                     time: Some(item.time),
@@ -287,6 +288,7 @@ mod tests {
                 program: vec![],
                 contact: None,
                 price: None,
+                sellers: Default::default(),
                 details_url: None,
             };
             let schedule = ScrapedSchedule {

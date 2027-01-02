@@ -29,3 +29,4 @@
 - 2027-01-02 — Task 44b recorded the successful Pages deployment of `7172d04` with seven new 音楽 venues and the sticky selected-show pane on desktop 一覧. The live schedule includes 241 listings from those venues among 2,251 events.
 - 2027-01-02 — Task 45 added Kansai FANY listings and ticket marks on local dev. The audit found 235 new shows and 928 statuses, with 688 matches at Yoshimoto’s five halls. Reviewed 84 real-data screenshots.
 - 2027-01-02 — Task 45b restored two title lines above FANY labels in タイムライン, preserved unmarked block heights, added parity coverage and reviewed 84 screenshots.
+- 2027-01-02 — Task 46 added venue-supplied ticket links, P/L codes and title searches on dev. All 34 never-delivered FANY venues now use grey 未対応 pins after the Actions 403. Full validation, 72 parity cases and 144 screenshots passed review.

@@ -1,7 +1,7 @@
 import { ja } from "./ja";
 import { weekday } from "./dates";
 import {
-  dateLabel, safeUrl, shiftDate, slot, slots, stopped, timeLabel, unsupported, type Show, type Venue,
+  dateLabel, safeUrl, sellerLinks, shiftDate, slot, slots, stopped, timeLabel, unsupported, type Show, type Venue,
 } from "./schedule";
 import { eventTile } from "./tiles";
 import {
@@ -231,6 +231,16 @@ function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => v
   return credit;
 }
 
+function ticketSellers(show: Show) {
+  const group = element("div", "", "sellers");
+  for (const { label, href, direct } of sellerLinks(show)) {
+    const link = source(label, show.title, href);
+    link.className = direct ? "seller-button" : "seller-search";
+    group.append(link);
+  }
+  return group;
+}
+
 export function showDetail(show: Show, v: Venue, select?: () => void) {
   const body = element("div");
   body.append(show.date + "　", when(show));
@@ -243,6 +253,7 @@ export function showDetail(show: Show, v: Venue, select?: () => void) {
   if (current.status === "stale") body.append(element("p", lastSuccess(current)));
   const schedule = official(v);
   if (schedule.getAttribute("href") !== credit.getAttribute("href")) body.append(schedule);
+  body.append(ticketSellers(show));
   openDialog(show.title, eventTile(v, show, 160), body);
 }
 
@@ -262,7 +273,8 @@ function ticketDetails(show: Show, venue: Venue, select: () => void) {
   const actions = element("div", "", "links");
   actions.append(showSource(show, venue, true),
     button(ja.details, () => showDetail(show, venue, select), "outline"));
-  body.append(tile, date, element("h2", show.title), where, programmeNotes(show, venue), actions, correction());
+  body.append(tile, date, element("h2", show.title), where, programmeNotes(show, venue),
+    actions, ticketSellers(show), correction());
   if (tile instanceof HTMLImageElement) {
     const credit = posterCredit();
     body.append(credit);

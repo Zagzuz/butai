@@ -84,7 +84,7 @@ pub(super) fn schedule(html: &Html, now: NaiveDateTime, days: &mut Days) -> Opti
                 times.insert(NaiveTime::parse_from_str(clock.as_str(), "%H:%M").ok()?);
             }
         }
-        add(days, day, show, times)?;
+        add(days, day, show, times, card)?;
         found = true;
     }
     found.then_some(())

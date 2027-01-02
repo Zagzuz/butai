@@ -162,6 +162,7 @@ fn shows(site: &Venue, title: &str) -> Outcome {
                 program: vec!["演目".into()],
                 contact: None,
                 price: None,
+                sellers: Default::default(),
                 details_url: Some("https://tickets.invalid/".into()),
             })
             .into();
@@ -690,5 +691,46 @@ fn calendars_reuse_only_success_or_refusal_and_limit_detail_links() {
                 today
             ));
         }
+    }
+}
+
+#[test]
+fn seller_facts_survive_dedup_and_stale_recovery_without_replacing_the_venue_source() {
+    let site = venue("https://a.invalid/");
+    let mut outcome = shows(&site, "見本");
+    let Outcome::Updated { schedule, .. } = &mut outcome else {
+        unreachable!()
+    };
+    let events = &mut schedule.events_by_date[1].events;
+    events[1]
+        .sellers
+        .links
+        .push("https://pia.jp/show/1".parse().unwrap());
+    events[2].sellers.l_codes.push("01234".into());
+    let snapshot =
+        Snapshot::build(vec![(&site, outcome)], None, ManualEvents::default(), midnight());
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("schedule.json");
+    snapshot.write(&path).unwrap();
+    Snapshot::check(&path).unwrap();
+    let stale = Snapshot::build(
+        vec![(&site, Outcome::Failed)],
+        Snapshot::read(&path).unwrap(),
+        ManualEvents::default(),
+        midnight(),
+    );
+    let show = stale.events.iter().find(|e| !e.sellers.is_empty()).unwrap();
+    assert_eq!(show.source_url.as_str(), "https://a.invalid/final");
+    assert_eq!(show.sellers.links[0].as_str(), "https://pia.jp/show/1");
+    assert_eq!(show.sellers.l_codes, ["01234"]);
+    for invalid in [
+        json!({"links":["https://pia.jp.invalid/event"]}),
+        json!({"p_codes":["12345"]}),
+        json!({"l_codes":["12-34"]}),
+    ] {
+        let mut data = serde_json::to_value(&stale).unwrap();
+        data["events"][0]["sellers"] = invalid;
+        fs::write(&path, serde_json::to_vec(&data).unwrap()).unwrap();
+        assert!(Snapshot::check(&path).is_err());
     }
 }

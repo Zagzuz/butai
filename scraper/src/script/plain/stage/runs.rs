@@ -4,6 +4,8 @@ use super::*;
 /// month has one explicitly qualified marker, never a month's worth of shows.
 pub struct Production {
     show: ScrapedEvent,
+    // A timetable may link a particular start, not the entire run.
+    offers: BTreeMap<(NaiveDate, NaiveTime), common::sellers::Sellers>,
     days: BTreeMap<NaiveDate, Times>,
     pub timetable: Option<Url>,
     hall: &'static str,
@@ -58,9 +60,11 @@ impl Production {
                 if next > today {
                     let mut marker =
                         event(&format!("【{}月・日程未定】{}", date.month(), show.name))?;
+                    marker.sellers = show.sellers.clone();
                     marker.details_url = show.details_url.clone();
                     months.push(Self {
                         show: marker,
+                        offers: BTreeMap::new(),
                         days: BTreeMap::from([(date.max(today), Times::new())]),
                         timetable: None,
                         hall,
@@ -98,6 +102,7 @@ impl Production {
         }
         Some(vec![Self {
             show,
+            offers: BTreeMap::new(),
             days,
             timetable: None,
             hall,
@@ -107,7 +112,17 @@ impl Production {
     pub fn schedule(self, id: &str) -> Option<ScrapedSchedule> {
         let mut days = Days::new();
         for (date, times) in self.days {
-            add(&mut days, date, self.show.clone(), times)?;
+            expand(&mut days, date, self.show.clone(), times)?;
+        }
+        for (date, events) in &mut days {
+            for event in events {
+                if let Some(offers) = event
+                    .starts_at
+                    .and_then(|time| self.offers.get(&(*date, time)))
+                {
+                    event.sellers.merge(offers);
+                }
+            }
         }
         Some(finish(days, id, index(id)?))
     }
@@ -157,7 +172,13 @@ impl Production {
                         .checked_sub(1)?;
                     let text = element_text(cell).unwrap_or_default();
                     if !excluded(&text) {
-                        self.days.get_mut(date)?.extend(clocks(&text)?);
+                        let offers = sellers::capture(cell);
+                        for time in clocks(&text)? {
+                            self.days.get_mut(date)?.insert(time);
+                            if !offers.is_empty() {
+                                self.offers.entry((*date, time)).or_default().merge(&offers);
+                            }
+                        }
                     }
                 }
                 if cells.next().is_some() {
@@ -186,7 +207,8 @@ pub fn minamiza(doc: &Document, today: NaiveDate) -> Option<ScrapedSchedule> {
         if excluded(&title) {
             continue;
         }
-        let show = linked(&title, card, doc)?;
+        let mut show = linked(&title, card, doc)?;
+        show.sellers = sellers::capture(card);
         for run in Production::parse(show, &select_text(card, css!(".time"))?, today, "南座")? {
             schedule
                 .events_by_date
@@ -226,7 +248,9 @@ pub fn umegei(doc: &Document, today: NaiveDate) -> Option<Vec<Production>> {
             }
             doc.url.join(&format!("/schedule/{id}/schedule.html")).ok()
         });
-        for mut run in Production::parse(event(&title)?, &element_text(header)?, today, hall)? {
+        let mut show = event(&title)?;
+        show.sellers = sellers::capture(card);
+        for mut run in Production::parse(show, &element_text(header)?, today, hall)? {
             if run.days.last_key_value().is_some_and(|(d, _)| *d >= today) {
                 if run.days.values().all(Times::is_empty) && !run.show.name.contains("日程未定")
                 {

@@ -14,7 +14,7 @@ use regex::Regex;
 use tonic::async_trait;
 
 use self::hanjotei::hanjotei;
-use super::{element_text, lines, select_text, selector};
+use super::{element_text, lines, select_text, selector, sellers};
 use crate::site;
 
 mod billing;
@@ -106,11 +106,23 @@ fn event(title: &str) -> Option<ScrapedEvent> {
         opening_date_only: false,
         price: None,
         contact: None,
+        sellers: Default::default(),
         details_url: None,
     })
 }
 
-fn add(days: &mut Days, date: NaiveDate, event: ScrapedEvent, times: Times) -> Option<()> {
+fn add(
+    days: &mut Days,
+    date: NaiveDate,
+    mut event: ScrapedEvent,
+    times: Times,
+    card: html_scraper::ElementRef<'_>,
+) -> Option<()> {
+    event.sellers = sellers::capture(card);
+    expand(days, date, event, times)
+}
+
+fn expand(days: &mut Days, date: NaiveDate, event: ScrapedEvent, times: Times) -> Option<()> {
     // Bound expansion of a single billing block on a malformed page.
     if times.len() > 64 {
         return None;
@@ -196,7 +208,7 @@ fn kirakukan(html: &Html, now: NaiveDateTime, days: &mut Days) -> Option<()> {
             }
             billing::line(&mut show, &line, None);
         }
-        add(days, date, show, times)?;
+        add(days, date, show, times, row)?;
     }
     (no_plan || !days.is_empty()).then_some(())
 }
@@ -226,7 +238,7 @@ fn demachiza(html: &Html, now: NaiveDateTime, days: &mut Days) -> Option<()> {
                 title = title.split_once(marker).map_or(title, |(name, _)| name);
             }
             let times = cinema::times(item, css!(".schedule-program-times li"))?;
-            add(days, date, cinema::film(title)?, times)?;
+            add(days, date, cinema::film(title)?, times, item)?;
             recognized = true;
         }
         if !recognized {

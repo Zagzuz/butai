@@ -205,7 +205,7 @@ pub fn monthly(venue: &Venue, doc: &Document, expected: NaiveDate) -> Option<Scr
                 .map_or("", |(_, s)| {
                     s.split(['（', '(', '・', '開']).next().unwrap_or_default()
                 });
-            add(&mut days, date, linked(&title, heading, doc)?, clocks(starts)?)?;
+            add(&mut days, date, linked(&title, heading, doc)?, clocks(starts)?, card)?;
         } else {
             let date = printed.with_day(number(&select_text(card, css!("._date"))?)?)?;
             if card.select(css!("._txt-only")).next().is_some() {
@@ -227,7 +227,7 @@ pub fn monthly(venue: &Venue, doc: &Document, expected: NaiveDate) -> Option<Scr
                         times.extend(clocks(&select_text(row, css!("td")).unwrap_or_default())?);
                     }
                 }
-                add(&mut days, date, linked(&title, heading, doc)?, times)?;
+                add(&mut days, date, linked(&title, heading, doc)?, times, detail)?;
             }
         }
     }
@@ -307,7 +307,7 @@ pub fn nara(doc: &Document) -> Option<(NaiveDate, ScrapedSchedule)> {
         }
         let mut show = event(&title)?;
         show.details_url = Some(doc.url.to_string());
-        add(&mut days, date, show, clocks(&times)?)?;
+        add(&mut days, date, show, clocks(&times)?, cell)?;
     }
     seen.then(|| (printed, finish(days, "nara100", doc.url.as_str())))
 }

@@ -76,14 +76,15 @@ fn hostname(url: &Url) -> &str {
 }
 
 fn excluded(host: &str) -> bool {
-    ["x.com", "twitter.com", "t.co", "sboticket.net"]
-        .iter()
-        .any(|domain| {
-            host == *domain
-                || host
-                    .strip_suffix(domain)
-                    .is_some_and(|prefix| prefix.ends_with('.'))
-        })
+    common::sellers::seller_host(host)
+        || ["x.com", "twitter.com", "t.co", "sboticket.net"]
+            .iter()
+            .any(|domain| {
+                host == *domain
+                    || host
+                        .strip_suffix(domain)
+                        .is_some_and(|prefix| prefix.ends_with('.'))
+            })
 }
 
 impl Fetcher {
@@ -446,6 +447,29 @@ mod tests {
 
     use super::*;
     use crate::test_http::{check_requests, redirect, response, server, venue};
+
+    #[test]
+    fn ticket_hosts_are_ineligible_even_as_configured_schedule_or_redirect_targets() {
+        for domain in ["pia.jp", "l-tike.com", "eplus.jp"] {
+            for host in [
+                domain.to_owned(),
+                format!("tickets.{domain}"),
+                format!("WWW.{domain}."),
+            ] {
+                let site = venue(&format!("https://{host}/event"));
+                let fetcher = Fetcher::new([&site].into_iter()).unwrap();
+                assert!(fetcher.hosts.is_empty());
+                assert!(matches!(
+                    fetcher.host(&site, &site.schedule_url),
+                    Err(Stop::Forbidden)
+                ));
+                assert!(matches!(
+                    fetcher.browser_host(&site, &site.schedule_url),
+                    Err(Stop::Forbidden)
+                ));
+            }
+        }
+    }
 
     #[tokio::test]
     async fn muse_decodes_shift_jis_without_replacing_invalid_sequences() {

@@ -41,6 +41,7 @@ export interface Show {
   source_url: string;
   origin: "scraped" | "manual" | "fany";
   fanyStale?: string | null;
+  sellers?: { links?: string[], p_codes?: string[], l_codes?: string[] };
   ticket?: { label: typeof ticketLabels[number], url: string };
 }
 
@@ -59,6 +60,33 @@ export function safeUrl(value: string): string | undefined {
   } catch {
     // Leave the facts readable even when a source link is malformed.
   }
+}
+
+const sellers = [
+  ["pia.jp", ja.pia], ["l-tike.com", ja.lawson], ["eplus.jp", ja.eplus],
+] as const;
+
+// Outbound anchors only. A printed code is not a verified purchase URL.
+export function sellerLinks(show: Pick<Show, "title" | "sellers">) {
+  const direct = new Map<string, string>();
+  const links = show.sellers?.links;
+  if (Array.isArray(links)) {
+    for (const raw of links) {
+      const href = safeUrl(raw);
+      if (!href || href.length > 2048) continue;
+      const url = new URL(href);
+      if (url.port || (url.pathname === "/" && !url.search)) continue;
+      const host = url.hostname.replace(/\.+$/, "");
+      const seller = sellers.find(([domain]) => host === domain || host.endsWith("." + domain));
+      if (seller) direct.set(href, seller[1]);
+    }
+  }
+  if (direct.size) return Array.from(direct, ([href, label]) => ({ href, label, direct: true }));
+  const title = encodeURIComponent(show.title);
+  return [
+    { label: ja.searchPia, href: "https://t.pia.jp/pia/search_all.do?kw=" + title, direct: false },
+    { label: ja.searchLawson, href: "https://l-tike.com/search/?keyword=" + title, direct: false },
+  ];
 }
 
 const tokyo = new Intl.DateTimeFormat("ja-JP", {

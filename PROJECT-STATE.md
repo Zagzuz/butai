@@ -1,34 +1,31 @@
 # butai project state
 
-January 2, 2027 JST. Pages is live from `main` at `7172d04`.
-CI passed on both `dev` and `main`. [Pages run 53282635224](https://github.com/Zagzuz/butai/actions/runs/53282635224)
-deployed `schedule.json` with 2,251 events (757,828 bytes).
+January 2, 2027 JST. Task 46 is local on `dev`. Pages has not been
+updated by this task. The [earlier music deployment](https://github.com/Zagzuz/butai/actions/runs/53282635224)
+at `7172d04` contained 2,251 events.
 
-## Live features
+## Coverage
 
-- Task 44 added 241 音楽 listings across Zepp Namba, Zepp Osaka Bayside,
-  BIGCAT, 心斎橋JANUS, 京都磔磔, 京都MUSE and 神戸チキンジョージ.
-  See the [music review](docs/music.md), [Selebro review](docs/selebro.md)
-  and [stage review](docs/stage.md).
-- Desktop 一覧 option 1 is live at `7172d04`. Filters sit above the tickets
-  on the left and a sticky, content-height detail pane on the right.
-  A title click selects a show. 詳細を見る opens the popup.
-- The catalog has 40 venues, 34 enabled for collection. With 笑亭 manual
-  listings, 35 are supported. Five catalog venues and 38 directory entries
-  remain grey.
-
-## Local dev
-
-- Task 45 adds public FANY results for six prefectures. The January 2 audit
-  added 235 shows across 38 venues and marked 928 events, including 688
-  matches at the five Yoshimoto halls. Sales labels describe sales rounds,
-  not remaining seats. The catalog now has 74 venues, including 34 FANY
-  entries. ロームシアター京都 moved out of the grey directory.
-- Task 45b restores two title lines in タイムライン. Only marked blocks
-  grow taller to fit the ticket label.
-- One daily search pass covers this month and next. Retry stale results
-  only, clear labels on failure and remove FANY data on refusal. Public
-  date filters can miss starts after ten results on a busy day.
+- The catalog has 74 venues. The 34 FANY-only venues currently show
+  掲載停止中 on Pages. GitHub Actions receives HTTP 403 even for FANY
+  robots.txt. Treat it as a refusal. Keep the collector and clear FANY
+  listings and labels on refusal.
+- On dev, sources that never succeeded have grey 未対応 pins and official
+  links in 会場一覧. Only a later stop after success shows 掲載停止中.
+  With FANY blocked from the start, 35 venues supply listings and 76
+  are grey, including five other catalog venues and 37 directory entries.
+- Task 46 reads ぴあ, ローチケ and イープラス links and P/L codes from
+  existing venue listings. The popup and desktop 一覧 pane use title
+  searches when no direct link exists. Codes remain data only. Never
+  request seller pages. Count real coverage on the next routine export.
+- The seven music calendars are covered in the [music review](docs/music.md).
+  See also [Selebro](docs/selebro.md) and [stage](docs/stage.md).
+- Desktop 一覧 keeps the selected show beside the list. 詳細を見る opens
+  the popup. タイムライン reserves two title lines above sales labels.
+- The earlier local FANY audit found 235 extra shows and 928 sales labels.
+  Sales rounds do not indicate seat availability. Busy dates can lose
+  results after ten starts. Keep one daily pass over this month and next,
+  retrying only stale results.
 
 ## Operations
 

@@ -71,7 +71,7 @@ pub fn association(
         .checked_add_months(chrono::Months::new(3))?;
     // The all-month tab and month tabs repeat entries. Keep the same
     // date/time/venue/title identity as the snapshot.
-    let mut seen = BTreeSet::new();
+    let mut bills = BTreeMap::<_, ScrapedEvent>::new();
     for (index, row) in html
         .select(css!(".rakugo_info_list .tab_body .rakugo_info_box"))
         .enumerate()
@@ -102,7 +102,10 @@ pub fn association(
         }
         let mut show = show(&title)?;
         let times = starts(&when);
-        if !seen.insert((id, date, times.clone(), show.name.clone())) {
+        show.sellers = sellers::capture(row);
+        let key = (id, date, times, show.name.clone());
+        if let Some(first) = bills.get_mut(&key) {
+            first.sellers.merge(&show.sellers);
             continue;
         }
         if let Some(cast) = fields.next() {
@@ -127,7 +130,10 @@ pub fn association(
                 }
             }
         }
-        add(schedules.entry(id).or_default(), date, show, times)?;
+        bills.insert(key, show);
+    }
+    for ((id, date, times, _), show) in bills {
+        expand(schedules.entry(id).or_default(), date, show, times)?;
     }
     recognized.then(|| {
         schedules
@@ -211,7 +217,7 @@ pub fn kadoza(document: &Document, month: NaiveDate) -> Option<ScrapedSchedule> 
         {
             kadoza_cast(&mut show, cast);
         }
-        add(&mut days, date, show, times)?;
+        add(&mut days, date, show, times, row)?;
     }
     Some(finish(days, "kadoza", document.url.as_str()))
 }
@@ -236,7 +242,9 @@ mod tests {
         assert!(fact("例会 2031-2032"));
         assert!(!fact("例会 ０００ー０００ー００００"));
         let today = NaiveDate::from_ymd_opt(2031, 12, 25).unwrap();
-        let all = association(&doc(LIST), today).unwrap();
+        let (first, tail) = LIST.rsplit_once("ご予約").unwrap();
+        let repeated = format!(r#"{first}<a href="https://eplus.jp/sample">ご予約</a>{tail}"#);
+        let all = association(&doc(&repeated), today).unwrap();
         assert_eq!(all.len(), ASSOCIATION.len());
         for (id, _, _) in ASSOCIATION {
             let days = &all[id].events_by_date;
@@ -245,6 +253,7 @@ mod tests {
             assert_eq!(days[0].events.len(), 1);
             let show = &days[0].events[0];
             assert_eq!(show.venue_id, id);
+            assert_eq!(show.sellers.links.len(), usize::from(id == "dorakutei"));
             assert_eq!(show.performers, ["桂 見本", "林家 例子"]);
             assert_eq!(show.program, ["架空"]);
             assert_eq!(

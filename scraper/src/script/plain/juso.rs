@@ -51,8 +51,10 @@ fn announce(
     label: &str,
     title: &str,
     event_times: Option<Times>,
+    row: ElementRef<'_>,
 ) -> Option<()> {
     let mut film = cinema::film(title)?;
+    film.sellers = sellers::capture(row);
     let label = label.split("＜シアターセブン").next()?;
     let dates = dates(label, now.date())?;
     // Only a film run has an opening. Individual screening days and
@@ -61,7 +63,7 @@ fn announce(
         event_times.is_none() && dates.len() == 1 && label.contains(['〜', '～']);
     let times = event_times.unwrap_or_default();
     for date in dates {
-        add(days, date, film.clone(), times.clone())?;
+        expand(days, date, film.clone(), times.clone())?;
     }
     Some(())
 }
@@ -78,7 +80,7 @@ pub(super) fn nanagei(html: &Html, now: NaiveDateTime, days: &mut Days) -> Optio
             }
             let label = select_text(row, css!(".inner_day"))?;
             let title = select_text(row, css!(".inner_day + p:not(.view_timer)"))?;
-            announce(days, now, &label, &title, None)?;
+            announce(days, now, &label, &title, None, row)?;
         }
     }
     (!days.is_empty()).then_some(())
@@ -92,7 +94,7 @@ pub(super) fn theater_seven(html: &Html, now: NaiveDateTime, days: &mut Days) ->
         }
         let label = select_text(row, css!(".itiran_day"))?;
         let title = select_text(row, css!(".itiran_title"))?;
-        announce(days, now, &label, &title, None)?;
+        announce(days, now, &label, &title, None, row)?;
     }
     for row in html.select(css!(".content_area.event a.view_timer")) {
         if row.select(css!(".place-archive")).next().is_some() || !published(row, now)? {
@@ -101,7 +103,7 @@ pub(super) fn theater_seven(html: &Html, now: NaiveDateTime, days: &mut Days) ->
         let label = select_text(row, css!(".event_day"))?;
         let title = select_text(row, css!(".event_title"))?;
         let clock = select_text(row, css!(".event_time")).unwrap_or_default();
-        announce(days, now, &label, &title, Some(billing::starts(&clock)?))?;
+        announce(days, now, &label, &title, Some(billing::starts(&clock)?), row)?;
     }
     (!days.is_empty()).then_some(())
 }

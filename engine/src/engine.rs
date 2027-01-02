@@ -349,7 +349,13 @@ impl Worker {
             .into_iter()
             .map(|(date, mut events)| {
                 events.sort_by(|a, b| (a.starts_at, &a.title).cmp(&(b.starts_at, &b.title)));
-                events.dedup_by(|a, b| a.starts_at == b.starts_at && a.title == b.title);
+                events.dedup_by(|later, first| {
+                    if later.starts_at != first.starts_at || later.title != first.title {
+                        return false;
+                    }
+                    first.sellers.merge(&later.sellers);
+                    true
+                });
                 EventsByDate { date, events }
             })
             .collect();

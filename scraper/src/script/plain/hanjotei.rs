@@ -26,7 +26,7 @@ pub(super) fn hanjotei(html: &Html, _: NaiveDateTime, days: &mut Days) -> Option
             let description = row.select(css!(".post-description")).next()?;
             let default = row.select(css!(".zone.day")).next().map(|_| &daytime);
             let times = billing::showtimes(&lines(description).join("\n"), default)?;
-            add(days, date, performance(&title, description)?, times)?;
+            add(days, date, performance(&title, description)?, times, row)?;
         }
     }
     (!days.is_empty()).then_some(())
@@ -83,7 +83,7 @@ impl HanjoteiSlot {
             if times.is_empty() && !text.contains("開演：未定") {
                 return None;
             }
-            add(&mut days, date, performance(&title, description)?, times)?;
+            add(&mut days, date, performance(&title, description)?, times, description)?;
         }
         Some(days)
     }

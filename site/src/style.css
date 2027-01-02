@@ -361,6 +361,12 @@ h1, .when .time { font-size-adjust: ch-width .456; }
 .when::before { top: -6px; }
 .when::after { bottom: -6px; }
 .links { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-size: var(--meta); color: var(--muted); }
+.sellers { display: flex; flex-wrap: wrap; gap: 8px; font-size: var(--meta); color: var(--muted); }
+.sellers a { white-space: nowrap; }
+.seller-button { border: 1px solid var(--control); padding-inline: 6px; text-decoration: none; }
+dialog .sellers { margin-top: 8px; }
+/* Let search links wrap within the text column of a compact poster dialog. */
+dialog .sellers:has(.seller-search) { contain: inline-size; }
 article .links { column-gap: 6px; line-height: 1.4; }
 article .tag .icon { display: none; }
 article .external { flex: none; }
@@ -756,7 +762,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   #ticket-pane .notice img { box-sizing: content-box; padding: 6px 8px; background: #112548; }
   @media (height < 840px), (width < 1280px) {
     #ticket-pane > div { padding: 12px 16px; gap: 8px; }
-    #ticket-pane svg.venue-tile { width: 128px; height: 128px; }
+    #ticket-pane svg.venue-tile { width: 128px; height: 128px; min-height: 64px; }
     #ticket-pane .links { column-gap: 12px; }
   }
 
@@ -796,7 +802,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
 }
 @media (hover: hover) {
   #list-panel button[aria-pressed=false]:hover { background: var(--surface); text-decoration: underline; text-underline-offset: 4px; }
-  article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover, #theme:hover,
+  article:hover, .place:hover, #tools button[aria-pressed=false]:hover, .outline:hover, .seller-button:hover, #theme:hover,
   .list-dates [data-day]:not([aria-current]):hover { background-color: var(--raised); }
   a:hover, .venue-link:hover, .name:hover, .back:hover, summary:hover, #about:hover { color: var(--accent); }
   dialog .links a:hover { text-decoration-thickness: 2px; color: var(--on-accent); }

@@ -7,6 +7,7 @@ use std::{
 };
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveTime, Utc};
+use common::sellers::Sellers;
 use common::venue::{Category, Venue};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tempfile::NamedTempFile;
@@ -67,6 +68,8 @@ struct Event {
     origin: Origin,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ticket: Option<tickets::Ticket>,
+    #[serde(default, skip_serializing_if = "Sellers::is_empty")]
+    sellers: Sellers,
     venue_id: String,
     title: String,
     // Only the separate poster step may publish this, including on stale rows.
@@ -140,6 +143,11 @@ impl Snapshot {
             };
             if !allowed || !tickets::valid_ticket(state, event, snapshot.fany.as_ref()) {
                 return Err(invalid("invalid event source or venue status"));
+            }
+            if !event.sellers.valid()
+                || (event.origin != Origin::Scraped && !event.sellers.is_empty())
+            {
+                return Err(invalid("invalid ticket seller references"));
             }
             if event.title.trim().is_empty() || !valid_time(event.time.as_deref()) {
                 return Err(invalid("invalid event title or time"));
@@ -252,6 +260,7 @@ impl Snapshot {
                             events.push(Event {
                                 origin: Origin::Scraped,
                                 ticket: None,
+                                sellers: show.sellers,
                                 venue_id: venue.id.clone(),
                                 title: show.title.unwrap_or(show.name),
                                 poster_url: None,
@@ -293,7 +302,15 @@ impl Snapshot {
         }
         events.retain(|event| event.date >= today);
         events.sort_by(|a, b| a.key().cmp(&b.key()));
-        events.dedup_by(|a, b| a.key() == b.key());
+        events.dedup_by(|later, first| {
+            if later.key() != first.key() {
+                return false;
+            }
+            if first.origin == Origin::Scraped {
+                first.sellers.merge(&later.sellers);
+            }
+            true
+        });
         Self {
             generated_at,
             fany: None,
