@@ -35,6 +35,10 @@ struct VenueState {
     venue: Venue,
     source_url: Url,
     status: Status,
+    // A refusal clears recoverable history, but the UI still distinguishes
+    // a stopped source from one that never supplied a schedule.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    previously_succeeded: bool,
     last_success_at: Option<DateTime<Utc>>,
 }
 
@@ -197,13 +201,17 @@ impl Snapshot {
         let mut venues = Vec::with_capacity(outcomes.len());
         let mut events = Vec::new();
         for (venue, outcome) in outcomes {
+            let old = prior.remove(&venue.id);
             let mut state = VenueState {
+                previously_succeeded: old.as_ref().is_some_and(|s| {
+                    s.venue.schedule_url == venue.schedule_url
+                        && (s.previously_succeeded || s.last_success_at.is_some())
+                }),
                 venue: venue.clone(),
                 source_url: venue.schedule_url.clone(),
                 status: Status::Disabled,
                 last_success_at: None,
             };
-            let old = prior.remove(&venue.id);
             match outcome {
                 Outcome::Blocked => state.status = Status::Blocked,
                 Outcome::Failed | Outcome::Reuse | Outcome::Disabled
@@ -277,6 +285,9 @@ impl Snapshot {
                 }
                 // Stable sorting keeps the checked listing on an exact tie.
                 events.extend(rows);
+            }
+            if state.last_success_at.is_some() {
+                state.previously_succeeded = false;
             }
             venues.push(state);
         }

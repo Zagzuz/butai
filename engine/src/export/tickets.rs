@@ -92,7 +92,7 @@ pub(crate) async fn collect<'a>(
                     } else {
                         State::Stale
                     },
-                    last_success_at: None,
+                    last_success_at: previous.and_then(|p| p.fany?.last_success_at),
                 }),
                 rows: vec![],
             }
@@ -178,6 +178,9 @@ impl Batch {
                 continue;
             }
             if fany::dedicated(&state.venue) {
+                // A successful search with no listings for a room is not a stop.
+                state.previously_succeeded =
+                    run.state == State::Blocked && run.last_success_at.is_some();
                 state.status = if run.state == State::Blocked {
                     Status::Blocked
                 } else {
@@ -350,6 +353,7 @@ mod tests {
             assert!(next.events.iter().all(|e| e.ticket.is_none()));
             assert_eq!(next.events.len(), if state == State::Blocked { 1 } else { 2 });
             assert_eq!(next.venues[0].status, Status::Fresh);
+            assert_eq!(next.venues[1].previously_succeeded, state == State::Blocked);
             assert_eq!(
                 next.venues[1].status,
                 if state == State::Blocked {
@@ -359,6 +363,19 @@ mod tests {
                 }
             );
         }
+        let mut refused = make();
+        Batch::recover(
+            &snapshot,
+            Run {
+                state: State::Blocked,
+                last_success_at: None,
+            },
+        )
+        .apply(&mut refused);
+        assert!(!refused.venues[1].previously_succeeded);
+        assert_eq!(refused.venues[1].status, Status::Blocked);
+        assert_eq!(refused.events.len(), 1);
+        assert!(refused.events[0].ticket.is_none());
         snapshot.events[0].ticket.as_mut().unwrap().url =
             "https://ticket.fany.lol/login".parse().unwrap();
         snapshot.write(&path).unwrap();

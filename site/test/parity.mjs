@@ -169,7 +169,8 @@ async function checkVersion(width, theme) {
     data.events.find(e => e.venue_id === "first" && e.time === "18:00").ticket = ticket;
     const film = data.events.find(event => event.venue_id === "cinema");
     const grey = data.venues.find(v => v.id === "blocked");
-    Object.assign(grey, { lat: 34.45, lon: 135.3, official_url: "https://example.org/official" });
+    data.venues.find(v => v.id === "failure").last_success_at = data.generated_at;
+    Object.assign(grey, { previously_succeeded: false, fetch_enabled: true, lat: 34.45, lon: 135.3, official_url: "https://example.org/official" });
     data.events.push({ ...data.events[0], venue_id: grey.id, title: grey.name_ja });
     data.venues.push({ ...data.venues[0], id: "music", name_ja: "音の家", category: "music",
       lat: 34.98, lon: 135.25, status: "fresh" });
@@ -270,6 +271,7 @@ async function checkVersion(width, theme) {
     await pin.click();
     const card = $(".place.unsupported");
     await visible(card, /寄席　見本市.*休止中.*上演情報は未対応/s);
+    assert.doesNotMatch(await card.innerText(), /掲載停止中/);
     await link(card.locator("a"), grey.official_url, /公式サイト/);
     await page.goBack();
     await toggle.click();
@@ -298,6 +300,7 @@ async function checkVersion(width, theme) {
     assert.equal(await rows.count(), 2);
     await link(rows.last().locator("a"), grey.official_url, /公式サイト/);
     await visible(rows.last(), /休止中/);
+    assert.doesNotMatch(await rows.last().innerText(), /掲載停止中/);
     assert.deepEqual(errors, []);
   } catch (error) {
     throw new Error(`${width}px ${theme} ${view}: ${error.message}`, { cause: error });

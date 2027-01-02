@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   bucket, buckets, categories, filterSchedule, normalize, parseState, periods, range, slot, stateUrl,
-  timeFilter, unsupported, views, type Period, type Show, type Venue,
+  timeFilter, stopped, unsupported, views, type Period, type Show, type Venue,
 } from "../src/schedule";
 import { axis, layout, timelineDate } from "../src/layout";
 import { badgePeriod, monograms } from "../src/tiles";
@@ -30,6 +30,7 @@ test("only the collected and manual venues can supply results", () => {
   const venues = [
     ...sites.map<Venue>(v => ({
       ...fixture.venues[0]!, ...v,
+      last_success_at: v.fetch_enabled || v.id === "waratei" ? fixture.generated_at : null,
       status: v.fetch_enabled ? "fresh" : v.id === "waratei" ? "manual" : "disabled",
     })),
     ...directory,
@@ -58,6 +59,26 @@ test("only the collected and manual venues can supply results", () => {
       if (view === "map") expect(result.pins.filter(v => !unsupported(v))).toEqual(expected);
     }
   }
+});
+
+test("never-delivered sources keep grey pins until their first success", () => {
+  const rooms: Venue[] = catalog.sites.filter((v: Venue) => v.id.startsWith("fany-"));
+  expect(rooms).toHaveLength(34);
+  for (const site of [...rooms, fixture.venues[0]!]) {
+    const refused: Venue = { ...site, status: "blocked", last_success_at: null };
+    expect(unsupported(refused)).toBe(true);
+    expect(stopped(refused)).toBe(false);
+    expect(unsupported({ ...refused, status: "stale" })).toBe(true);
+    for (const status of ["blocked", "disabled"] as const) {
+      const prior = { ...refused, status, previously_succeeded: true };
+      expect(unsupported(prior)).toBe(false);
+      expect(stopped(prior)).toBe(true);
+    }
+  }
+  const venues = rooms.map(v => ({ ...v, status: "blocked" as const, last_success_at: null }));
+  const result = filterSchedule({ ...fixture, venues }, parseState("?view=map"), now);
+  expect(result.pins.filter(unsupported)).toEqual(venues);
+  expect(result.scheduled).toEqual([]);
 });
 
 test("opening dates, missing and invalid starts never get badges", () => {

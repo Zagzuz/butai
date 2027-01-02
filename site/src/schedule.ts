@@ -12,6 +12,7 @@ export type Category = keyof typeof categories;
 export interface Venue {
   closingDate?: string;
   fetch_enabled?: boolean;
+  previously_succeeded?: boolean;
   id: string;
   name_ja: string;
   name_en?: string;
@@ -158,17 +159,15 @@ export function normalize(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
 }
 
-// A temporary refusal at a collected venue still needs its existing warning.
-const collected = new Set(["ngk", "manzai-gekijyo", "morinomiya-manzai", "morinomiya-owarai", "dotonbori",
-  "hanjotei", "kirakukan", "demachiza", "nanagei",
-  "dorakutei", "kadoza", "mondo-yose", "shichifukuza", "yonenaritei", "namikiza", "rakugo-museum", "kyozome",
-  "theater-seven", "kyoto-cinema", "uplink-kyoto", "waratei", "meta-valley", "holy-mountain",
-  "zepp-namba", "zepp-osaka-bayside", "bigcat", "janus", "takutaku", "kyoto-muse", "chicken-george",
-  "minamiza", "umegei", "hyogo-pac", "festival-hall", "nara100"]);
+export function stopped(v: Venue) {
+  return (v.status === "blocked" || v.status === "disabled") &&
+    !!(v.last_success_at || v.previously_succeeded);
+}
 
 export function unsupported(v: Venue) {
-  return v.coverage === "link_only" || v.status === "disabled" ||
-    (v.status === "blocked" && !collected.has(v.id) && !(v.fetch_enabled && v.id.startsWith("fany-")));
+  if (stopped(v)) return false;
+  return v.coverage === "link_only" || v.status === "disabled" || v.status === "blocked" ||
+    (v.status === "stale" && !v.last_success_at && !v.previously_succeeded);
 }
 
 export function filterSchedule(data: Schedule, state: State, now: Date) {

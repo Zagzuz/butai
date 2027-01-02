@@ -403,6 +403,7 @@ fn refusal_and_disabled_collection_clear_history_even_after_a_later_failure() {
         );
         assert!(current.events.is_empty());
         assert_eq!(current.venues[0].status, status);
+        assert!(current.venues[0].previously_succeeded);
         let retry = Snapshot::build(
             vec![(&site, Outcome::Failed)],
             Some(current),
@@ -411,6 +412,7 @@ fn refusal_and_disabled_collection_clear_history_even_after_a_later_failure() {
         );
         assert!(retry.events.is_empty());
         assert_eq!(retry.venues[0].last_success_at, None);
+        assert!(retry.venues[0].previously_succeeded);
     }
 }
 

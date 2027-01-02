@@ -1,7 +1,7 @@
 import { ja } from "./ja";
 import { weekday } from "./dates";
 import {
-  dateLabel, safeUrl, shiftDate, slot, slots, timeLabel, unsupported, type Show, type Venue,
+  dateLabel, safeUrl, shiftDate, slot, slots, stopped, timeLabel, unsupported, type Show, type Venue,
 } from "./schedule";
 import { eventTile } from "./tiles";
 import {
@@ -90,7 +90,7 @@ export function place(v: Venue, select?: () => void, next?: Show) {
       row.append(heading, element("p", ja.unsupportedShows));
       if (v.closingDate) row.append(element("p", v.closingDate + " " + ja.closing));
     }
-    if (v.status === "blocked") row.append(element("span", ja.blocked, "badge"));
+    if (v.status === "stale") row.append(stale(v), element("span", lastSuccess(v)));
     row.append(source(ja.official, v.name_ja, v.official_url, v.schedule_url));
     return row;
   }
@@ -120,7 +120,7 @@ export function place(v: Venue, select?: () => void, next?: Show) {
   const only = linkOnly(v);
   if (v.coverage !== "full" || only) links.append(select ? incomplete(only) : coverage());
   if (v.status === "manual") links.append(element("span", ja.manual));
-  if (v.status === "blocked") links.append(element("span", ja.blocked, "badge"));
+  if (stopped(v)) links.append(element("span", ja.blocked, "badge"));
   if (v.status === "stale") links.append(stale(v), element("span", lastSuccess(v)));
   if (only) {
     if (select) links.append(official(v));
