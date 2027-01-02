@@ -65,6 +65,7 @@ async function checkVersion(width, theme) {
     }
   }
   async function listings() {
+    await noUnsupported();
     await visible($("article.yose .warning").first(), /更新されていません/);
     await correction("footer");
     const sources = ["list", "post", "list"];
@@ -73,6 +74,9 @@ async function checkVersion(width, theme) {
       const source = $("article").nth(index).locator("a.external");
       await link(source, "https://example.org/" + path, /出典/);
     }
+  }
+  async function noUnsupported() {
+    assert.doesNotMatch(await $("#content").innerText(), /市民館第二ホール|休止中/);
   }
   async function venueMarks(venue) {
     await visible(venue.locator(".partial"), /一部情報/);
@@ -95,6 +99,9 @@ async function checkVersion(width, theme) {
   try {
     // Exercise the poster and both warnings in the same synthetic schedule.
     const film = data.events.find(event => event.venue_id === "cinema");
+    const grey = data.venues.find(v => v.id === "blocked");
+    Object.assign(grey, { lat: 34.45, lon: 135.3, official_url: "https://example.org/official" });
+    data.events.push({ ...data.events[0], venue_id: grey.id, title: grey.name_ja });
     film.poster_url = "https://image.tmdb.org/t/p/w185/film.jpg";
     await page.route("https://image.tmdb.org/t/p/*/film.jpg", route => route.fulfill({
       contentType: "image/svg+xml",
@@ -136,7 +143,7 @@ async function checkVersion(width, theme) {
     view = "タイムライン";
     await button(view).click();
     await venueMarks($(".lane.yose").filter({ hasText: "第一ホール" }));
-    await link($(".lane.comedy a.external"), "https://example.org/list", /予定を見る/);
+    await noUnsupported();
     await chrome();
     await filters();
     await $(".block:not(.past)").click();
@@ -146,6 +153,20 @@ async function checkVersion(width, theme) {
     await button(view).click();
     await visible($(".pin[title*=第一ホール]"));
     await visible($(".maplibregl-canvas"));
+    const toggle = $("#legend .unsupported");
+    await visible(toggle, /^未対応の会場も表示$/);
+    assert.ok(await toggle.locator("input").isChecked());
+    const pin = $(".pin.unsupported[title*=休止中]");
+    await visible(pin);
+    await pin.click();
+    const card = $(".place.unsupported");
+    await visible(card, /寄席　見本市.*休止中.*上演情報は未対応/s);
+    await link(card.locator("a"), grey.official_url, /公式サイト/);
+    await page.goBack();
+    await toggle.click();
+    assert.equal(await $(".pin.unsupported, .pin.mixed").count(), 0);
+    await toggle.click();
+    await visible(pin);
     await chrome();
     await filters();
     if (desktop) {
@@ -163,6 +184,11 @@ async function checkVersion(width, theme) {
     await chrome();
     await filters();
     await directory();
+    await visible($(".unsupported-section h3"), /^未対応$/);
+    const rows = $(".unsupported-section .place");
+    assert.equal(await rows.count(), 2);
+    await link(rows.last().locator("a"), grey.official_url, /公式サイト/);
+    await visible(rows.last(), /休止中/);
     assert.deepEqual(errors, []);
   } catch (error) {
     throw new Error(`${width}px ${theme} ${view}: ${error.message}`, { cause: error });

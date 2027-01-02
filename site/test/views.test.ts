@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import {
   bucket, buckets, filterSchedule, normalize, parseState, periods, range, slot, stateUrl,
-  timeFilter, views, type Period, type Show,
+  timeFilter, unsupported, views, type Period, type Show, type Venue,
 } from "../src/schedule";
 import { axis, layout, timelineDate } from "../src/layout";
 import { badgePeriod, monograms } from "../src/tiles";
 import catalog from "../../butai.toml";
 import { fixture } from "./fixture";
+import { directory } from "../directory";
 
 const now = new Date(fixture.generated_at);
 const today = "2032-01-02";
@@ -21,6 +22,37 @@ test("every catalog venue has a distinct single character from its Japanese name
     const letter = monograms.get(venue.id)!;
     expect(Array.from(letter)).toHaveLength(1);
     expect(venue.name_ja).toContain(letter);
+  }
+});
+
+test("only the collected and manual venues can supply results", () => {
+  const sites: { id: string; fetch_enabled: boolean }[] = catalog.sites;
+  const venues = [
+    ...sites.map<Venue>(v => ({
+      ...fixture.venues[0]!, ...v,
+      status: v.fetch_enabled ? "fresh" : v.id === "waratei" ? "manual" : "disabled",
+    })),
+    ...directory,
+  ];
+  const ids = new Set(venues.map(v => v.id));
+  expect(ids.size).toBe(venues.length);
+  const supported = sites.filter(v => v.fetch_enabled || v.id === "waratei").map(v => v.id);
+  expect(venues.filter(v => !unsupported(v)).map(v => v.id)).toEqual(supported);
+  for (const v of directory) {
+    expect(v.city).toBeTruthy();
+    expect(v.lat).toBeWithin(34, 36);
+    expect(v.lon).toBeWithin(134, 137);
+    expect(new URL(v.official_url).protocol).toBe("https:");
+  }
+  const events = venues.map(v => show("18:00", { venue_id: v.id, title: "公演" }));
+  for (const view of ["list", "timeline"]) {
+    for (const filter of ["", "&q=公演", "&tod=night", "&date=today", "&cat=cinema"]) {
+      const state = parseState("?view=" + view + filter);
+      const result = filterSchedule({ ...fixture, venues, events }, state, now);
+      const expected = venues.filter(v => supported.includes(v.id) && (!state.cat || v.category === state.cat));
+      expect(result.events.map(e => e.venue_id)).toEqual(expected.map(v => v.id));
+      expect(result.scheduled).toEqual(expected);
+    }
   }
 });
 

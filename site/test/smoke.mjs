@@ -55,7 +55,7 @@ try {
   await page.getByText("地理院タイル").waitFor();
   await firstTile;
   await checkPins();
-  assert.equal(await $(".pin[aria-label='見本市、2会場、休止中、未取得']").count(), 1);
+  assert.equal(await $(".pin[aria-label='見本市、2会場、休止中、未取得、未対応の会場 1']").count(), 1);
   assert.equal(await page.getByText("地理院タイル").getAttribute("href"),
     "https://maps.gsi.go.jp/development/ichiran.html");
   await view("list");
@@ -167,8 +167,7 @@ try {
   assert.ok(earlier.right > later.left && earlier.bottom <= later.top);
   assert.ok(earlier.width >= 96);
   assert.equal(earlier.width, (await $(".tick").first().boundingBox()).width);
-  assert.equal(await $(".lane.comedy .external").getAttribute("href"), "https://example.org/list");
-  assert.match(await $(".lane.comedy .partial").textContent(), /一部情報.*情報が不完全な場合があります/);
+  assert.equal(await $(".lane.comedy").count(), 0);
   const block = $(".block:not(.past)");
   await block.click();
   assert.equal(await $("dialog h2").innerText(), "<img src=x onerror=alert(1)>");
@@ -332,11 +331,7 @@ try {
   assert.equal((await firstBlock.boundingBox()).width, hour);
   assert.match(await firstBlock.getAttribute("aria-label"), /13:30 新春特別公演の昼席 第一ホール/);
   assert.ok(await firstBlock.locator("span").evaluateAll(textFits, 6), "the first six characters fit inside the title");
-  const comedy = phone.locator(".lane.comedy .venue");
-  assert.ok(await comedy.locator(".partial").isVisible());
-  // A <wbr> splits range rectangles even on one line. If the name wraps,
-  // require the whole three-character suffix on the second line.
-  await checkWrapping(comedy.locator("button"), ["市民館第二|ホール"], 2);
+  assert.equal(await phone.locator(".lane.comedy").count(), 0);
   const label = phone.locator(".lane .venue").first();
   const left = (await label.boundingBox()).x;
   assert.ok(await grid.evaluate(el => el.scrollWidth > el.clientWidth));
@@ -397,7 +392,7 @@ try {
   await $('#category [data-category=""]').click();
   await $('[data-period=all]').click();
   await closeSheet();
-  const shared = $(".pin[aria-label='見本市、2会場、第一ホール、市民館第二ホール']");
+  const shared = $(".pin[aria-label='見本市、2会場、第一ホール、市民館第二ホール、未対応の会場 1']");
   await shared.click();
   assert.equal(await $(".place").count(), 2);
   assert.equal(await $("#tools nav [aria-pressed=true]").innerText(), "地図");
@@ -405,7 +400,7 @@ try {
   assert.ok(await $(".atlas").evaluate(el => el.clientWidth > innerWidth * 0.6));
   await $(".place.comedy button").click();
   assert.equal(await $(".place h2").innerText(), "市民館第二ホール");
-  assert.equal(await $(".place .notice").innerText(), "情報が不完全な場合があります");
+  assert.match(await $(".place").innerText(), /上演情報は未対応/);
   await shared.click();
   await $(".place.yose button").click();
   assert.equal(await $(".place h2").innerText(), "第一ホール");
@@ -418,12 +413,12 @@ try {
   assert.ok(await $(".atlas").isHidden());
   assert.equal(await $("#tools nav [aria-pressed=true]").innerText(), "会場一覧");
   assert.equal(await $(".place").count(), 6);
-  assert.equal(await $(".notice").count(), 4);
+  assert.equal(await $(".notice").count(), 2);
   assert.match(await $("#results").innerText(), /掲載停止中/);
   assert.match(await $("#results").innerText(), /取得履歴なし/);
   assert.ok(await $("a").evaluateAll(nodes => nodes.every(a => /^https?:/.test(a.href))));
   await $(".place.comedy button").click();
-  assert.match(await $("#results").innerText(), /リンクのみ/);
+  assert.match(await $("#results").innerText(), /上演情報は未対応/);
   await $(".back").click();
   await $(".place.theater button").waitFor();
   await $(".place.theater button").click();
@@ -712,6 +707,9 @@ async function checkCompactSchedule(browser, serve, errors) {
     ...data.events[2], time, date: i < 2 ? "2032-01-02" : "2032-01-03",
     title: "新春特別公演".repeat(i ? 1 : 5), performers: [], program: [],
   }));
+  // Earlier starts supply two more timeline rows without changing the list.
+  for (const venue_id of ["failure", "theater"])
+    data.events.push({ ...data.events[0], venue_id, time: "10:00" });
   const view = name => page.locator(".bottom [data-view=" + name + "]").click();
   async function visibleRows(selector) {
     return page.locator(selector).evaluateAll(rows => {
@@ -863,20 +861,20 @@ async function checkTicketText(browser, serve, errors) {
   const cinema = data.venues.find(v => v.id === film.venue_id);
   // Bars mark acceptable breaks, not characters in the schedule.
   const venuePatterns = [
-    "アップリンク|京都", "神戸新開地・|喜楽館", "なんば|グランド|花月", "森ノ宮|よしもと|漫才劇場",
+    "市民館第二|ホール", "アップリンク|京都", "神戸新開地・|喜楽館", "なんば|グランド|花月", "森ノ宮|よしもと|漫才劇場",
     "よしもと|お笑い|森ノ宮|劇場", "シネ・|リーブル|神戸", "パルシネマ|しんこうえん", "シアターセブン",
   ];
   const titlePatterns = [
     "太陽を盗んだ男 |4K|デジタルリマスター", "映画 |ひつじのショーン |かぼちゃ畑の怪物！|【日本語吹替版】",
     "このごにおよんで|愛など", "特別上映 |アマデウス |4Kレストア版", "アマデウス |4Kレストア版",
-    "映画 |ひつじのショーン |かぼちゃ畑の怪物！ |【日本語吹替版】", "新春特別公演",
+    "映画 |ひつじのショーン |かぼちゃ畑の怪物！ |【日本語吹替版】", "新春特別公演", "追加公演",
   ];
   const plain = pattern => pattern.replaceAll("|", "");
   const names = venuePatterns.map(plain);
   data.venues = names.map((name_ja, i) => ({ ...cinema, id: "cinema-" + i, name_ja }));
   const titles = [...titlePatterns.map(plain), "AB12".repeat(64)];
   // Cover every printed slot on a future date so morning shows are visible.
-  const times = ["10:00", "12:00", "14:00", "17:30", "18:00", "19:00", "21:00", null];
+  const times = ["10:00", "12:00", "14:00", "17:30", "18:00", "19:00", "21:00", null, null];
   data.events = titles.map((title, i) => ({
     ...film, title, venue_id: data.venues[i].id, origin: "scraped", date: "2032-01-03", time: times[i],
   }));
@@ -1111,7 +1109,8 @@ async function checkPosters(browser, serve, errors) {
     remote.replace("https:", "http:"), remote.replace(".org", ".org.example.org"),
     remote + "?x", remote + "#x", base + "w185/../film.jpg", base + "w185/%2ffilm.jpg", large];
   data.events = [remote, missing, ...invalid].map(poster_url => ({ ...film, time: "18:00", poster_url }));
-  for (const venue_id of ["first", "second"]) data.events.push({ ...film, venue_id, poster_url: remote });
+  data.venues.push({ ...data.venues[0], id: "comedy", category: "comedy" });
+  for (const venue_id of ["first", "comedy"]) data.events.push({ ...film, venue_id, poster_url: remote });
   const requests = [];
   for (const url of [remote, large, missing]) {
     await page.route(url, route => {
