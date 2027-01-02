@@ -3,7 +3,7 @@ import {chromium, type Page} from 'playwright';
 import {Site, type RenderCommand, type RenderUpdate, type ScrapeRequest} from '../compiled_proto/scout';
 import {readSchedule} from './schedule';
 
-const halls = ['ngk', 'manzaigekijyo', 'morinomiya-manzaigekijyo', 'owaraigekijyo'];
+const halls = ['ngk', 'manzaigekijyo', 'morinomiya-manzaigekijyo', 'owaraigekijyo', 'dotonbori'];
 const feed = 'https://feed-api.yoshimoto.co.jp';
 const scripts = new Set([
     '/assets/js/jquery-3.6.0.min.js', '/assets/js/jquery.inview.min.js',
@@ -11,7 +11,7 @@ const scripts = new Set([
     '/assets/js/japanese-holidays.min.js', '/assets/js/schedule.js',
 ]);
 const maxResources = scripts.size + 3;
-const deadline = 120_000;
+const deadline = 210_000;
 
 export function checked(doc: ScrapeRequest): boolean {
     return doc.site === Site.Yoshimoto
@@ -20,8 +20,8 @@ export function checked(doc: ScrapeRequest): boolean {
         && /^butai\/\d+\.\d+\.\d+ \(\+https:\/\/github\.com\/Zagzuz\/butai\)$/.test(doc.userAgent);
 }
 
-// A version query never creates another slot. The engine still checks the
-// complete target (including query) against robots before granting a permit.
+// A version query never creates another slot. The engine checks hall assets
+// against robots including their query. Only the origin leaves Scout for feed leases.
 export function resourceKey(origin: string, raw: string, method: string, type: string): string | undefined {
     if (raw.length > 4096) return;
     const url = URL.parse(raw);
@@ -85,13 +85,14 @@ export async function* navigate(page: Page, doc: ScrapeRequest, commands: AsyncI
         } else if (delivered && !event.redirectedRequestId && key && !seen.has(key)
                    && seen.size < maxResources) {
             seen.add(key);
-            queue.emit('item', {id, url});
+            queue.emit('item', {id, url: key === 'GET' || key === 'OPTIONS' ? feed : url});
         } else {
             void fail(id).catch(done);
         }
     });
     await cdp.send('Fetch.enable', {patterns: [{urlPattern: '*'}]});
-    void page.goto(doc.url, {waitUntil: 'domcontentloaded', timeout: deadline}).then(async response => {
+    // Let the page finish its initial requests before trusting an empty-month marker.
+    void page.goto(doc.url, {waitUntil: 'networkidle', timeout: deadline}).then(async response => {
         if (!delivered || !response?.ok() || page.url() !== doc.url) return done();
         const result = await readSchedule(page);
         queue.emit('item', result);

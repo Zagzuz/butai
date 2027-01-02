@@ -1,0 +1,38 @@
+<!doctype html>
+<ul class="calendar-month">
+  <li><a class="active" data-y="2031" data-m="12">12月</a></li>
+  <li><a data-y="2032" data-m="1">1月</a></li>
+  <li><a data-y="2032" data-m="2">2月</a></li>
+</ul>
+<div class="schedule">
+  <div class="schedule-block" hidden><span class="schedule-date">28</span></div>
+  <div class="schedule-block">
+    <div class="schedule-block-l"><span class="schedule-date">31</span></div>
+    <div class="schedule-block-r">
+      <div class="schedule-time"><strong>見本の会</strong><br><span class="bold em">開場8:40｜開演9:05｜終演10:00</span><br>[漫才]見本一／見本二 [新喜劇]見本三／他<br></div>
+      <div class="schedule-detail"><p>説明</p><a>チケット</a></div>
+      <div class="schedule-time"><strong>時刻未定の会</strong><br><span class="bold em">開場11:30｜終演15:30</span><br>見本四<br></div>
+      <div class="schedule-time"><strong>休館日</strong><br></div>
+    </div>
+  </div>
+</div>
+<div class="schedule-none" hidden>この月の公演はまだ登録されていません。</div>
+<template>
+  <div class="schedule-block">
+    <span class="schedule-date">2</span>
+    <div class="schedule-time"><strong>初笑い</strong><br><span class="bold em">開演１９：３０</span><br>見本五<br></div>
+  </div>
+</template>
+<img src="/poster">
+<script>
+  const root = document.querySelector('.schedule');
+  root.hidden = true;
+  if (navigator.userAgent === 'butai/0.1.0 (+https://github.com/Zagzuz/butai)')
+    setTimeout(() => root.hidden = false, 30);
+  document.querySelector('[data-m="1"]').onclick = function () {
+    document.querySelector('.active').className = '';
+    this.className = 'active';
+    setTimeout(() => root.replaceChildren(document.querySelector('template').content.cloneNode(true)), 50);
+  };
+  document.querySelector('[data-m="2"]').onclick = () => root.remove();
+</script>

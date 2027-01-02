@@ -14,6 +14,7 @@ bun run generate
 bun run typecheck
 bun test
 bun run build
+bun run smoke
 
 echo "Site"
 cd ../site

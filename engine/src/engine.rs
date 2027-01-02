@@ -440,6 +440,9 @@ mod tests {
             server(vec![response(404, ""), page(today), page(next)]).await;
         let mut cinemas = Vec::new();
         for venue in config.sites.values_mut().filter(|v| v.allows_fetch()) {
+            if yoshimoto::matches(venue) {
+                continue; // The non-loopback Scout below must fail before any HTTP request.
+            }
             let local = match venue.id.as_str() {
                 "hanjotei" => &site,
                 "kirakukan" => &kirakukan,
@@ -472,6 +475,8 @@ mod tests {
             "engine",
             "--chrome-path",
             "nonexistent-chromium",
+            "--scout-host",
+            "offline.invalid",
             "export",
             "--output",
             output.to_str().unwrap(),
@@ -489,8 +494,17 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
         let venues = json["venues"].as_array().unwrap();
-        assert_eq!(venues.len(), 25);
+        assert_eq!(venues.len(), 26);
         let find = |id: &str| venues.iter().find(|v| v["id"] == id).unwrap();
+        for id in [
+            "ngk",
+            "manzai-gekijyo",
+            "morinomiya-manzai",
+            "morinomiya-owarai",
+            "dotonbori",
+        ] {
+            assert_eq!(find(id)["status"], "stale");
+        }
         assert_eq!(find("demachiza")["status"], "blocked");
         assert_eq!(find("kirakukan")["status"], "stale");
         assert!(find("kirakukan")["last_success_at"].is_null());

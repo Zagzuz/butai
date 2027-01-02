@@ -104,8 +104,9 @@ impl Fetcher {
     }
 
     fn host(&self, venue: &Venue, url: &Url) -> Result<&Mutex<Host>, Stop> {
-        if url.origin() != venue.schedule_url.origin()
-            && url.origin() != venue.official_url.origin()
+        if hostname(url) == yoshimoto::FEED_HOST
+            || url.origin() != venue.schedule_url.origin()
+                && url.origin() != venue.official_url.origin()
         {
             return Err(Stop::Forbidden);
         }
@@ -146,7 +147,11 @@ impl Fetcher {
         url: &Url,
     ) -> Result<BrowserPermit<'a>, Stop> {
         let mut host = host.lock().await;
-        host.authorize(client, url).await?;
+        // Page-initiated cross-origin traffic only takes a rate-limit lease.
+        // Never send a request (including robots.txt) to the feed from Rust.
+        if hostname(url) != yoshimoto::FEED_HOST {
+            host.authorize(client, url).await?;
+        }
         if !host.limiter.admit().await {
             return Err(Stop::Deferred);
         }
@@ -403,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn only_four_reviewed_halls_and_their_dependencies_are_eligible() {
+    fn only_five_reviewed_halls_and_their_dependencies_are_eligible() {
         let config: crate::config::Config =
             toml::from_str(include_str!("../../butai.toml")).unwrap();
         let mut halls = config
@@ -412,12 +417,13 @@ mod tests {
             .filter(|v| yoshimoto::matches(v))
             .cloned()
             .collect::<Vec<_>>();
-        assert_eq!(halls.len(), 4);
+        assert_eq!(halls.len(), 5);
         let feed = Url::parse("https://feed-api.yoshimoto.co.jp/synthetic").unwrap();
-        let disabled = Fetcher::new(config.sites.values()).unwrap();
+        let catalog = Fetcher::new(config.sites.values()).unwrap();
         for hall in &mut halls {
-            assert!(!hall.allows_fetch());
-            assert!(matches!(disabled.browser_host(hall, &feed), Err(Stop::Forbidden)));
+            assert!(hall.allows_fetch());
+            hall.fetch_enabled = false;
+            assert!(matches!(catalog.browser_host(hall, &feed), Err(Stop::Forbidden)));
             hall.fetch_enabled = true;
             assert!(yoshimoto::resource_origin(hall, &feed));
             assert!(yoshimoto::resource_origin(
@@ -431,6 +437,9 @@ mod tests {
             assert!(enabled.host(hall, &feed).is_err());
             assert!(enabled.browser_host(hall, &hall.schedule_url).is_ok());
         }
+        let direct = venue(feed.as_str());
+        let misconfigured = Fetcher::new([&direct].into_iter()).unwrap();
+        assert!(misconfigured.host(&direct, &feed).is_err());
         let mut linked = venue(feed.as_str());
         linked.coverage = Coverage::LinkOnly;
         let fetcher = Fetcher::new(halls.iter().chain([&linked])).unwrap();

@@ -139,7 +139,7 @@ schedule_url = "https://kobe-kirakukan.jp/performances/"
 coverage = "partial"
 fetch_enabled = true
 
-# Pins only. The shared feed host refused robots.txt (HTTP 403).
+# Scout renders the public schedules once per Tokyo day.
 [[sites]]
 id = "ngk"
 name_ja = "なんばグランド花月"
@@ -152,7 +152,7 @@ lon = 135.50372
 official_url = "https://ngk.yoshimoto.co.jp/"
 schedule_url = "https://ngk.yoshimoto.co.jp/schedule/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "manzai-gekijyo"
@@ -166,7 +166,7 @@ lon = 135.50306
 official_url = "https://manzaigekijyo.yoshimoto.co.jp/"
 schedule_url = "https://manzaigekijyo.yoshimoto.co.jp/schedule/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "morinomiya-manzai"
@@ -180,7 +180,7 @@ lon = 135.53361
 official_url = "https://morinomiya-manzaigekijyo.yoshimoto.co.jp/"
 schedule_url = "https://morinomiya-manzaigekijyo.yoshimoto.co.jp/schedule/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
 
 [[sites]]
 id = "morinomiya-owarai"
@@ -194,7 +194,21 @@ lon = 135.53361
 official_url = "https://owaraigekijyo.yoshimoto.co.jp/"
 schedule_url = "https://owaraigekijyo.yoshimoto.co.jp/schedule/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
+
+[[sites]]
+id = "dotonbori"
+name_ja = "よしもと道頓堀シアター"
+name_en = "Yoshimoto Dotonbori Theater"
+category = "comedy"
+city = "大阪市"
+address = "〒542-0071 大阪市中央区道頓堀1-7-21 中座くいだおれビル6階"
+lat = 34.6684
+lon = 135.4999
+official_url = "https://dotonbori.yoshimoto.co.jp/"
+schedule_url = "https://dotonbori.yoshimoto.co.jp/schedule/"
+coverage = "partial"
+fetch_enabled = true
 
 # Pending site availability and a text schedule.
 [[sites]]

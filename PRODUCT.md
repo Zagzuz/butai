@@ -29,7 +29,7 @@ Visitors check the site shortly before going out, often on a phone, sometimes on
 - Collect only schedule facts from venues. Never collect synopses or venue images. Confident cinema matches may show posters directly from TMDB under the project's non-commercial terms.
 - Every listing links back to the venue's own schedule or event page.
 - Keep `noindex` and `robots.txt` disallowing all until public opening.
-- Yoshimoto halls stay pins with official links. 元町映画館 stays out.
+- The daily export reads the five public Yoshimoto schedules in Chromium for the current and next month, linking each show to the hall. 元町映画館 stays out.
 - These trust elements must stay visible: the 非公式 label, the last-updated time, stale-data warnings, incomplete-data marks, the correction/removal link, and source links.
 
 ## Brand Commitments

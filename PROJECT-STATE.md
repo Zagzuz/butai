@@ -1,19 +1,20 @@
 # butai project state
 
-Current as of 2027-01-02. Task 39 is local on dev. Main remains at
-`50985e9` with the narrow desktop list. Daily Pages succeeded this morning.
+Current as of 2027-01-02. Task 40 is local on `dev`. Both branches
+started the task at `68bc054`. `main` remains there.
 
 ## Dev
 
-- The daily export now covers 心斎橋角座 (current and next JST month)
-  and seven Kansai halls from one 上方落語協会 calendar (current month
-  plus two). 動楽亭 uses only that calendar. 島之内寄席 is at 角座.
-  繁昌亭, 喜楽館 and 角座 keep their own sources. Rechecked both hosts'
-  robots and policy links on January 2. No applicable prohibition found.
-- The January 2 local export added 60 events. The site now has 16 supported
-  venues and 53 link-only venues including 44 from the static directory.
-  Real-data checks covered all six widths in both themes. See
-  `target/grokbot/task39-shots/` for the light screenshots.
+- Daily Pages now builds and starts loopback Scout for five Yoshimoto
+  halls. Each public schedule renders once per Tokyo day with one optional
+  next-month click. Chromium runs the page's JavaScript. Never contact
+  the feed directly or inspect its headers, tokens or response bodies.
+- All five hosts allowed the schedules on January 2. The local export
+  added 703 shows through February 28. よしもとお笑い森ノ宮劇場 lists
+  January 2–3 only. Real-data checks passed at all six widths in both
+  themes. See `target/grokbot/task40-shots/`.
+- 心斎橋角座 uses its own calendar. Seven halls use 上方落語協会,
+  including 動楽亭. 島之内寄席 is at 角座.
 - The map retains the grey pin toggle and mixed-cluster dot. AiiA 2.5
   Theater Kobe has a closing notice for April 30, 2027.
 - The 14 イオンシネマ sites remain unverified after the robots refusal.
@@ -57,11 +58,10 @@ Current as of 2027-01-02. Task 39 is local on dev. Main remains at
 
 - The pre-push hook is enabled on Ruslan’s PC. It runs
   `sh scripts/check-ci.sh` for Rust, Scout, Site and the design detector.
-- `butai.toml` has 25 venues and nine active schedule sources. Four Yoshimoto halls
-  remain official-link pins after a robots refusal. Review permission and
-  robots policy before enabling collection. 元町映画館 remains excluded
-  pending linking permission. Respect terms, robots, per-host delays and
-  venue source links. Use synthetic test fixtures only.
+- `butai.toml` covers 26 venues with 14 automatic sources. The site has
+  21 supported venues and 48 link-only venues including 43 static entries.
+  元町映画館 remains excluded pending linking permission. Check venue terms
+  and robots, respect per-host delays and use synthetic test fixtures.
 - Daily Pages runs on `main` at 19:17 UTC (04:17 JST the next day). It
   restores and validates the published snapshot, exports once to
   `data/schedule.json`, validates, builds and deploys. The site reads static

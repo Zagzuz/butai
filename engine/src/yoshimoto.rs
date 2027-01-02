@@ -23,13 +23,14 @@ use crate::{
 };
 
 const HALLS: &[(&str, &str)] = &[
+    ("dotonbori", "dotonbori.yoshimoto.co.jp"),
     ("ngk", "ngk.yoshimoto.co.jp"),
     ("manzai-gekijyo", "manzaigekijyo.yoshimoto.co.jp"),
     ("morinomiya-manzai", "morinomiya-manzaigekijyo.yoshimoto.co.jp"),
     ("morinomiya-owarai", "owaraigekijyo.yoshimoto.co.jp"),
 ];
 pub const FEED_HOST: &str = "feed-api.yoshimoto.co.jp";
-// One stylesheet, six scripts, one preflight and one page-initiated GET.
+// One stylesheet, six scripts, one preflight and GET. Month switching stays in the DOM.
 const MAX_RESOURCES: usize = 9;
 
 pub fn matches(venue: &Venue) -> bool {
@@ -50,7 +51,7 @@ pub async fn collect(
     fetcher: &Fetcher,
     scout: &ButaiScoutClient<Channel>,
 ) -> Outcome {
-    match timeout(Duration::from_secs(150), render(venue, fetcher, scout.clone()))
+    match timeout(Duration::from_secs(240), render(venue, fetcher, scout.clone()))
         .await
         .unwrap_or(Err(Stop::Deferred))
     {
@@ -104,13 +105,14 @@ async fn render(
                 })?;
                 count += 1;
                 send(Command::Permit(()))?;
-                let response = timeout(Duration::from_secs(20), updates.message())
+                let response = timeout(Duration::from_secs(45), updates.message())
                     .await
                     .map_err(|_| Stop::Transport)?
                     .map_err(|_| Stop::Transport)?;
                 let Some(Update::Status(status)) = response.and_then(|m| m.kind) else {
                     return Err(Stop::Transport);
                 };
+                tracing::debug!(host = url.host_str(), status, "Chromium response");
                 match status {
                     200..=299 => (),
                     300..=399 | 401 | 403 | 429 | 451 => return Err(Stop::Forbidden),
@@ -132,13 +134,25 @@ async fn render(
 }
 
 fn facts(rows: RenderedSchedule, venue: &Venue, url: &Url) -> Option<ScrapedSchedule> {
-    if !(1..=512).contains(&rows.shows.len()) {
+    if rows.shows.len() > 512 || rows.shows.is_empty() != rows.confirmed_empty {
         return None;
     }
     let mut days = BTreeMap::<_, Vec<_>>::new();
     for row in rows.shows {
         let date = NaiveDate::parse_from_str(&row.date, "%Y-%m-%d").ok()?;
-        let time = NaiveTime::parse_from_str(&row.time, "%H:%M").ok()?;
+        let time = if row.time.is_empty() {
+            None
+        } else {
+            Some(NaiveTime::parse_from_str(&row.time, "%H:%M").ok()?)
+        };
+        if row.performers.len() > 128
+            || row
+                .performers
+                .iter()
+                .any(|p| p.trim().is_empty() || p.chars().count() > 256 || p.contains(['\n', '\r']))
+        {
+            return None;
+        }
         let title = row.title.split_whitespace().collect::<Vec<_>>().join(" ");
         if title.is_empty() || title.chars().count() > 256 {
             return None;
@@ -148,9 +162,9 @@ fn facts(rows: RenderedSchedule, venue: &Venue, url: &Url) -> Option<ScrapedSche
             name: title,
             title: None,
             source_url: url.to_string(),
-            starts_at: Some(time),
+            starts_at: time,
             opening_date_only: false,
-            performers: vec![],
+            performers: row.performers,
             program: vec![],
             price: None,
             contact: None,
@@ -178,18 +192,60 @@ mod tests {
             date: "2032-02-29".into(),
             time: "13:30".into(),
             title: "  見本   の会 ".into(),
+            performers: vec!["見本".into()],
         };
-        let parse = |shows| facts(RenderedSchedule { shows }, &site, &site.schedule_url);
+        let parse = |shows| {
+            facts(
+                RenderedSchedule {
+                    shows,
+                    confirmed_empty: false,
+                },
+                &site,
+                &site.schedule_url,
+            )
+        };
         let schedule = parse(vec![show.clone()]).unwrap();
         let event = &schedule.events_by_date[0].events[0];
         assert_eq!(event.name, "見本 の会");
         assert_eq!(event.venue_id, site.id);
         assert_eq!(event.source_url, site.schedule_url.as_str());
         assert_eq!(event.starts_at, NaiveTime::from_hms_opt(13, 30, 0));
+        assert_eq!(event.performers, ["見本"]);
+        let untimed = parse(vec![Performance {
+            time: String::new(),
+            ..show.clone()
+        }])
+        .unwrap();
+        assert_eq!(untimed.events_by_date[0].events[0].starts_at, None);
         assert!(parse(vec![]).is_none());
+        assert!(
+            facts(
+                RenderedSchedule {
+                    shows: vec![],
+                    confirmed_empty: true
+                },
+                &site,
+                &site.schedule_url
+            )
+            .unwrap()
+            .events_by_date
+            .is_empty()
+        );
         assert!(parse(vec![show.clone(); 512]).is_some());
         assert!(parse(vec![show.clone(); 513]).is_none());
         for bad in [
+            Performance {
+                performers: vec!["見本".into(); 129],
+                ..show.clone()
+            },
+            Performance {
+                performers: vec!["あ".repeat(257)],
+                ..show.clone()
+            },
+            Performance {
+                performers: vec![" ".into()],
+                ..show.clone()
+            },
             Performance {
                 date: "2031-02-29".into(),
                 ..show.clone()

@@ -37,6 +37,19 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: site
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Prepare local Scout and verify Chrome offline
+        working-directory: scout
+        run: |
+          chrome=$(command -v google-chrome)
+          echo "BUTAI_CHROME_PATH=$chrome" >> "$GITHUB_ENV"
+          bun install --frozen-lockfile
+          bun run generate
+          bun run build
+          BUTAI_CHROME_PATH="$chrome" bun run smoke
+
       - name: Restore the published schedule
         shell: bash
         run: |
@@ -72,6 +85,15 @@ jobs:
           fi
       - name: Export the new schedule
         run: |
+          node scout/dist/server.js > "$RUNNER_TEMP/scout.log" &
+          scout=$!
+          trap 'kill "$scout" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            kill -0 "$scout"
+            if grep -q 'Server is listening on 127.0.0.1:' "$RUNNER_TEMP/scout.log"; then break; fi
+            sleep 1
+          done
+          grep -q 'Server is listening on 127.0.0.1:' "$RUNNER_TEMP/scout.log"
           cargo run --locked -p engine -- export
           if cmp -s "$RUNNER_TEMP/previous.json" data/schedule.json; then
             echo "::error::Export did not replace the previous snapshot."

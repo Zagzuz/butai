@@ -1,7 +1,7 @@
 # Scout
 
 Scout is butai's local gRPC service for browser-based scrapers. The Rust
-engine checks [fetch policy](../docs/state-archive.md#fetch-policy), then sends
+engine checks [collection rules](../RULES-AND-VALIDATION.md), then sends
 the document, final URL and User-Agent to Scout. Keep the two components
 on the same machine and regenerate bindings when the protocol changes.
 
@@ -12,9 +12,14 @@ does not yet extract events.
 
 ## Controlled public schedules
 
-The four Yoshimoto halls are **disabled** after the shared host refused
-robots.txt. See the [browser review](../docs/state-archive.md#yoshimoto-browser-review).
-Ordinary exports need no Scout service while these venues are off.
+Daily Pages starts Scout on loopback for five Yoshimoto schedules. Each
+Tokyo day the engine checks each hall's robots.txt and fetches its public
+schedule once. Reuse the same snapshot to avoid repeating that day's
+attempt. Scout reads the active month and clicks the next month once if
+offered. It checks the visible year/month tab and waits for the old day
+blocks to disappear before reading dates, starts, titles and cast. A
+missing start stays unknown. An explicit empty month or closure notice
+is distinct from a failed render, which retains eligible stale listings.
 
 The separate `Render` stream starts with the engine's checked document.
 Scout fulfills the first navigation once under the original URL. Chromium
@@ -25,12 +30,13 @@ OPTIONS and GET on the shared feed origin are eligible. Images, media,
 fonts, frames, analytics, ads, other navigations and redirects are denied.
 
 Chromium's Fetch domain pauses requests, including CORS preflights. Scout
-sends the target URL to the engine for robots and rate checks. It waits
-for a permit before continuing the original request and reports the HTTP
-status before asking for another permit. The engine never sends the
-browser request itself. Never record page content, request headers, URLs
-with queries or response bodies in diagnostics. Only bounded facts from
-visible schedule fields may be returned as listings.
+sends hall asset URLs to the engine for robots and rate checks. For the
+page's own feed requests Scout sends only the origin for a shared rate
+limit. The engine never contacts that origin, even for robots.txt. Scout
+waits for a permit before continuing the original request and reports
+the HTTP status before requesting another permit. Never inspect or reuse
+feed headers, tokens or response bodies. Never log page content or URLs
+with queries. Only bounded facts from visible fields may leave the browser.
 
 ## Build and test
 
@@ -43,11 +49,12 @@ bun run generate
 bun run typecheck
 bun test
 bun run build
+bun run smoke
 ```
 
-With Node and Chrome installed, `bun run smoke` also checks a synthetic
-JavaScript-rendered schedule, a denied resource and a block page in an
-offline browser context.
+The smoke check uses Node and Chrome offline. Synthetic HTML exercises
+year rollover, missing starts, empty months, malformed rows, a denied
+resource and a block page. Push and pull request CI never collect live data.
 
 Generation reads `../protocol/protobufs/scout.proto`. Bun puts the local
 `ts-proto` plugin on PATH. Its `useExactTypes=false` setting matches the
@@ -55,6 +62,9 @@ Generation reads `../protocol/protobufs/scout.proto`. Bun puts the local
 The build writes `dist/server.js` and needs the installed packages at runtime.
 
 ## Run locally
+
+For a daily export, run `bun run start:node` here first. Once Scout is
+listening, run `cargo run --locked -p engine -- export` at the project root.
 
 Set `BUTAI_CHROME_PATH` to a local Chrome or Chromium executable or use
 Playwright's Chromium (`bun run playwright install chromium`).

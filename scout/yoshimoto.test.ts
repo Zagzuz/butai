@@ -25,7 +25,7 @@ async function run(html: string, permits = 0) {
 }
 
 test('only checked public schedules can launch, never a login, opt-out or challenge', async () => {
-    for (const name of ['ngk', 'manzaigekijyo', 'morinomiya-manzaigekijyo', 'owaraigekijyo'])
+    for (const name of ['ngk', 'manzaigekijyo', 'morinomiya-manzaigekijyo', 'owaraigekijyo', 'dotonbori'])
         expect(checked({...doc, url: `https://${name}.yoshimoto.co.jp/schedule/`})).toBeTrue();
     for (const invalid of [
         {site: Site.Hanjotei}, {url: origin + '/'}, {url: doc.url + '?day=1'}, {html: ' '},
@@ -95,7 +95,7 @@ test('Chromium pauses every send, rejects duplicates and redirects, and closes o
                     pause('js', 'Script', script);
                     pause('duplicate', 'Script', script + '?cache=2');
                     pause('preflight', 'XHR', feed, 'OPTIONS');
-                    pause('data', 'XHR', feed);
+                    pause('data', 'XHR', feed + '?test=1');
                     return null;
                 },
             })};
@@ -105,7 +105,7 @@ test('Chromium pauses every send, rejects duplicates and redirects, and closes o
     const launch = spyOn(chromium, 'launch').mockResolvedValue(browser as unknown as Browser);
     try {
         expect(await run(doc.html, 3)).toEqual([
-            {resourceUrl: script}, {status: 200}, {resourceUrl: feed}, {status: 200}, {resourceUrl: feed}, {status: 200},
+            {resourceUrl: script}, {status: 200}, {resourceUrl: new URL(feed).origin}, {status: 200}, {resourceUrl: new URL(feed).origin}, {status: 200},
         ]);
         expect(options).toMatchObject({userAgent: doc.userAgent, serviceWorkers: 'block', timezoneId: 'Asia/Tokyo'});
         expect(launch.mock.calls[0]?.[0]?.args).toContain('--user-agent=' + doc.userAgent);

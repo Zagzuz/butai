@@ -49,7 +49,7 @@ test("only the collected and manual venues can supply results", () => {
   }
   const events = venues.map(v => show("18:00", { venue_id: v.id, title: "公演" }));
   for (const view of ["list", "timeline", "map"]) {
-    for (const filter of ["", "&q=公演", "&tod=night", "&date=today", "&cat=cinema", "&cat=yose"]) {
+    for (const filter of ["", "&q=公演", "&tod=night", "&date=today", "&cat=cinema", "&cat=yose", "&cat=comedy"]) {
       const state = parseState("?view=" + view + filter);
       const result = filterSchedule({ ...fixture, venues, events }, state, now);
       const expected = venues.filter(v => supported.includes(v.id) && (!state.cat || v.category === state.cat));

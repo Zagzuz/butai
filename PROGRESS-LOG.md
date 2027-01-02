@@ -21,3 +21,4 @@
 - 2027-01-02 — Task 36 centralized Japanese labels, added 72-version checks to CI and the local script, and documented review tiers. All screenshot pairs matched. The tests caught a blank 非公式 label and a hidden 翌日 button at 320 px in dark mode.
 - 2027-01-02 — Task 38 added 45 verified venues to the static directory and gave 55 unsupported venues grey pins, official links and a separate 会場一覧 section. Reviewed 84 screenshots and extended parity checks across all 72 versions.
 - 2027-01-02 — Task 39 added automatic 心斎橋角座 and 上方落語協会 schedules for eight venues. Verified 60 new events, primary-source priority and all six widths in both themes.
+- 2027-01-02 — Task 40 enabled daily Scout rendering for five Yoshimoto theaters, moved 道頓堀 out of the grey directory and verified 703 shows across all six widths and both themes.

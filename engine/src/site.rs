@@ -87,6 +87,7 @@ mod tests {
                     "manzai-gekijyo",
                     "morinomiya-manzai",
                     "morinomiya-owarai",
+                    "dotonbori",
                 ],
             ),
             (
@@ -135,6 +136,11 @@ mod tests {
                             | "theater-seven"
                             | "kyoto-cinema"
                             | "uplink-kyoto"
+                            | "ngk"
+                            | "manzai-gekijyo"
+                            | "morinomiya-manzai"
+                            | "morinomiya-owarai"
+                            | "dotonbori"
                     ),
                     "{id}"
                 );

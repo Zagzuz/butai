@@ -73,8 +73,13 @@ does not establish permission. butai sticks to facts.
   schedule is 19:17 UTC daily (04:17 JST the next day). Both jobs
   require `main`. Other refs skip collection and deployment. Keep live
   collection out of push and pull request CI.
-- Use the engine export once. Keep the four Yoshimoto halls as pins with
-  official links and fetching disabled. Keep 元町映画館 out of the catalog.
+- Run the engine export once with loopback Scout. The five Yoshimoto halls
+  use one checked public schedule per Tokyo day and at most one in-page
+  switch to the next month. Read only rendered dates, start times, titles
+  and performers. Only the page's JavaScript in Chromium may initiate feed
+  traffic. Never request the feed host directly (including robots.txt),
+  inspect its headers or tokens, or reuse its requests. Check hall robots
+  and rate-limit all hosts. Keep 元町映画館 out of the catalog.
 - Restore the published schedule first. Only HTTP 404 allows a first
   run without history. Validate the download and the new output with
   `check-snapshot`. Temporary failures retain eligible listings as
@@ -120,6 +125,7 @@ bun run generate
 bun run typecheck
 bun test
 bun run build
+bun run smoke
 ```
 
 From `site/` run
@@ -136,8 +142,8 @@ bun run parity
 From the repository root, run the design detector with
 `IMPECCABLE_OFFLINE=1 DO_NOT_TRACK=1 npx --yes impeccable@4.13.22 detect --github site --report-unused-ignores`.
 
-The site smoke test uses Node.js and installed Google Chrome (both available
-on the Ubuntu runner). It intercepts browser requests and reads the synthetic
+The offline Scout and site smoke tests use Node.js and Google Chrome
+from the Ubuntu runner. The site test intercepts requests and reads the synthetic
 build in `site/dist-test/`. These checks leave the daily export and the real
 build in `site/dist/` alone. Never run the daily export as part of CI.
 

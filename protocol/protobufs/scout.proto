@@ -57,10 +57,13 @@ message RenderUpdate {
 
 message RenderedSchedule {
   repeated Performance shows = 1;
+  // An explicit empty state or only closure notices on every displayed month.
+  bool confirmed_empty = 2;
 }
 
 message Performance {
   string date = 1;
-  string time = 2;
+  string time = 2; // Empty when no start time was published.
   string title = 3;
+  repeated string performers = 4;
 }
