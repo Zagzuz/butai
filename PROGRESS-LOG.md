@@ -25,3 +25,4 @@
 - 2027-01-02 — Task 40b added one rate-limited retry for transient robots errors and safe failure diagnostics. An offline replay of the published snapshot selected only stale NGK for another same-day attempt.
 - 2027-01-02 — Task 41 added 音楽 and daily Selebro schedules for Yogibo META VALLEY and Yogibo HOLY MOUNTAIN. Verified 81 new listings, three Selebro requests and 74 real-data screenshots.
 - 2027-01-02 — Task 42 enabled five 演劇 calendars on local dev, verified 416 listings after Nara recovery and reviewed six real-data light screenshots.
+- 2027-01-02 — Task 44 added seven 音楽 calendars on dev and verified 241 new listings and three light screenshots. Confirmed task 42 live at a4d3c2a and recorded task 43 in progress separately.

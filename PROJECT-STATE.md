@@ -1,17 +1,22 @@
 # butai project state
 
-January 2, 2027 JST. Task 41 (音楽) is live at `ddaec10` on `main`.
-Task 42 started there on `dev` and is local only.
+January 2, 2027 JST. Task 42 is live at `a4d3c2a` on `main`. It added
+five 演劇 schedules after task 41 introduced 音楽. See the
+[stage review](docs/stage.md) and [Selebro review](docs/selebro.md).
 
-## Local changes
+## Local work
 
-- 演劇 now collects 南座, 梅田芸術劇場, 兵庫県立芸術文化センター,
-  フェスティバルホール and なら100年会館. The January 2 local check found
-  416 listings including nine month announcements. See the
-  [stage review](docs/stage.md) and `target/grokbot/task42-shots/`.
-- The catalog has 33 venues, 27 enabled for collection. With 笑亭 manual
-  listings, 28 are supported. The other five plus 38 directory entries
-  remain grey. No schema, genre, layout or workflow change.
+- Task 44 on `dev` adds Zepp Namba, Zepp Osaka Bayside, BIGCAT,
+  心斎橋JANUS, 京都磔磔, 京都MUSE and 神戸チキンジョージ under 音楽.
+  The January 2 local export found 241 new listings for January and
+  February, five without a published START. See the
+  [music review](docs/music.md) and `target/grokbot/task44-shots/`.
+  These changes await promotion.
+- The local catalog has 40 venues, 34 enabled for collection. With
+  笑亭 manual listings, 35 are supported. Five catalog venues and 38
+  directory entries remain grey.
+- Task 43's desktop 一覧 layout is in progress in the separate
+  `butai-wt-listoption3` worktree on `list-option3`. It has not landed on dev.
 
 ## Operations
 
@@ -22,11 +27,12 @@ Task 42 started there on `dev` and is local only.
 - Respect [collection and validation rules](RULES-AND-VALIDATION.md).
   Use loopback Scout for the five Yoshimoto schedules. Only their own
   JavaScript may initiate feed traffic. A refusal clears listings.
-  Stage and Yoshimoto retries on the same Tokyo day are for stale venues.
+  Only stale stage, monthly music and Yoshimoto venues can retry on the
+  same Tokyo day.
 - Check 笑亭 weekly and add on-site shows with source posts to
   [manual events](data/manual-events.json). Keep 元町映画館 excluded.
   TMDB use is non-commercial only. See the [operations archive](docs/state-archive.md),
-  [Selebro review](docs/selebro.md) and [progress log](PROGRESS-LOG.md).
+  [progress log](PROGRESS-LOG.md) and [music review](docs/music.md).
 - Run `sh scripts/check-ci.sh` before committing. The pre-push hook
   runs it too. Review real data per the [versions checklist](RULES-AND-VALIDATION.md#versions).
 
@@ -40,4 +46,4 @@ Task 42 started there on `dev` and is local only.
   has a closing notice for April 30, 2027.
 - Resolve the empty 出典 lines for 第七藝術劇場 and 京都シネマ. Physical iOS
   swipe review and the 390 px day highlight near list expansion remain open.
-- Revisit the list layout and a venue URL parameter with Ruslan.
+- Revisit a venue URL parameter with Ruslan.
