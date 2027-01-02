@@ -187,7 +187,7 @@ impl Worker {
             let shared = &shared;
             let calendar = crate::yose::calendar(venue).is_some();
             let reuse = venue.allows_fetch()
-                && (yoshimoto::matches(venue) || calendar)
+                && (yoshimoto::matches(venue) || calendar || crate::export::selebro(venue))
                 && reuse_today(venue);
             async move {
                 let outcome = if reuse {
@@ -362,7 +362,7 @@ mod tests {
         response(200, &serde_json::json!([row, row]).to_string())
     }
 
-    fn cinema_fixture(id: &str, tomorrow: chrono::NaiveDate) -> String {
+    fn plain_fixture(id: &str, tomorrow: chrono::NaiveDate) -> String {
         let date = tomorrow.format("%m/%d");
         match id {
             "nanagei" => format!(
@@ -372,6 +372,13 @@ mod tests {
             "theater-seven" => format!(
                 r#"<div class="content_area nakami"><ul>
             <li><p class="itiran_day">{date}</p><p class="itiran_title">昼</p></li></ul></div>"#
+            ),
+            "meta-valley" | "holy-mountain" => format!(
+                r#"<div class="scheduleList"><div class="box"><a>
+                <div class="dateCard"><p class="date01">{}</p><p class="date02">{}</p></div>
+                <p class="event_title01">演奏会</p></a></div></div>"#,
+                tomorrow.format("%m.%d"),
+                tomorrow.format("%a")
             ),
             "kyoto-cinema" => format!(
                 r#"<ul class="main-movie-tab"><li>{}</li></ul>
@@ -438,7 +445,7 @@ mod tests {
         };
         let (kadoza, kadoza_requests) =
             server(vec![response(404, ""), page(today), page(next)]).await;
-        let mut cinemas = Vec::new();
+        let mut plain_sites = Vec::new();
         for venue in config.sites.values_mut().filter(|v| v.allows_fetch()) {
             if yoshimoto::matches(venue) {
                 continue; // The non-loopback Scout below must fail before any HTTP request.
@@ -450,11 +457,11 @@ mod tests {
                 "kadoza" => &kadoza,
                 _ if crate::yose::calendar(venue).is_some() => &association,
                 id => {
-                    let html = cinema_fixture(id, tomorrow);
+                    let html = plain_fixture(id, tomorrow);
                     let (local, requests) =
                         server(vec![response(404, ""), response(200, &html)]).await;
-                    cinemas.push((id.to_owned(), local, requests));
-                    &cinemas.last().unwrap().1
+                    plain_sites.push((id.to_owned(), local, requests));
+                    &plain_sites.last().unwrap().1
                 }
             };
             venue.schedule_url = local.schedule_url.clone();
@@ -494,7 +501,7 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
         let venues = json["venues"].as_array().unwrap();
-        assert_eq!(venues.len(), 26);
+        assert_eq!(venues.len(), 28);
         let find = |id: &str| venues.iter().find(|v| v["id"] == id).unwrap();
         for id in [
             "ngk",
@@ -515,7 +522,7 @@ mod tests {
         assert_eq!(active["status"], "fresh");
         assert_eq!(active["last_success_at"], json["generated_at"]);
         let events = json["events"].as_array().unwrap();
-        assert_eq!(events.len(), 8 + cinemas.len() + 7 + 2);
+        assert_eq!(events.len(), 8 + plain_sites.len() + 7 + 2);
         for (id, _, _) in scraper::script::yose::ASSOCIATION {
             assert_eq!(find(id)["status"], "fresh");
             let event = events.iter().find(|e| e["venue_id"] == id).unwrap();
@@ -551,7 +558,7 @@ mod tests {
             assert_eq!(show["performers"], serde_json::json!(["桂見本", "月亭例子"]));
             assert_eq!(show["program"], serde_json::json!(["星空"]));
         }
-        for (id, local, requests) in cinemas {
+        for (id, local, requests) in plain_sites {
             check_requests(requests, &["/robots.txt", "/shows"]);
             assert_eq!(find(&id)["status"], "fresh");
             let event = events.iter().find(|e| e["venue_id"] == id).unwrap();

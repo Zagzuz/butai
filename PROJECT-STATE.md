@@ -1,10 +1,13 @@
 # butai project state
 
-Current as of 2027-01-02. Task 40b is local on `dev`. `main` is at
-`5dc982c`. Its January 2 Pages export left NGK stale with no history.
-The hosted log did not identify the cause of the robots failure.
+Current as of 2027-01-02. Task 41 is local on `dev`. Both branches
+started this task at `984452f`, which remains the tip of `main`.
 
 ## Dev
+
+- 音楽 covers Yogibo META VALLEY and Yogibo HOLY MOUNTAIN. The January 2
+  export added 40 and 41 listings respectively. See [Selebro checks](docs/selebro.md)
+  and `target/grokbot/task41-shots.zip`. Daily Pages needs no changes.
 
 - The engine retries transient robots failures once under the shared host
   limit and logs a safe reason. Later exports on the same Tokyo day retry
@@ -62,8 +65,8 @@ The hosted log did not identify the cause of the robots failure.
 
 - The pre-push hook is enabled on Ruslan’s PC. It runs
   `sh scripts/check-ci.sh` for Rust, Scout, Site and the design detector.
-- `butai.toml` covers 26 venues with 14 automatic sources. The site has
-  21 supported venues and 48 link-only venues including 43 static entries.
+- `butai.toml` covers 28 venues with 16 automatic sources. The site has
+  23 supported venues and 48 link-only venues including 43 static entries.
   元町映画館 remains excluded pending linking permission. Check venue terms
   and robots, respect per-host delays and use synthetic test fixtures.
 - Daily Pages runs on `main` at 19:17 UTC (04:17 JST the next day). It

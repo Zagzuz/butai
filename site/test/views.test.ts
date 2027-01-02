@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import {
-  bucket, buckets, filterSchedule, normalize, parseState, periods, range, slot, stateUrl,
+  bucket, buckets, categories, filterSchedule, normalize, parseState, periods, range, slot, stateUrl,
   timeFilter, unsupported, views, type Period, type Show, type Venue,
 } from "../src/schedule";
 import { axis, layout, timelineDate } from "../src/layout";
@@ -49,7 +49,7 @@ test("only the collected and manual venues can supply results", () => {
   }
   const events = venues.map(v => show("18:00", { venue_id: v.id, title: "公演" }));
   for (const view of ["list", "timeline", "map"]) {
-    for (const filter of ["", "&q=公演", "&tod=night", "&date=today", "&cat=cinema", "&cat=yose", "&cat=comedy"]) {
+    for (const filter of ["", "&q=公演", "&tod=night", "&date=today", ...Object.keys(categories).map(key => "&cat=" + key)]) {
       const state = parseState("?view=" + view + filter);
       const result = filterSchedule({ ...fixture, venues, events }, state, now);
       const expected = venues.filter(v => supported.includes(v.id) && (!state.cat || v.category === state.cat));
@@ -117,7 +117,7 @@ test("searches individual facts across venues and intersects date, category and 
 test("URL round trips date choices, Unicode, categories and every time combination under Pages", () => {
   for (const view of Object.keys(views)) {
     for (const date of [...Object.keys(periods), "2032-02-29"]) {
-      for (const cat of ["yose", "comedy", "cinema", ""]) {
+      for (const cat of [...Object.keys(categories), ""]) {
         for (let mask = 0; mask < 2 ** buckets.length; mask++) {
           const tod = buckets.filter((_, i) => mask & (1 << i));
           const state = parseState(`?view=${view}&date=${date}&cat=${cat}&tod=${tod}&q=落語%26%2B`);

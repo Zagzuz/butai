@@ -8,15 +8,15 @@ web
 
 ## Users
 
-Conservative Kansai fans of rakugo, manzai and Japanese-language mini-theater cinema. Japanese first: the interface, labels and listings are in Japanese, and many visitors are older and read on a phone. Their job is to find out what is on today, tomorrow or this weekend, at which venue, and at what time, then open the venue's own page to confirm.
+Conservative Kansai fans of rakugo, manzai, Japanese-language mini-theater cinema and live music. Japanese first: the interface, labels and listings are in Japanese, and many visitors are older and read on a phone. Their job is to find out what is on today, tomorrow or this weekend, at which venue, and at what time, then open the venue's own page to confirm.
 
 ## Product Purpose
 
-butai is a free, unofficial map and schedule of Kansai yose (rakugo and manzai) and Japanese-language mini-theater screenings. It gathers facts from public venue pages into one list, one daily timeline and one map, and links every listing back to the venue. Success means a few dozen people actually use it to decide where to go. It earns no income.
+butai is a free, unofficial map and schedule of Kansai yose (rakugo and manzai), Japanese-language mini-theater screenings and live music. It gathers facts from public venue pages into one list, one daily timeline and one map, and links every listing back to the venue. Success means a few dozen people actually use it to decide where to go. It earns no income.
 
 ## Positioning
 
-One place for Kansai rakugo, manzai and mini-theater schedules, with facts only, a link to each venue's own page, and visible marks where the data is incomplete or stale.
+One place for Kansai rakugo, manzai, mini-theater and live music schedules, with facts only, a link to each venue's own page, and visible marks where the data is incomplete or stale.
 
 ## Operating Context
 

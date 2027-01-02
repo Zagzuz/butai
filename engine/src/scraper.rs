@@ -1,6 +1,6 @@
 use scraper::site::{
-    Demachiza, Hanjotei, Kirakukan, KyotoCinema, Motoei, Nanagei, OrixTheater, TheaterSeven,
-    UplinkKyoto,
+    Demachiza, Hanjotei, HolyMountain, Kirakukan, KyotoCinema, MetaValley, Motoei, Nanagei,
+    OrixTheater, TheaterSeven, UplinkKyoto,
 };
 
 use crate::macros::define_scrapers;
@@ -14,6 +14,8 @@ define_scrapers! {
         TheaterSeven => "theater-seven",
         KyotoCinema => "kyoto-cinema",
         UplinkKyoto => "uplink-kyoto",
+        MetaValley => "meta-valley",
+        HolyMountain => "holy-mountain",
         Motoei => "motoei",
     }
     browser {

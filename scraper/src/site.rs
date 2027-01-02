@@ -95,5 +95,7 @@ plain_sites!(
     TheaterSeven,
     KyotoCinema,
     UplinkKyoto,
+    MetaValley,
+    HolyMountain,
     Motoei
 );

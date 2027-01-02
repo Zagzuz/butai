@@ -120,8 +120,7 @@ impl Snapshot {
                 Origin::Scraped => {
                     matches!(state.status, Status::Fresh | Status::Stale)
                         && state.last_success_at.is_some()
-                        && event.source_url
-                            == crate::yose::source(&state.venue, &state.source_url, event.date)
+                        && scraped_source(state, event)
                 }
                 Origin::Manual => {
                     matches!(state.status, Status::Fresh | Status::Stale | Status::Manual)
@@ -220,10 +219,7 @@ impl Snapshot {
                         state.last_success_at = old.last_success_at;
                         state.source_url = old.source_url;
                         if let Some(rows) = retained.remove(&venue.id) {
-                            events.extend(rows.into_iter().filter(|e| {
-                                e.source_url
-                                    == crate::yose::source(venue, &state.source_url, e.date)
-                            }));
+                            events.extend(rows.into_iter().filter(|e| scraped_source(&state, e)));
                         }
                     }
                 }
@@ -246,7 +242,14 @@ impl Snapshot {
                                 opening_date_only: show.opening_date_only,
                                 performers: show.performers,
                                 program: show.program,
-                                source_url: crate::yose::source(venue, &state.source_url, day.date),
+                                source_url: show
+                                    .details_url
+                                    .as_deref()
+                                    .and_then(|href| state.source_url.join(href).ok())
+                                    .filter(|url| selebro_event(venue, url))
+                                    .unwrap_or_else(|| {
+                                        crate::yose::source(venue, &state.source_url, day.date)
+                                    }),
                             });
                         }
                     }
@@ -317,6 +320,36 @@ fn valid_time(time: Option<&str>) -> bool {
         NaiveTime::parse_from_str(time, "%H:%M")
             .is_ok_and(|t| t.format("%H:%M").to_string() == time)
     })
+}
+
+pub(crate) fn selebro(venue: &Venue) -> bool {
+    matches!(venue.id.as_str(), "meta-valley" | "holy-mountain")
+}
+
+// The two rooms share an origin, but never accept one room's links for the other.
+fn selebro_event(venue: &Venue, url: &Url) -> bool {
+    let index = match venue.id.as_str() {
+        "meta-valley" => "https://selebro.co.jp/metavalley/schedule/",
+        "holy-mountain" => "https://selebro.co.jp/holymountain/schedule/",
+        _ => return false,
+    };
+    venue.schedule_url.as_str() == index
+        && url
+            .as_str()
+            .strip_prefix(index)
+            .and_then(|path| path.strip_suffix('/'))
+            .is_some_and(|slug| {
+                !slug.is_empty()
+                    && slug
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-_%".contains(&b))
+                    && !slug.to_ascii_lowercase().contains("%2f")
+            })
+}
+
+fn scraped_source(state: &VenueState, event: &Event) -> bool {
+    event.source_url == crate::yose::source(&state.venue, &state.source_url, event.date)
+        || selebro_event(&state.venue, &event.source_url)
 }
 
 fn venue_source(venue: &Venue, url: &Url) -> bool {

@@ -4,6 +4,7 @@ export const categories = {
   comedy: ja.comedy,
   cinema: ja.cinema,
   theater: ja.theater,
+  music: ja.music,
 };
 export type Category = keyof typeof categories;
 
@@ -157,7 +158,7 @@ export function normalize(text: string) {
 const collected = new Set(["ngk", "manzai-gekijyo", "morinomiya-manzai", "morinomiya-owarai", "dotonbori",
   "hanjotei", "kirakukan", "demachiza", "nanagei",
   "dorakutei", "kadoza", "mondo-yose", "shichifukuza", "yonenaritei", "namikiza", "rakugo-museum", "kyozome",
-  "theater-seven", "kyoto-cinema", "uplink-kyoto", "waratei"]);
+  "theater-seven", "kyoto-cinema", "uplink-kyoto", "waratei", "meta-valley", "holy-mountain"]);
 
 export function unsupported(v: Venue) {
   return v.coverage === "link_only" || v.status === "disabled" ||

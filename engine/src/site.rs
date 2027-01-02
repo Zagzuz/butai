@@ -90,6 +90,7 @@ mod tests {
                     "dotonbori",
                 ],
             ),
+            (Category::Music, &["meta-valley", "holy-mountain"]),
             (
                 Category::Cinema,
                 &[
@@ -141,6 +142,8 @@ mod tests {
                             | "morinomiya-manzai"
                             | "morinomiya-owarai"
                             | "dotonbori"
+                            | "meta-valley"
+                            | "holy-mountain"
                     ),
                     "{id}"
                 );

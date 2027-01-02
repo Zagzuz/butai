@@ -58,6 +58,7 @@ async function checkVersion(width, theme) {
   async function filters() {
     const sheet = !desktop || view !== "一覧";
     if (sheet) await button("検索・絞り込み").click();
+    await visible($("[data-category=music]"), /^音楽$/);
     for (const name of ["午前", "昼", "夕", "夜"]) await visible(button(name));
     if (sheet) {
       await button("閉じる").click();
@@ -68,7 +69,8 @@ async function checkVersion(width, theme) {
     await noUnsupported();
     await visible($("article.yose .warning").first(), /更新されていません/);
     await correction("footer");
-    const sources = ["list", "post", "list"];
+    await visible($("article.music .tag"), /^音楽$/);
+    const sources = ["list", "concert", "post", "list"];
     assert.equal(await $("article").count(), sources.length);
     for (const [index, path] of sources.entries()) {
       const source = $("article").nth(index).locator("a.external");
@@ -83,6 +85,7 @@ async function checkVersion(width, theme) {
     await visible(venue.locator(".warning"), /更新されていません/);
   }
   async function directory() {
+    if (view === "会場一覧") await visible($(".place.music .tag"), /^音楽$/);
     const venue = $(".place.yose").filter({ hasText: "第一ホール" });
     await venueMarks(venue);
     await link(venue.locator("a.external").filter({ hasText: "出典" }), "https://example.org/list", /出典/);
@@ -102,6 +105,10 @@ async function checkVersion(width, theme) {
     const grey = data.venues.find(v => v.id === "blocked");
     Object.assign(grey, { lat: 34.45, lon: 135.3, official_url: "https://example.org/official" });
     data.events.push({ ...data.events[0], venue_id: grey.id, title: grey.name_ja });
+    data.venues.push({ ...data.venues[0], id: "music", name_ja: "音の家", category: "music",
+      lat: 34.98, lon: 135.25, status: "fresh" });
+    data.events.push({ ...film, date: "2032-01-02", time: "19:00", title: "演奏会", venue_id: "music",
+      origin: "scraped", performers: ["見本楽団"], source_url: "https://example.org/concert" });
     film.poster_url = "https://image.tmdb.org/t/p/w185/film.jpg";
     await page.route("https://image.tmdb.org/t/p/*/film.jpg", route => route.fulfill({
       contentType: "image/svg+xml",
@@ -127,9 +134,17 @@ async function checkVersion(width, theme) {
     await $("article.yose .listing").click();
     await detail();
 
+    view = "listing detail";
+    await $("article.music .listing").click();
+    await visible($("dialog .tag.music"), /^音楽$/);
+    await visible($("dialog details"), /出演者.*見本楽団/s);
+    await link($("dialog .links a"), "https://example.org/concert", /出典を見る/);
+    await page.keyboard.press("Escape");
+
     view = "情報";
     await button("情報").click();
     await visible($("dialog p").first(), /非公式/);
+    await visible($("dialog p").first(), /音楽/);
     await visible($("dialog p").nth(1), /最終更新 2032-01-02 14:00/);
     await visible($("dialog p").nth(2), /情報が不完全/);
     await correction("dialog");
@@ -146,13 +161,18 @@ async function checkVersion(width, theme) {
     await noUnsupported();
     await chrome();
     await filters();
-    await $(".block:not(.past)").click();
+    await visible($(".group .tag.music"), /^音楽$/);
+    await visible($(".lane.music .block"), /演奏会/);
+    await $(".lane.yose .block:not(.past)").click();
     await detail();
 
     view = "地図";
     await button(view).click();
     await visible($(".pin[title*=第一ホール]"));
     await visible($(".maplibregl-canvas"));
+    await visible($(".pin.music[aria-label*=音楽] .icon path"));
+    assert.equal(await $("#legend .tag.music").textContent(), "音楽");
+    if (desktop) await visible($("#legend .tag.music"));
     const toggle = $("#legend .unsupported");
     await visible(toggle, /^未対応の会場も表示$/);
     assert.ok(await toggle.locator("input").isChecked());

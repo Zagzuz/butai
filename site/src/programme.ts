@@ -76,7 +76,9 @@ export function place(v: Venue, select?: () => void) {
   const row = element("div", "", "place " + v.category);
   if (unsupported(v)) {
     row.classList.add("unsupported");
-    const type = v.category === "cinema" ? ja.cinemaVenue : v.category === "yose" ? ja.yose : ja.theaterVenue;
+    const type = {
+      cinema: ja.cinemaVenue, yose: ja.yose, comedy: ja.theaterVenue, theater: ja.theaterVenue, music: ja.musicVenue,
+    }[v.category];
     row.append(element("p", type + "　" + v.city));
     if (select) {
       const name = button(v.name_ja, select, "name");
@@ -97,7 +99,7 @@ export function place(v: Venue, select?: () => void) {
     const heading = element("h2", v.name_ja);
     heading.tabIndex = -1;
     row.append(heading);
-    if (v.name_en) {
+    if (v.name_en && v.name_en !== v.name_ja) {
       const english = element("p", v.name_en);
       english.lang = "en";
       row.append(english);
@@ -193,8 +195,9 @@ function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => v
   if (show.performers.length || program.length) {
     const details = element("details");
     details.open = expanded;
-    details.append(summary(venue.category === "cinema" ? ja.screening : ja.cast));
-    if (show.performers.length) details.append(element("p", ja.performers + show.performers.join("、")));
+    const label = venue.category === "cinema" ? ja.screening : venue.category === "music" ? ja.musicCast : ja.cast;
+    details.append(summary(label));
+    if (show.performers.length) details.append(element("p", (venue.category === "music" ? "" : ja.performers) + show.performers.join("、")));
     if (program.length) details.append(element("p", program.join("、")));
     body.append(details);
   }

@@ -30,6 +30,8 @@
   --cinema-tint: #dfe9fb;
   --theater: #60366d;
   --theater-tint: #eee4f0;
+  --music: #842354;
+  --music-tint: #fae0ed;
   --on-pin: #fffced;
   --warning: #704009;
   --warning-bg: #f7ebcb;
@@ -60,6 +62,8 @@
   --cinema-tint: #243859;
   --theater: #e3c0fa;
   --theater-tint: #3c3052;
+  --music: #ffaed2;
+  --music-tint: #50283f;
   --on-pin: #111d33;
   --warning: #ffcf89;
   --warning-bg: #493520;
@@ -121,6 +125,7 @@ details[open] > summary .icon { transform: rotate(90deg); }
 .icon { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .yose { --color: var(--yose); --tint: var(--yose-tint); }
 .comedy { --color: var(--comedy); --tint: var(--comedy-tint); }
+.music { --color: var(--music); --tint: var(--music-tint); }
 .cinema { --color: var(--cinema); --tint: var(--cinema-tint); }
 .theater { --color: var(--theater); --tint: var(--theater-tint); }
 .sun { color: var(--sunday); }
@@ -491,6 +496,7 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   background: var(--color); box-shadow: var(--shadow); white-space: nowrap;
 }
 .cluster .face, #reset { color: var(--on-accent); background: var(--accent); }
+.cluster.music .face { width: auto; padding-inline: 6px; gap: 2px; color: var(--on-pin); background: var(--music); }
 .pin.unsupported .face { background: var(--grey-pin); height: 30px; }
 .pin.unsupported:not(.labelled) .face { width: 30px; }
 .pin.mixed .face { border-color: var(--grey-pin); }

@@ -23,3 +23,4 @@
 - 2027-01-02 — Task 39 added automatic 心斎橋角座 and 上方落語協会 schedules for eight venues. Verified 60 new events, primary-source priority and all six widths in both themes.
 - 2027-01-02 — Task 40 enabled daily Scout rendering for five Yoshimoto theaters, moved 道頓堀 out of the grey directory and verified 703 shows across all six widths and both themes.
 - 2027-01-02 — Task 40b added one rate-limited retry for transient robots errors and safe failure diagnostics. An offline replay of the published snapshot selected only stale NGK for another same-day attempt.
+- 2027-01-02 — Task 41 added 音楽 and daily Selebro schedules for Yogibo META VALLEY and Yogibo HOLY MOUNTAIN. Verified 81 new listings, three Selebro requests and 74 real-data screenshots.

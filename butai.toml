@@ -323,6 +323,35 @@ schedule_url = "https://ttcg.jp/week/?cinelibre_kobe=1"
 coverage = "partial"
 fetch_enabled = false
 
+# Selebro live houses share the same Namba EKIKAN address.
+[[sites]]
+id = "meta-valley"
+name_ja = "Yogibo META VALLEY"
+name_en = "Yogibo META VALLEY"
+category = "music"
+city = "大阪市"
+address = "〒556-0011 大阪市浪速区難波中2-11-1 なんばEKIKAN内"
+lat = 34.660202
+lon = 135.502899
+official_url = "https://selebro.co.jp/metavalley/"
+schedule_url = "https://selebro.co.jp/metavalley/schedule/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "holy-mountain"
+name_ja = "Yogibo HOLY MOUNTAIN"
+name_en = "Yogibo HOLY MOUNTAIN"
+category = "music"
+city = "大阪市"
+address = "〒556-0011 大阪市浪速区難波中2-11-1 なんばEKIKAN内"
+lat = 34.660202
+lon = 135.502899
+official_url = "https://selebro.co.jp/holymountain/"
+schedule_url = "https://selebro.co.jp/holymountain/schedule/"
+coverage = "partial"
+fetch_enabled = true
+
 # Image schedules. Cinema Kobe also requests a five-second crawl delay.
 [[sites]]
 id = "cinema-kobe"

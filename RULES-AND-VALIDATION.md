@@ -1,8 +1,8 @@
 # butai rules and validation
 
-butai is a free web map of Kansai yose (rakugo and manzai) and
-Japanese-language mini-theater schedules. Keep the MVP small. It serves
-a few dozen people and earns no income.
+butai is a free web map of Kansai yose (rakugo and manzai),
+Japanese-language mini-theater screenings and live music schedules.
+Keep the MVP small. It serves a few dozen people and earns no income.
 
 ## Hard rules for collecting and displaying schedules
 

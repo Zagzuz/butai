@@ -29,6 +29,7 @@ macro_rules! css {
 mod cinema;
 mod hanjotei;
 mod juso;
+mod selebro;
 pub mod yose;
 
 type Days = BTreeMap<NaiveDate, Vec<ScrapedEvent>>;
@@ -57,6 +58,8 @@ html_parsers! {
     TheaterSeven => juso::theater_seven,
     KyotoCinema => cinema::kyoto_cinema,
     UplinkKyoto => cinema::uplink_kyoto,
+    MetaValley => selebro::schedule,
+    HolyMountain => selebro::schedule,
     Motoei => cinema::motoei,
 }
 

@@ -61,6 +61,7 @@ pub enum Category {
     Comedy,
     Cinema,
     Theater,
+    Music,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

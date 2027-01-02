@@ -468,7 +468,7 @@ fn only_cinemas_accept_canonical_posters_and_exports_require_fresh_enrichment() 
     };
     let base = "https://image.tmdb.org/t/p/w185/";
     value["events"][0]["poster_url"] = json!(format!("{base}Ab_1-2.jpg"));
-    for category in ["yose", "comedy", "theater", "cinema"] {
+    for category in ["yose", "comedy", "theater", "music", "cinema"] {
         value["venues"][0]["category"] = json!(category);
         assert_eq!(check(&value).is_ok(), category == "cinema");
     }
@@ -543,4 +543,66 @@ fn failed_windows_replacement_keeps_the_previous_file() {
     drop(lock);
     assert_eq!(fs::read(&path).unwrap(), b"previous");
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn selebro_keeps_only_its_own_event_links_on_reuse_and_failure() {
+    let config: crate::config::Config =
+        toml::from_str(include_str!("../../../butai.toml")).unwrap();
+    let sites: Vec<_> = config.sites.values().filter(|v| selebro(v)).collect();
+    assert_eq!(sites.len(), 2);
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("schedule.json");
+    for site in sites {
+        assert!(site.allows_fetch());
+        assert_eq!(site.category, Category::Music);
+        let Outcome::Updated { mut schedule, .. } = shows(site, "演奏会") else {
+            unreachable!()
+        };
+        let link = site.schedule_url.join("winter-2/").unwrap();
+        for day in &mut schedule.events_by_date {
+            day.events[0].details_url = Some(link.to_string());
+        }
+        let updated = Outcome::Updated {
+            schedule,
+            source_url: site.schedule_url.clone(),
+        };
+        let mut snapshot =
+            Snapshot::build(vec![(site, updated)], None, ManualEvents::default(), midnight());
+        for outcome in [Outcome::Reuse, Outcome::Failed] {
+            assert!(snapshot.reusable_on(site, tokyo_date(midnight())));
+            assert!(!snapshot.reusable_on(site, tokyo_date(midnight()).succ_opt().unwrap()));
+            snapshot.write(&path).unwrap();
+            Snapshot::check(&path).unwrap();
+            snapshot = Snapshot::build(
+                vec![(site, outcome)],
+                Snapshot::read(&path).unwrap(),
+                ManualEvents::default(),
+                midnight(),
+            );
+            assert_eq!(snapshot.events.len(), 6);
+            for row in &snapshot.events {
+                assert_eq!(
+                    row.source_url,
+                    if row.time.is_none() {
+                        link.clone()
+                    } else {
+                        site.schedule_url.clone()
+                    }
+                );
+            }
+        }
+        for bad in [
+            "../other/",
+            "foo/bar/",
+            "foo%2fbar/",
+            "show/?ticket",
+            "https://tickets.invalid/",
+            "https://selebro.co.jp/other/schedule/winter/",
+        ] {
+            snapshot.events[0].source_url = site.schedule_url.join(bad).unwrap();
+            snapshot.write(&path).unwrap();
+            assert!(Snapshot::check(&path).is_err());
+        }
+    }
 }

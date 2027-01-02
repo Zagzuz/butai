@@ -92,7 +92,11 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
       if (pin.venues.length > 1) {
         node.classList.add("cluster");
         const city = pin.venues.every(v => v.city === first.city) ? first.city : "";
-        if (labels && city) {
+        // The two music rooms share an address, even at maximum zoom.
+        if (!grey && pin.venues.every(v => v.category === "music")) {
+          node.classList.add("music");
+          face.append(icon("music"));
+        } else if (labels && city) {
           node.classList.add("labelled");
           face.textContent = city.replace(/市$/, "");
         }
