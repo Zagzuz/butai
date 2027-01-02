@@ -233,6 +233,24 @@ async function checkVersion(width, theme) {
     await visible($(".group .tag.music"), /^音楽$/);
     await visible($(".lane.music .block"), /演奏会/);
     await visible($(".lane.yose .block .ticket-mark"), /^先着発売中$/);
+    const marked = $(".lane.yose .block:not(.past)");
+    assert.ok(await marked.evaluate(block => {
+      const title = block.querySelector("span");
+      const mark = block.querySelector(".ticket-mark");
+      const style = getComputedStyle(title);
+      const text = title.getBoundingClientRect();
+      const label = mark.getBoundingClientRect();
+      const box = block.getBoundingClientRect();
+      return style.webkitLineClamp === "2" &&
+        Math.abs(text.height - 2 * parseFloat(style.lineHeight)) < 1 &&
+        text.top >= block.querySelector("strong").getBoundingClientRect().bottom &&
+        text.bottom <= label.top && label.bottom <= box.bottom &&
+        label.left >= box.left && label.right <= box.right;
+    }), "Two title lines and the sale label must fit inside the timeline block");
+    // A marked show must not stretch other starts in its row.
+    const plain = await $(".lane.music .block").boundingBox();
+    assert.equal((await $(".lane.yose .block.past").first().boundingBox()).height, plain.height);
+    assert.ok((await marked.boundingBox()).height > plain.height);
     await $(".lane.yose .block:not(.past)").click();
     await detail();
 

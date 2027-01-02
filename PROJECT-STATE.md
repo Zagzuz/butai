@@ -24,6 +24,8 @@ deployed `schedule.json` with 2,251 events (757,828 bytes).
   matches at the five Yoshimoto halls. Sales labels describe sales rounds,
   not remaining seats. The catalog now has 74 venues, including 34 FANY
   entries. ロームシアター京都 moved out of the grey directory.
+- Task 45b restores two title lines in タイムライン. Only marked blocks
+  grow taller to fit the ticket label.
 - One daily search pass covers this month and next. Retry stale results
   only, clear labels on failure and remove FANY data on refusal. Public
   date filters can miss starts after ten results on a busy day.
