@@ -1,4 +1,5 @@
 import { ja } from "./src/ja";
+import { directory } from "./directory";
 import { copyFile, mkdir } from "node:fs/promises";
 
 const fixture = process.argv.includes("--fixture");
@@ -15,6 +16,7 @@ const result = await Bun.build({
   entrypoints: ["src/app.ts"],
   outdir,
   target: "browser",
+  define: { DIRECTORY: JSON.stringify(fixture ? [] : directory) },
   minify: true,
   throw: false,
 });
