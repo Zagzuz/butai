@@ -54,6 +54,12 @@ last night. The scheduled Daily Pages run also succeeded this morning.
 - The TMDB key covers non-commercial use. Before ads, sponsorship or
   paid access, obtain a commercial agreement or disable posters.
 
+- Task 36 adds a single Japanese label table and a Bun audit for missing,
+  blank and unused keys. TypeScript rejects duplicate keys. CI and the local
+  pre-push script run Playwright checks across all 72 versions with synthetic
+  data. The before and after screenshots matched pixel for pixel. See
+  [review tiers](RULES-AND-VALIDATION.md#versions) for manual checks.
+
 ## Next
 
 1. Resolve the empty 出典 lines for 第七藝術劇場 and 京都シネマ.

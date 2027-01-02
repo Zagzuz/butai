@@ -130,6 +130,7 @@ bun run typecheck
 bun test
 bun run build --fixture
 bun run smoke
+bun run parity
 ```
 
 From the repository root, run the design detector with
@@ -157,6 +158,10 @@ Keep lints enabled and preserve test coverage. No check needs a live venue.
 - Cover 一覧 (list), タイムライン (timeline), 地図 (map), 会場一覧 (venue
   directory), listing detail and 情報 (site information).
 - Check each view at each width in light and dark. The site is Japanese only.
+- For logic-only changes in shared code, require passing tests and spot-check
+  one phone and one desktop.
+- For layout, text or visual changes, review screenshots of every version
+  above in addition to running the tests.
 
 ## TMDB film poster licensing
 
