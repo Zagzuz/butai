@@ -170,7 +170,7 @@ impl Worker {
             .collect(|venue| {
                 previous
                     .as_ref()
-                    .is_some_and(|old| old.attempted_on(venue, today))
+                    .is_some_and(|old| old.reusable_on(venue, today))
             })
             .await;
         let snapshot = Snapshot::build(outcomes, previous, manual, chrono::Utc::now());
@@ -179,7 +179,7 @@ impl Worker {
         Ok(())
     }
 
-    async fn collect(&self, attempted_today: impl Fn(&Venue) -> bool) -> Vec<(&Venue, Outcome)> {
+    async fn collect(&self, reuse_today: impl Fn(&Venue) -> bool) -> Vec<(&Venue, Outcome)> {
         let shared = crate::yose::Calendar::default();
         let today = crate::export::tokyo_date(chrono::Utc::now());
         // Keep config order regardless of which host answers first.
@@ -188,7 +188,7 @@ impl Worker {
             let calendar = crate::yose::calendar(venue).is_some();
             let reuse = venue.allows_fetch()
                 && (yoshimoto::matches(venue) || calendar)
-                && attempted_today(venue);
+                && reuse_today(venue);
             async move {
                 let outcome = if reuse {
                     Outcome::Reuse

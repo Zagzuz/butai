@@ -42,12 +42,26 @@ pub enum Stop {
     RobotsUnavailable,
     Redirect,
     Http(StatusCode),
+    Timeout,
+    Connect,
     Transport,
     Deferred,
+    UnexpectedContentType,
     InvalidBody,
 }
 
 impl Stop {
+    // Preserve the cause without logging reqwest errors containing request URLs.
+    fn transport(error: reqwest::Error) -> Self {
+        if error.is_timeout() {
+            Self::Timeout
+        } else if error.is_connect() {
+            Self::Connect
+        } else {
+            Self::Transport
+        }
+    }
+
     pub fn is_refusal(self) -> bool {
         match self {
             Self::Forbidden => true,
@@ -266,7 +280,7 @@ impl Host {
         if !self.limiter.admit().await {
             return Err(Stop::Deferred);
         }
-        let response = request.send().await.map_err(|_| Stop::Transport)?;
+        let response = request.send().await.map_err(Stop::transport)?;
         tracing::debug!(host = hostname(response.url()), status = %response.status(), "HTTP response");
         Ok(response)
     }
@@ -306,22 +320,53 @@ impl Host {
     }
 
     async fn load_policy(&mut self, client: &Client, robots: &Url) -> Result<Policy, Stop> {
-        let response = self
-            .send(client.get(robots.clone()))
-            .await
-            .map_err(|_| Stop::RobotsUnavailable)?;
-        match response.status() {
-            StatusCode::NOT_FOUND | StatusCode::GONE => Ok(Policy::default()),
-            StatusCode::OK if expected_type(&response, &["text/plain"]) => {
-                let bytes = read_limited(response, ROBOTS_LIMIT)
-                    .await
-                    .map_err(|_| Stop::RobotsUnavailable)?;
-                Policy::parse(&bytes).ok_or(Stop::RobotsUnavailable)
+        // Both attempts hold the same host lock and go through the limiter.
+        // Cache only the final result, so concurrent workers share one retry.
+        for attempt in 1..=2 {
+            let (result, retry_after) = match self.send(client.get(robots.clone())).await {
+                Err(reason) => (Err(reason), false),
+                Ok(response) => {
+                    let retry_after = response.headers().contains_key(header::RETRY_AFTER);
+                    (read_policy(response).await, retry_after)
+                }
+            };
+            let reason = match result {
+                Ok(policy) => return Ok(policy),
+                Err(reason) => reason,
+            };
+            let transient = matches!(reason, Stop::Timeout | Stop::Connect | Stop::Transport)
+                || matches!(reason, Stop::Http(status) if matches!(status.as_u16(), 500 | 502..=504));
+            let retrying = attempt == 1 && transient && !retry_after;
+            tracing::warn!(
+                host = hostname(robots),
+                attempt,
+                ?reason,
+                retrying,
+                "robots.txt check failed"
+            );
+            if reason.is_refusal() {
+                return Err(Stop::Forbidden);
             }
-            status if Stop::Http(status).is_refusal() => Err(Stop::Forbidden),
-            // Never follow an unchecked redirect to obtain policy.
-            _ => Err(Stop::RobotsUnavailable),
+            if !retrying {
+                break;
+            }
         }
+        Err(Stop::RobotsUnavailable)
+    }
+}
+
+async fn read_policy(response: reqwest::Response) -> Result<Policy, Stop> {
+    match response.status() {
+        StatusCode::NOT_FOUND | StatusCode::GONE => Ok(Policy::default()),
+        StatusCode::OK => {
+            if !expected_type(&response, &["text/plain"]) {
+                return Err(Stop::UnexpectedContentType);
+            }
+            let bytes = read_limited(response, ROBOTS_LIMIT).await?;
+            Policy::parse(&bytes).ok_or(Stop::InvalidBody)
+        }
+        // Never follow an unchecked redirect to obtain policy.
+        status => Err(Stop::Http(status)),
     }
 }
 
@@ -359,7 +404,7 @@ async fn read_limited(mut response: reqwest::Response, limit: usize) -> Result<V
         return Err(Stop::InvalidBody);
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| Stop::Transport)? {
+    while let Some(chunk) = response.chunk().await.map_err(Stop::transport)? {
         if chunk.len() > limit - body.len() {
             return Err(Stop::InvalidBody);
         }
@@ -607,12 +652,12 @@ mod tests {
     async fn unavailable_robots_cached_without_fallback_or_unchecked_redirects() {
         for reply in [
             response(429, ""),
-            response(503, ""),
+            response(501, ""),
+            "HTTP/1.1 503 Busy\r\nRetry-After: 120\r\nContent-Length: 0\r\n\r\n".into(),
             redirect("/other"),
             response(200, "<html>not robots</html>"),
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n".into(),
             format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", ROBOTS_LIMIT + 1),
-            "HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\nshort".into(),
         ] {
             let (site, requests) = server(vec![reply]).await;
             let fetcher = Fetcher::new([&site].into_iter()).unwrap();
@@ -627,9 +672,67 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn transient_robots_errors_retry_once_and_share_the_final_result() {
+        let cases = [
+            (response(500, ""), response(403, ""), Stop::Forbidden),
+            (
+                response(502, ""),
+                response(200, "User-agent: *\nDisallow: /shows"),
+                Stop::Forbidden,
+            ),
+            (response(503, ""), response(503, ""), Stop::RobotsUnavailable),
+            (response(504, ""), redirect("/other"), Stop::RobotsUnavailable),
+            (String::new(), String::new(), Stop::RobotsUnavailable),
+            (
+                "HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\nshort".into(),
+                response(503, ""),
+                Stop::RobotsUnavailable,
+            ),
+        ];
+        futures::future::join_all(
+            cases
+                .into_iter()
+                .map(|(first, second, expected)| async move {
+                    let (site, requests) = server(vec![first, second]).await;
+                    let fetcher = Fetcher::new([&site].into_iter()).unwrap();
+                    let start = Instant::now();
+                    let (a, b) = tokio::join!(
+                        fetcher.schedule(&site, site.schedule_url.clone()),
+                        fetcher.schedule(&site, site.schedule_url.clone())
+                    );
+                    assert_eq!(a.err(), Some(expected));
+                    assert_eq!(b.err(), Some(expected));
+                    assert!(start.elapsed() >= Duration::from_secs(3));
+                    check_requests(requests, &["/robots.txt", "/robots.txt"]);
+                }),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn recovered_robots_policy_applies_delay_before_only_one_schedule_fetch() {
+        let (site, requests) = server(vec![
+            response(503, ""),
+            response(200, "User-agent: *\nCrawl-delay: 3.5"),
+            response(200, "schedule"),
+        ])
+        .await;
+        let fetcher = Fetcher::new([&site].into_iter()).unwrap();
+        let start = Instant::now();
+        let page = fetcher
+            .schedule(&site, site.schedule_url.clone())
+            .await
+            .unwrap();
+        assert_eq!(page.html, "schedule");
+        assert!(start.elapsed() >= Duration::from_millis(6500));
+        check_requests(requests, &["/robots.txt", "/robots.txt", "/shows"]);
+    }
+
+    #[tokio::test]
     async fn expired_rules_refresh_before_the_next_schedule() {
         let (site, requests) = server(vec![
             response(200, "User-agent: *\nDisallow: /shows"),
+            response(503, ""),
             response(503, ""),
         ])
         .await;
@@ -649,7 +752,7 @@ mod tests {
             fetcher.schedule(&site, site.schedule_url.clone()).await,
             Err(Stop::RobotsUnavailable)
         ));
-        check_requests(requests, &["/robots.txt", "/robots.txt"]);
+        check_requests(requests, &["/robots.txt", "/robots.txt", "/robots.txt"]);
     }
 
     #[tokio::test]

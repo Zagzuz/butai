@@ -143,13 +143,19 @@ impl Snapshot {
         Ok(())
     }
 
-    pub(crate) fn attempted_on(&self, venue: &Venue, day: NaiveDate) -> bool {
+    pub(crate) fn reusable_on(&self, venue: &Venue, day: NaiveDate) -> bool {
         tokyo_date(self.generated_at) == day
             && self.venues.iter().any(|old| {
                 old.venue.id == venue.id
                     && old.venue.allows_fetch()
                     && old.venue.schedule_url == venue.schedule_url
-                    && matches!(old.status, Status::Fresh | Status::Stale | Status::Blocked)
+                    && match old.status {
+                        Status::Fresh | Status::Blocked => true,
+                        // A failed hall is eligible on a later export, even if it
+                        // retained older shows. Keep the shared calendars' daily cap.
+                        Status::Stale => !crate::yoshimoto::matches(venue),
+                        Status::Disabled | Status::Manual => false,
+                    }
             })
     }
 

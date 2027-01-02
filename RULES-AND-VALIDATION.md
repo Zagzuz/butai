@@ -74,10 +74,13 @@ does not establish permission. butai sticks to facts.
   require `main`. Other refs skip collection and deployment. Keep live
   collection out of push and pull request CI.
 - Run the engine export once with loopback Scout. The five Yoshimoto halls
-  use one checked public schedule per Tokyo day and at most one in-page
-  switch to the next month. Read only rendered dates, start times, titles
-  and performers. Only the page's JavaScript in Chromium may initiate feed
-  traffic. Never request the feed host directly (including robots.txt),
+  use one checked public schedule per attempt and at most one in-page
+  switch to the next month. Reuse fresh and blocked results for the Tokyo
+  day. Only stale halls can retry on a later export that day. Allow one
+  rate-limited robots retry for transient errors. Stop on a refusal.
+  Read only rendered dates, start times, titles and performers. Only the
+  page's JavaScript in Chromium may initiate feed traffic. Never request
+  the feed host directly (including robots.txt),
   inspect its headers or tokens, or reuse its requests. Check hall robots
   and rate-limit all hosts. Keep 元町映画館 out of the catalog.
 - Restore the published schedule first. Only HTTP 404 allows a first

@@ -13,10 +13,13 @@ does not yet extract events.
 ## Controlled public schedules
 
 Daily Pages starts Scout on loopback for five Yoshimoto schedules. Each
-Tokyo day the engine checks each hall's robots.txt and fetches its public
-schedule once. Reuse the same snapshot to avoid repeating that day's
-attempt. Scout reads the active month and clicks the next month once if
-offered. It checks the visible year/month tab and waits for the old day
+export checks robots.txt before fetching a hall's public schedule. A
+transient robots failure can trigger one rate-limited retry. With the same
+snapshot, later exports that Tokyo day retry only stale Yoshimoto halls.
+Fresh schedules and refusals are reused until the next day.
+
+Scout reads the active month and clicks the next month once if offered.
+It checks the visible year/month tab and waits for the old day
 blocks to disappear before reading dates, starts, titles and cast. A
 missing start stays unknown. An explicit empty month or closure notice
 is distinct from a failed render, which retains eligible stale listings.

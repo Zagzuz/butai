@@ -1,14 +1,18 @@
 # butai project state
 
-Current as of 2027-01-02. Task 40 is local on `dev`. Both branches
-started the task at `68bc054`. `main` remains there.
+Current as of 2027-01-02. Task 40b is local on `dev`. `main` is at
+`5dc982c`. Its January 2 Pages export left NGK stale with no history.
+The hosted log did not identify the cause of the robots failure.
 
 ## Dev
 
-- Daily Pages now builds and starts loopback Scout for five Yoshimoto
-  halls. Each public schedule renders once per Tokyo day with one optional
-  next-month click. Chromium runs the page's JavaScript. Never contact
-  the feed directly or inspect its headers, tokens or response bodies.
+- The engine retries transient robots failures once under the shared host
+  limit and logs a safe reason. Later exports on the same Tokyo day retry
+  stale Yoshimoto halls and reuse fresh or blocked ones. The published
+  January 2 snapshot selects only NGK for retry.
+- Daily Pages uses loopback Scout for five public Yoshimoto schedules with
+  one optional next-month click. Only the page's JavaScript may initiate
+  feed requests. Never inspect feed headers, tokens or response bodies.
 - All five hosts allowed the schedules on January 2. The local export
   added 703 shows through February 28. よしもとお笑い森ノ宮劇場 lists
   January 2–3 only. Real-data checks passed at all six widths in both

@@ -205,8 +205,8 @@ fn kadoza_validates_month_links_and_keeps_them_across_year_end() {
         midnight() - TimeDelta::seconds(1),
     );
     assert_eq!(fresh.events[0].source_url.query(), Some("yearId=2031&monthId=12"));
-    assert!(fresh.attempted_on(&site, "2031-12-31".parse().unwrap()));
-    assert!(!fresh.attempted_on(&site, "2032-01-01".parse().unwrap()));
+    assert!(fresh.reusable_on(&site, "2031-12-31".parse().unwrap()));
+    assert!(!fresh.reusable_on(&site, "2032-01-01".parse().unwrap()));
     let mut next = Snapshot::build(
         vec![(&site, Outcome::Failed)],
         Some(fresh),
@@ -298,8 +298,61 @@ fn confirmed_empty_replaces_events_and_removal_drops_the_pin() {
 }
 
 #[test]
-fn repeat_browser_exports_reuse_todays_attempt_without_refreshing_facts() {
-    let site = venue("https://a.invalid/");
+fn same_day_yoshimoto_exports_retry_only_stale_halls() {
+    let config: crate::config::Config =
+        toml::from_str(include_str!("../../../butai.toml")).unwrap();
+    let halls: Vec<_> = config
+        .sites
+        .values()
+        .filter(|v| crate::yoshimoto::matches(v))
+        .collect();
+    assert_eq!(halls.len(), 5);
+    let now = midnight();
+    let day = tokyo_date(now);
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("schedule.json");
+
+    for &hall in &halls {
+        for history in [None, Some(previous(hall))] {
+            let retained = history.is_some();
+            let outcomes = halls
+                .iter()
+                .map(|&site| {
+                    if site.id == hall.id {
+                        (site, Outcome::Failed)
+                    } else {
+                        (site, shows(site, "今日"))
+                    }
+                })
+                .collect();
+            let snapshot = Snapshot::build(outcomes, history, ManualEvents::default(), now);
+            snapshot.write(&path).unwrap();
+            Snapshot::check(&path).unwrap();
+            let restored = Snapshot::read(&path).unwrap().unwrap();
+            assert_eq!(restored.events.iter().any(|e| e.venue_id == hall.id), retained);
+            for &site in &halls {
+                assert_eq!(restored.reusable_on(site, day), site.id != hall.id);
+            }
+            let recovered = Snapshot::build(
+                vec![(hall, shows(hall, "再取得"))],
+                Some(restored),
+                ManualEvents::default(),
+                now + TimeDelta::hours(1),
+            );
+            assert!(recovered.reusable_on(hall, day));
+            assert!(!recovered.reusable_on(hall, day.succ_opt().unwrap()));
+        }
+        let blocked =
+            Snapshot::build(vec![(hall, Outcome::Blocked)], None, ManualEvents::default(), now);
+        assert!(blocked.reusable_on(hall, day));
+        assert!(!blocked.reusable_on(hall, day.succ_opt().unwrap()));
+    }
+}
+
+#[test]
+fn repeat_calendar_exports_reuse_todays_attempt_without_refreshing_facts() {
+    let mut site = venue("https://a.invalid/");
+    site.id = "kadoza".into();
     let now = midnight();
     let day = tokyo_date(now);
     let mut old = Snapshot::build(
@@ -308,7 +361,7 @@ fn repeat_browser_exports_reuse_todays_attempt_without_refreshing_facts() {
         ManualEvents::default(),
         now,
     );
-    assert!(old.attempted_on(&site, day));
+    assert!(old.reusable_on(&site, day));
     let count = old.events.len();
     old = Snapshot::build(
         vec![(&site, Outcome::Reuse)],
@@ -320,19 +373,19 @@ fn repeat_browser_exports_reuse_todays_attempt_without_refreshing_facts() {
     assert_eq!(old.venues[0].last_success_at, Some(now));
     assert_eq!(old.events.len(), count);
     old.generated_at = now - TimeDelta::seconds(1);
-    assert!(!old.attempted_on(&site, day));
+    assert!(!old.reusable_on(&site, day));
     for (outcome, status) in [
         (Outcome::Failed, Status::Stale),
         (Outcome::Blocked, Status::Blocked),
     ] {
         let old = Snapshot::build(vec![(&site, outcome)], None, ManualEvents::default(), now);
-        assert!(old.attempted_on(&site, day));
+        assert!(old.reusable_on(&site, day));
         let latest =
             Snapshot::build(vec![(&site, Outcome::Reuse)], Some(old), ManualEvents::default(), now);
         assert_eq!(latest.venues[0].status, status);
     }
     let old = Snapshot::build(vec![(&site, Outcome::Disabled)], None, ManualEvents::default(), now);
-    assert!(!old.attempted_on(&site, day));
+    assert!(!old.reusable_on(&site, day));
 }
 
 #[test]
