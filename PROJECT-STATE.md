@@ -10,12 +10,23 @@ deployed `schedule.json` with 2,251 events (757,828 bytes).
   BIGCAT, 心斎橋JANUS, 京都磔磔, 京都MUSE and 神戸チキンジョージ.
   See the [music review](docs/music.md), [Selebro review](docs/selebro.md)
   and [stage review](docs/stage.md).
-- Task 43 kept the top filter bar on desktop 一覧. A sticky pane beside
-  the list shows the selected performance, replacing the もうすぐ始まる
-  and 今日の会場 overview.
+- Desktop 一覧 option 1 is live at `7172d04`. Filters sit above the tickets
+  on the left and a sticky, content-height detail pane on the right.
+  A title click selects a show. 詳細を見る opens the popup.
 - The catalog has 40 venues, 34 enabled for collection. With 笑亭 manual
   listings, 35 are supported. Five catalog venues and 38 directory entries
   remain grey.
+
+## Local dev
+
+- Task 45 adds public FANY results for six prefectures. The January 2 audit
+  added 235 shows across 38 venues and marked 928 events, including 688
+  matches at the five Yoshimoto halls. Sales labels describe sales rounds,
+  not remaining seats. The catalog now has 74 venues, including 34 FANY
+  entries. ロームシアター京都 moved out of the grey directory.
+- One daily search pass covers this month and next. Retry stale results
+  only, clear labels on failure and remove FANY data on refusal. Public
+  date filters can miss starts after ten results on a busy day.
 
 ## Operations
 
