@@ -1,22 +1,21 @@
 # butai project state
 
-January 2, 2027 JST. Task 42 is live at `a4d3c2a` on `main`. It added
-five 演劇 schedules after task 41 introduced 音楽. See the
-[stage review](docs/stage.md) and [Selebro review](docs/selebro.md).
+January 2, 2027 JST. Pages is live from `main` at `7172d04`.
+CI passed on both `dev` and `main`. [Pages run 53282635224](https://github.com/Zagzuz/butai/actions/runs/53282635224)
+deployed `schedule.json` with 2,251 events (757,828 bytes).
 
-## Local work
+## Live features
 
-- Task 44 on `dev` adds Zepp Namba, Zepp Osaka Bayside, BIGCAT,
-  心斎橋JANUS, 京都磔磔, 京都MUSE and 神戸チキンジョージ under 音楽.
-  The January 2 local export found 241 new listings for January and
-  February, five without a published START. See the
-  [music review](docs/music.md) and `target/grokbot/task44-shots/`.
-  These changes await promotion.
-- The local catalog has 40 venues, 34 enabled for collection. With
-  笑亭 manual listings, 35 are supported. Five catalog venues and 38
-  directory entries remain grey.
-- Task 43's desktop 一覧 layout is in progress in the separate
-  `butai-wt-listoption3` worktree on `list-option3`. It has not landed on dev.
+- Task 44 added 241 音楽 listings across Zepp Namba, Zepp Osaka Bayside,
+  BIGCAT, 心斎橋JANUS, 京都磔磔, 京都MUSE and 神戸チキンジョージ.
+  See the [music review](docs/music.md), [Selebro review](docs/selebro.md)
+  and [stage review](docs/stage.md).
+- Task 43 kept the top filter bar on desktop 一覧. A sticky pane beside
+  the list shows the selected performance, replacing the もうすぐ始まる
+  and 今日の会場 overview.
+- The catalog has 40 venues, 34 enabled for collection. With 笑亭 manual
+  listings, 35 are supported. Five catalog venues and 38 directory entries
+  remain grey.
 
 ## Operations
 
