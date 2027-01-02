@@ -5,7 +5,7 @@ import {
 } from "./schedule";
 import { eventTile } from "./tiles";
 import {
-  button, element, icon, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag,
+  button, element, icon, incomplete, lastSuccess, linkOnly, notice, official, openDialog, source, stale, tag, ticketMark,
 } from "./ui";
 
 const explanation = ja.explanation;
@@ -72,7 +72,7 @@ function coverage() {
   return element("p", notice, "notice");
 }
 
-export function place(v: Venue, select?: () => void) {
+export function place(v: Venue, select?: () => void, next?: Show) {
   const row = element("div", "", "place " + v.category);
   if (unsupported(v)) {
     row.classList.add("unsupported");
@@ -110,6 +110,12 @@ export function place(v: Venue, select?: () => void) {
     row.append(name);
   }
   row.append(element("p", v.address));
+  const mark = next && ticketMark(next);
+  if (next && mark) {
+    const preview = element("p", dateLabel(next.date) + " " + timeLabel(next) + " ");
+    preview.append(mark, "　", next.title);
+    row.append(preview);
+  }
   const links = element("div", "", "links");
   const only = linkOnly(v);
   if (v.coverage !== "full" || only) links.append(select ? incomplete(only) : coverage());
@@ -194,7 +200,13 @@ function programmeNotes(show: Show, venue: Venue) {
   return notes;
 }
 
+function eventVenue(show: Show, venue: Venue): Venue {
+  return show.fanyStale === undefined ? venue :
+    { ...venue, status: "stale", last_success_at: show.fanyStale };
+}
+
 function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => void, expanded = false) {
+  venue = eventVenue(show, venue);
   const links = element("div", "", "links");
   if (select || expanded) links.append(tag(venue.category));
   if (select) links.append((expanded ? button : venueButton)(venue.name_ja, select, "venue-link"));
@@ -202,8 +214,11 @@ function eventInfo(body: HTMLElement, show: Show, venue: Venue, select?: () => v
   if (show.origin === "manual" && (select || expanded || venue.status !== "manual"))
     links.append(element("span", ja.manual));
   const credit = showSource(show, venue, expanded);
+  const mark = ticketMark(show, expanded);
+  if (mark && !expanded) links.append(mark);
   links.append(credit);
   body.append(links);
+  if (mark && expanded) body.append(mark);
   const notes = programmeNotes(show, venue);
   if (notes.hasChildNodes()) {
     const details = element("details");
@@ -224,7 +239,8 @@ export function showDetail(show: Show, v: Venue, select?: () => void) {
     select();
   }), true);
   if (v.coverage !== "full") body.append(coverage());
-  if (v.status === "stale") body.append(element("p", lastSuccess(v)));
+  const current = eventVenue(show, v);
+  if (current.status === "stale") body.append(element("p", lastSuccess(current)));
   const schedule = official(v);
   if (schedule.getAttribute("href") !== credit.getAttribute("href")) body.append(schedule);
   openDialog(show.title, eventTile(v, show, 160), body);
@@ -232,9 +248,12 @@ export function showDetail(show: Show, v: Venue, select?: () => void) {
 
 function ticketDetails(show: Show, venue: Venue, select: () => void) {
   const body = element("div");
+  venue = eventVenue(show, venue);
   const tile = eventTile(venue, show, 160);
   const date = element("p", dateLabel(show.date), "show-date");
   date.append(when(show));
+  const mark = ticketMark(show, true, true);
+  if (mark) date.append(mark);
   const where = element("div", "", "links");
   where.append(tag(venue.category), venueButton(venue.name_ja, select, "venue-link"));
   if (venue.coverage !== "full") where.append(incomplete());

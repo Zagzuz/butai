@@ -3,7 +3,7 @@ import { axis, blockMinutes, layout } from "./layout";
 import { dayChip, dayStep } from "./dates";
 import { showDetail, venueButton } from "./programme";
 import { categories, minutes, shiftDate, timeLabel, type Category, type Show, type Venue } from "./schedule";
-import { button, element, incomplete, linkOnly, official, stale, tag } from "./ui";
+import { button, element, incomplete, linkOnly, official, stale, tag, ticketMark } from "./ui";
 
 export type Landing = "start" | "end";
 type SelectDay = (day: string, landing?: Landing) => void;
@@ -208,12 +208,17 @@ function dayGrid(venues: Venue[], events: Show[], current: string | undefined,
         for (const block of blocks) {
           const node = showButton(block.show);
           node.className = "block";
-          if (v.status === "stale") node.classList.add("old");
+          if (v.status === "stale" || block.show.fanyStale !== undefined) node.classList.add("old");
           node.dataset.start = String(block.start);
           node.style.left = position(block.start);
           node.style.width = `calc(var(--hour) * ${blockMinutes / 60})`;
           node.style.top = `calc(${block.lane} * var(--lane))`;
           node.append(element("strong", block.show.time!), element("span", block.show.title));
+          const mark = ticketMark(block.show);
+          if (mark) {
+            node.append(mark);
+            node.ariaLabel += " " + mark.title;
+          }
           layers.append(node);
         }
         track.append(layers);

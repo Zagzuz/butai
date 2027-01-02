@@ -27,6 +27,7 @@ macro_rules! css {
 }
 
 mod cinema;
+pub mod fany;
 mod hanjotei;
 mod juso;
 pub mod music;

@@ -96,6 +96,8 @@ async function checkVersion(width, theme) {
       return box.bottom <= innerHeight && box.bottom === el.lastElementChild.getBoundingClientRect().bottom;
     }));
     const pane = $("#ticket-pane");
+    await link(pane.locator(".ticket-mark"), "https://ticket.fany.lol/reception/12/34", /先着発売中/);
+    assert.equal(await pane.locator(".ticket-mark").getAttribute("title"), "FANYチケット 先着発売中");
     await visible(pane.locator(".show-date"), /1月2日.*18:00/s);
     await visible(pane.locator("svg.venue-tile"));
     await visible(pane.locator(".tag"), /^寄席$/);
@@ -125,6 +127,8 @@ async function checkVersion(width, theme) {
   }
   async function listings() {
     await noUnsupported();
+    await visible($("article.yose .ticket-mark"), /^先着発売中$/);
+    assert.equal(await $("article.music .ticket-mark").count(), 0);
     await visible($("article.yose .warning").first(), /更新されていません/);
     await correction("footer");
     await visible($("article.music .tag"), /^音楽$/);
@@ -145,12 +149,14 @@ async function checkVersion(width, theme) {
   async function directory() {
     if (view === "会場一覧") await visible($(".place.music .tag"), /^音楽$/);
     const venue = $(".place.yose").filter({ hasText: "第一ホール" });
+    await visible(venue.locator(".ticket-mark"), /^先着発売中$/);
     await venueMarks(venue);
     await link(venue.locator("a.external").filter({ hasText: "出典" }), "https://example.org/list", /出典/);
     await correction("footer");
   }
   async function detail() {
     view = "listing detail";
+    await link($("dialog .ticket-mark"), "https://ticket.fany.lol/reception/12/34", /FANYチケット 先着発売中/);
     await visible($("dialog .warning"), /更新されていません/);
     await visible($("dialog p.notice"), /情報が不完全/);
     await link($("dialog .links a"), "https://example.org/list", /出典を見る/);
@@ -159,6 +165,8 @@ async function checkVersion(width, theme) {
   }
   try {
     // Exercise the poster and both warnings in the same synthetic schedule.
+    const ticket = { label: "先着発売中", url: "https://ticket.fany.lol/reception/12/34" };
+    data.events.find(e => e.venue_id === "first" && e.time === "18:00").ticket = ticket;
     const film = data.events.find(event => event.venue_id === "cinema");
     const grey = data.venues.find(v => v.id === "blocked");
     Object.assign(grey, { lat: 34.45, lon: 135.3, official_url: "https://example.org/official" });
@@ -224,12 +232,14 @@ async function checkVersion(width, theme) {
     await filters();
     await visible($(".group .tag.music"), /^音楽$/);
     await visible($(".lane.music .block"), /演奏会/);
+    await visible($(".lane.yose .block .ticket-mark"), /^先着発売中$/);
     await $(".lane.yose .block:not(.past)").click();
     await detail();
 
     view = "地図";
     await button(view).click();
     await visible($(".pin[title*=第一ホール]"));
+    await visible($(".pin[title*=第一ホール] .ticket-pin"), /券/);
     await visible($(".maplibregl-canvas"));
     await visible($(".pin.music[aria-label*=音楽] .icon path"));
     assert.equal(await $("#legend .tag.music").textContent(), "音楽");

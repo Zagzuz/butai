@@ -564,3 +564,481 @@ official_url = "https://www.nara100.com/"
 schedule_url = "https://www.nara100.com/calendar/l_event1.html"
 coverage = "partial"
 fetch_enabled = true
+
+# Partial comedy coverage from one shared public FANY search.
+
+[[sites]]
+id = "fany-ustone"
+name_ja = "U★STONE"
+name_en = "U Stone"
+category = "comedy"
+city = "大津市"
+address = "大津市粟津町11-12"
+lat = 34.97748
+lon = 135.90069
+official_url = "https://www.ustone.space/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=U%E2%98%85STONE&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-moriyama"
+name_ja = "守山市民ホール 大ホール"
+name_en = "Moriyama Civic Hall"
+category = "comedy"
+city = "守山市"
+address = "守山市三宅町125"
+lat = 35.06361
+lon = 135.97917
+official_url = "https://moriyamabuntai.com/wp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%AE%88%E5%B1%B1%E5%B8%82%E6%B0%91%E3%83%9B%E3%83%BC%E3%83%AB+%E5%A4%A7%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-rohm"
+name_ja = "ロームシアター京都"
+name_en = "ROHM Theatre Kyoto"
+category = "comedy"
+city = "京都市"
+address = "京都市左京区岡崎最勝寺町13"
+lat = 35.0136
+lon = 135.7817
+official_url = "https://rohmtheatrekyoto.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E3%83%AD%E3%83%BC%E3%83%A0%E3%82%B7%E3%82%A2%E3%82%BF%E3%83%BC%E4%BA%AC%E9%83%BD&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-kokusai"
+name_ja = "神戸国際会館 こくさいホール"
+name_en = "Kobe International House"
+category = "comedy"
+city = "神戸市"
+address = "神戸市中央区御幸通8-1-6"
+lat = 34.69226
+lon = 135.19584
+official_url = "https://www.kih.co.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E7%A5%9E%E6%88%B8%E5%9B%BD%E9%9A%9B%E4%BC%9A%E9%A4%A8+%E3%81%93%E3%81%8F%E3%81%95%E3%81%84%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-ebisu"
+name_ja = "西宮えびす亭"
+name_en = "Nishinomiya Ebisu-tei"
+category = "comedy"
+city = "西宮市"
+address = "西宮市和上町8-14"
+lat = 34.73687
+lon = 135.33779
+official_url = "https://mr-studio.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E8%A5%BF%E5%AE%AE%E3%81%88%E3%81%B3%E3%81%99%E4%BA%AD&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-amity"
+name_ja = "西宮市民会館 アミティ・ベイコムホール"
+name_en = "Nishinomiya Civic Hall"
+category = "comedy"
+city = "西宮市"
+address = "西宮市六湛寺町10-11"
+lat = 34.73777
+lon = 135.34153
+official_url = "https://nishi-bunka.or.jp/amity/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E8%A5%BF%E5%AE%AE%E5%B8%82%E6%B0%91%E4%BC%9A%E9%A4%A8+%E3%82%A2%E3%83%9F%E3%83%86%E3%82%A3%E3%83%BB%E3%83%99%E3%82%A4%E3%82%B3%E3%83%A0%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-akashi"
+name_ja = "アワーズホール・明石市民会館 大ホール"
+name_en = "Akashi Civic Hall"
+category = "comedy"
+city = "明石市"
+address = "明石市中崎1-3-1"
+lat = 34.64537
+lon = 135.0012
+official_url = "https://akashi.hall-info.jp/akashi/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E3%82%A2%E3%83%AF%E3%83%BC%E3%82%BA%E3%83%9B%E3%83%BC%E3%83%AB%E3%83%BB%E6%98%8E%E7%9F%B3%E5%B8%82%E6%B0%91%E4%BC%9A%E9%A4%A8+%E5%A4%A7%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-akatombo"
+name_ja = "赤とんぼ文化ホール 大ホール"
+name_en = "Akatombo Cultural Hall"
+category = "comedy"
+city = "たつの市"
+address = "たつの市龍野町富永1005-1"
+lat = 34.8534
+lon = 134.5419
+official_url = "https://www.tatsuno-cityhall.jp/abh/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E8%B5%A4%E3%81%A8%E3%82%93%E3%81%BC&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-takemaru"
+name_ja = "たけまるホール 小ホール"
+name_en = "Takemaru Hall"
+category = "comedy"
+city = "生駒市"
+address = "生駒市北新町9-28"
+lat = 34.69519
+lon = 135.69591
+official_url = "https://ikomashisg-takemaru.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E3%81%9F%E3%81%91%E3%81%BE%E3%82%8B%E3%83%9B%E3%83%BC%E3%83%AB+%E5%B0%8F%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-sazanka"
+name_ja = "大和高田さざんかホール 大ホール"
+name_en = "Sazanka Hall"
+category = "comedy"
+city = "大和高田市"
+address = "大和高田市本郷町6-36"
+lat = 34.51379
+lon = 135.74413
+official_url = "https://www.city.yamatotakada.nara.jp/sazankahall/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%A4%A7%E5%92%8C%E9%AB%98%E7%94%B0%E3%81%95%E3%81%96%E3%82%93%E3%81%8B%E3%83%9B%E3%83%BC%E3%83%AB+%E5%A4%A7%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-nara-park"
+name_ja = "奈良公園バスターミナル レクチャーホール"
+name_en = "Nara Park Bus Terminal Lecture Hall"
+category = "comedy"
+city = "奈良市"
+address = "奈良市登大路町76"
+lat = 34.6853
+lon = 135.8337
+official_url = "https://npbt.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%A5%88%E8%89%AF%E5%85%AC%E5%9C%92%E3%83%90%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%9F%E3%83%8A%E3%83%AB+%E3%83%AC%E3%82%AF%E3%83%81%E3%83%A3%E3%83%BC%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-wakayama"
+name_ja = "和歌山城ホール 小ホール"
+name_en = "Wakayama Castle Hall"
+category = "comedy"
+city = "和歌山市"
+address = "和歌山市七番丁25"
+lat = 34.23012
+lon = 135.1722
+official_url = "https://www.wakayama-johall.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%92%8C%E6%AD%8C%E5%B1%B1%E5%9F%8E%E3%83%9B%E3%83%BC%E3%83%AB+%E5%B0%8F%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-ww"
+name_ja = "COOL JAPAN PARK OSAKA WWホール"
+name_en = "Cool Japan Park Osaka WW Hall"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区大阪城3-6"
+lat = 34.68536
+lon = 135.53353
+official_url = "https://cjpo.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=COOL+JAPAN+PARK+OSAKA+WW%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-yes"
+name_ja = "YES THEATER"
+name_en = "Yes Theater"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区難波千日前11-6"
+lat = 34.66491
+lon = 135.50361
+official_url = "https://yes-theater.com/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=YES+THEATER&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-pollux"
+name_ja = "日本橋Pollux Theater"
+name_en = "Nippombashi Pollux Theater"
+category = "comedy"
+city = "大阪市"
+address = "大阪市浪速区日本橋4-14-3"
+lat = 34.65981
+lon = 135.50507
+official_url = "https://pollux-theater.com/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E6%97%A5%E6%9C%AC%E6%A9%8BPollux+Theater&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-ups"
+name_ja = "日本橋Ups"
+name_en = "Nippombashi Ups"
+category = "comedy"
+city = "大阪市"
+address = "大阪市浪速区日本橋西1-4-16"
+lat = 34.6606
+lon = 135.50348
+official_url = "https://www.ups-n.com/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E6%97%A5%E6%9C%AC%E6%A9%8BUps&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-zaza"
+name_ja = "新世界ZAZA POCKETS"
+name_en = "Shinsekai Zaza Pockets"
+category = "comedy"
+city = "大阪市"
+address = "大阪市浪速区恵美須東2-1-26"
+lat = 34.65163
+lon = 135.50707
+official_url = "https://www.vitalartbox.com/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E6%96%B0%E4%B8%96%E7%95%8CZAZA+POCKETS&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-nishinari"
+name_ja = "大阪市立西成区民センター ホール"
+name_en = "Nishinari Community Center"
+category = "comedy"
+city = "大阪市"
+address = "大阪市西成区岸里1-1-50"
+lat = 34.63481
+lon = 135.49432
+official_url = "https://www.osakacommunity.jp/nishinari-center/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%A4%A7%E9%98%AA%E5%B8%82%E7%AB%8B%E8%A5%BF%E6%88%90%E5%8C%BA%E6%B0%91%E3%82%BB%E3%83%B3%E3%82%BF%E3%83%BC+%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-parco"
+name_ja = "心斎橋PARCO SPACE14"
+name_en = "Shinsaibashi Parco Space 14"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区心斎橋筋1-8-3"
+lat = 34.67392
+lon = 135.50097
+official_url = "https://shinsaibashi.parco.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%BF%83%E6%96%8E%E6%A9%8B&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-namikiri"
+name_ja = "南海浪切ホール 大ホール"
+name_en = "Namikiri Hall"
+category = "comedy"
+city = "岸和田市"
+address = "岸和田市港緑町1-1"
+lat = 34.46617
+lon = 135.36975
+official_url = "https://namikiri.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%8D%97%E6%B5%B7%E6%B5%AA%E5%88%87%E3%83%9B%E3%83%BC%E3%83%AB+%E5%A4%A7%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-chuo"
+name_ja = "大阪市中央会館"
+name_en = "Osaka Chuo Kaikan"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区島之内2-12-31"
+lat = 34.67118
+lon = 135.50739
+official_url = "https://www.osakacommunity.jp/chuo-kaikan/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%A4%A7%E9%98%AA%E5%B8%82%E4%B8%AD%E5%A4%AE%E4%BC%9A%E9%A4%A8&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-ytv"
+name_ja = "ytv10ホール"
+name_en = "YTV 10 Hall"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区城見1-3-50"
+lat = 34.69094
+lon = 135.53175
+official_url = "https://www.ytv.co.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=ytv10%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-purple"
+name_ja = "藤井寺パープルホール 大ホール"
+name_en = "Fujiidera Purple Hall"
+category = "comedy"
+city = "藤井寺市"
+address = "藤井寺市北岡1-2-3"
+lat = 34.57159
+lon = 135.59458
+official_url = "https://www.city-fujiidera-kosha.or.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E8%97%A4%E4%BA%95%E5%AF%BA%E5%B8%82%E7%AB%8B%E5%B8%82%E6%B0%91%E7%B7%8F%E5%90%88%E4%BC%9A%E9%A4%A8&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-lpag"
+name_ja = "LAUGH ＆ PEACE ART GALLERY"
+name_en = "Laugh and Peace Art Gallery"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区難波千日前3-15"
+lat = 34.66518
+lon = 135.50422
+official_url = "https://www.lpag.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=LAUGH+%EF%BC%86+PEACE+ART+GALLERY&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-abc"
+name_ja = "ABCホール"
+name_en = "ABC Hall"
+category = "comedy"
+city = "大阪市"
+address = "大阪市福島区福島1-1-30"
+lat = 34.69417
+lon = 135.48946
+official_url = "https://www.asahi.co.jp/abchall/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=ABC%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-independent"
+name_ja = "インディペンデントシアター2nd"
+name_en = "Independent Theatre 2nd"
+category = "comedy"
+city = "大阪市"
+address = "大阪市浪速区日本橋4-9-5"
+lat = 34.6594
+lon = 135.5067
+official_url = "https://www.itheatre.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E3%82%A4%E3%83%B3%E3%83%87%E3%82%A3%E3%83%9A%E3%83%B3%E3%83%87%E3%83%B3%E3%83%88%E3%82%B7%E3%82%A2%E3%82%BF%E3%83%BC2nd&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-cube"
+name_ja = "グランキューブ大阪 メインホール"
+name_en = "Grand Cube Osaka"
+category = "comedy"
+city = "大阪市"
+address = "大阪市北区中之島5-3-51"
+lat = 34.68942
+lon = 135.48624
+official_url = "https://www.gco.co.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%A4%A7%E9%98%AA%E5%BA%9C%E7%AB%8B%E5%9B%BD%E9%9A%9B%E4%BC%9A%E8%AD%B0%E5%A0%B4&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-lovely"
+name_ja = "ラブリーホール 大ホール"
+name_en = "Lovely Hall"
+category = "comedy"
+city = "河内長野市"
+address = "河内長野市西代町12-46"
+lat = 34.45294
+lon = 135.56656
+official_url = "https://lovelyhall.com/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E3%83%A9%E3%83%96%E3%83%AA%E3%83%BC%E3%83%9B%E3%83%BC%E3%83%AB+%E5%A4%A7%E3%83%9B%E3%83%BC%E3%83%AB&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-may"
+name_ja = "吹田市文化会館（メイシアター）大ホール"
+name_en = "Suita May Theater"
+category = "comedy"
+city = "吹田市"
+address = "吹田市泉町2-29-1"
+lat = 34.75982
+lon = 135.51543
+official_url = "https://maytheater.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E5%90%B9%E7%94%B0%E5%B8%82%E6%96%87%E5%8C%96%E4%BC%9A%E9%A4%A8&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-gakuya"
+name_ja = "楽屋A"
+name_en = "Gakuya A"
+category = "comedy"
+city = "大阪市"
+address = "大阪市西区新町1-6-23"
+lat = 34.67628
+lon = 135.49681
+official_url = "https://gakuya-a.com/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E6%A5%BD%E5%B1%8BA&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-tsurumi"
+name_ja = "鶴見区民センター 小ホール"
+name_en = "Tsurumi Community Center"
+category = "comedy"
+city = "大阪市"
+address = "大阪市鶴見区横堤5-3-15"
+lat = 34.7050
+lon = 135.5745
+official_url = "https://www.osakacommunity.jp/tsurumi-center/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=%E9%B6%B4%E8%A6%8B%E5%8C%BA&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-muse"
+name_ja = "OSAKA MUSE"
+name_en = "Osaka Muse"
+category = "comedy"
+city = "大阪市"
+address = "大阪市中央区心斎橋筋1-5-6"
+lat = 34.67226
+lon = 135.50210
+official_url = "https://muse-live.com/osaka/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=OSAKA+MUSE&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-sky"
+name_ja = "SkyシアターMBS"
+name_en = "Sky Theater MBS"
+category = "comedy"
+city = "大阪市"
+address = "大阪市北区梅田3-2-2"
+lat = 34.70027
+lon = 135.49363
+official_url = "https://stm-mle.jp/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=Sky%E3%82%B7%E3%82%A2%E3%82%BF%E3%83%BCMBS&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "fany-gabu"
+name_ja = "246 LIVEHOUSE GABU"
+name_en = "246 Livehouse Gabu"
+category = "comedy"
+city = "大阪市"
+address = "大阪市淀川区十三本町1-7-27"
+lat = 34.71915
+lon = 135.47881
+official_url = "https://widewindows.com/gabu/"
+schedule_url = "https://ticket.fany.lol/search/event?keywords=246+LIVEHOUSE+GABU&search_type=search_string"
+coverage = "partial"
+fetch_enabled = true

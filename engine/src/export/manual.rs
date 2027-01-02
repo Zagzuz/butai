@@ -95,6 +95,7 @@ impl Row {
         }
         Ok(Event {
             origin: Origin::Manual,
+            ticket: None,
             venue_id: self.venue_id,
             title: self.title.split_whitespace().collect::<Vec<_>>().join(" "),
             poster_url: None,

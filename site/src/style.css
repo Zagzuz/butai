@@ -368,10 +368,21 @@ article .external:not(:first-child) { margin-left: auto; }
 .venue-link { text-wrap: balance; overflow-wrap: anywhere; text-align: left; text-decoration: underline dotted var(--control); line-height: 1.6; }
 /* Reserve the longest word before fitting the source link alongside it. */
 article .venue-link { flex: 1 1 min-content; max-width: max-content; }
+article .links:has(.ticket-mark) .venue-link { flex-basis: max-content; }
 article .venue-link, .venue button {
   display: block; word-break: keep-all; overflow-wrap: break-word;
 }
 article details[open] { padding-bottom: 12px; }
+.ticket-mark {
+  font: 700 var(--meta)/1.4 var(--font-sans);
+  white-space: nowrap; color: var(--ink);
+}
+.ticket-mark.ended { color: var(--warning); }
+a.ticket-mark { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+.ticket-pin {
+  position: absolute; top: -4px; right: -4px; padding: 2px;
+  font-size: .8125rem; color: var(--ink); background: var(--surface);
+}
 .place { padding-block: 16px; font-size: var(--meta); color: var(--muted); }
 .place h2 { color: var(--ink); font: 800 1.625rem/1.4 var(--display); }
 .place .links { gap: 8px; margin-top: 8px; }
@@ -454,6 +465,11 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   width: 100%; overflow: hidden;
 }
+@media (width < 1024px) {
+  .timeline:has(.ticket-mark) { --scale: 5.25rem; }
+}
+.block:has(.ticket-mark) span { -webkit-line-clamp: 1; }
+.block .ticket-mark { font-size: .75rem; }
 .block.past { color: var(--muted); background: var(--subtle); }
 .block.past strong { color: inherit; font-weight: 400; }
 .block.old strong { color: var(--warning); text-decoration: underline dotted; }
@@ -726,7 +742,8 @@ body[data-view=timeline] #content > :not(.day-viewport) { flex: none; }
   #ticket-pane > div > * { flex: none; max-width: 100%; }
   #ticket-pane .venue-tile { align-self: center; flex-shrink: 1; min-height: 112px; }
   #ticket-pane img.venue-tile { width: 100%; height: min(513px, 42cqh); }
-  #ticket-pane .show-date { display: flex; align-items: center; gap: 16px; font-weight: 700; }
+  #ticket-pane .show-date { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; font-weight: 700; }
+  #ticket-pane a.ticket-mark { min-height: 36px; }
   #ticket-pane .time { font: 800 2.25rem/1 var(--display); }
   #ticket-pane h2 { font-size: clamp(1.25rem, 1.35vw, 1.75rem); line-height: 1.4; text-wrap: pretty; }
   #ticket-pane .links { gap: 4px 16px; font-size: 1rem; }

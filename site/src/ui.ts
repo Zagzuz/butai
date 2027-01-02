@@ -1,5 +1,5 @@
-import { ja } from "./ja";
-import { categories, safeUrl, timestamp, type Category, type Venue } from "./schedule";
+import { ja, ticketLabels } from "./ja";
+import { categories, safeUrl, timestamp, type Category, type Show, type Venue } from "./schedule";
 
 export const notice = ja.notice;
 
@@ -62,6 +62,29 @@ export function source(label: string, title: string, ...urls: string[]) {
   link.setAttribute("aria-label", title + "の" + label + ja.newTab);
   link.append(icon("external"));
   return link;
+}
+
+export function sale(show: Show) {
+  const ticket = show.ticket;
+  if (!ticket || !ticketLabels.includes(ticket.label) ||
+      !/^https:\/\/ticket\.fany\.lol\/reception\/\d{1,12}\/\d{1,12}$/.test(ticket.url)) return;
+  return ticket;
+}
+
+export function ticketMark(show: Show, expanded = false, compact = false) {
+  const ticket = sale(show);
+  if (!ticket) return;
+  const text = ja.fany + " " + ticket.label;
+  const mark = element("small", expanded && !compact ? text : ticket.label, "ticket-mark");
+  mark.title = text;
+  if (ticket.label.endsWith(ja.saleEnd)) mark.classList.add("ended");
+  if (expanded && ticket.url !== show.source_url) {
+    const link = source(mark.textContent!, show.title, ticket.url);
+    link.title = text;
+    link.className = mark.className;
+    return link;
+  }
+  return mark;
 }
 
 export function linkOnly(v: Venue) {

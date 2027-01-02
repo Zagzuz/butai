@@ -185,7 +185,8 @@ impl Fetcher {
             let response = host.send(self.client.get(url.clone())).await?;
             match response.status().as_u16() {
                 301 | 302 | 303 | 307 | 308 => {
-                    if venue.id == "hanjotei"
+                    if hostname(&url) == "ticket.fany.lol"
+                        || venue.id == "hanjotei"
                         || crate::yose::calendar(venue).is_some()
                         || crate::calendar::matches(venue)
                     {
@@ -206,8 +207,9 @@ impl Fetcher {
                 }
                 200 => {
                     // Offline fulfillment must never discard server restrictions.
-                    if yoshimoto::matches(venue)
-                        && (response.headers().contains_key("content-security-policy")
+                    if (yoshimoto::matches(venue) || hostname(&url) == "ticket.fany.lol")
+                        && ((yoshimoto::matches(venue)
+                            && response.headers().contains_key("content-security-policy"))
                             || response.headers().get_all("x-robots-tag").iter().any(|h| {
                                 let value = h.to_str().unwrap_or("none").to_ascii_lowercase();
                                 value.contains("noindex") || value.contains("none")

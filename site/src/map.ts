@@ -1,7 +1,7 @@
 import { ja } from "./ja";
 import { basemap } from "./basemap";
-import { categories, unsupported, type Venue } from "./schedule";
-import { element, icon } from "./ui";
+import { categories, unsupported, type Show, type Venue } from "./schedule";
+import { element, icon, sale } from "./ui";
 
 declare const maplibregl: typeof import("maplibre-gl");
 
@@ -33,7 +33,7 @@ function groups(map: maplibregl.Map, venues: Venue[], labels: boolean) {
   return pins;
 }
 
-export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset: () => void) {
+export function createMap(all: Venue[], next: ReadonlyMap<string, Show>, choose: (venues: Venue[]) => void, reset: () => void) {
   const container = document.querySelector<HTMLElement>("#map")!;
   const error = document.querySelector<HTMLElement>("#map-error")!;
   const overview = document.querySelector<HTMLButtonElement>("#reset")!;
@@ -62,6 +62,7 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
   setDark(document.documentElement.dataset.theme === "dark");
 
   let visible = all;
+  let lastShows = [...next.values()];
   let selected: Venue | undefined;
   const markers: maplibregl.Marker[] = [];
 
@@ -110,6 +111,16 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
       if (grey) node.ariaLabel += "、" + ja.unsupportedVenues + " " + grey;
       node.ariaPressed = String(!!selected && pin.venues.includes(selected));
       node.title = names;
+      const shows = pin.venues.flatMap(v => next.get(v.id) ?? []);
+      const marked = shows.find(sale);
+      if (marked) {
+        const hint = pin.venues.length === 1
+          ? [marked.date, marked.time, marked.title, ja.fany, marked.ticket!.label].join(" ")
+          : ja.ticketInfo;
+        node.append(element("small", ja.ticketPin, "ticket-pin"));
+        node.ariaLabel += "、" + hint;
+        node.title += "　" + hint;
+      }
       node.onclick = () => choose(visible.filter(v => pin.venues.includes(v)));
       markers.push(new Marker({ element: node, anchor: "center" })
         .setLngLat(map.unproject([pin.x, pin.y])).addTo(map));
@@ -133,7 +144,10 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
     resize() { map.resize(); },
     update(venues: Venue[], venue?: Venue, refit = false) {
       const changed = visible.length !== venues.length || venues.some((v, i) => v !== visible[i]);
-      if (!changed && selected === venue && !refit) return;
+      const shows = [...next.values()];
+      if (!changed && selected === venue && !refit && shows.length === lastShows.length &&
+          shows.every((show, i) => show === lastShows[i])) return;
+      lastShows = shows;
       visible = venues;
       selected = venue;
       if (selected) fit([selected]);

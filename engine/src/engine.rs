@@ -166,14 +166,20 @@ impl Worker {
         };
         let previous = Snapshot::read(&output).map_err(export_error)?;
         let today = crate::export::tokyo_date(chrono::Utc::now());
-        let outcomes = self
-            .collect(|venue| {
-                previous
-                    .as_ref()
-                    .is_some_and(|old| old.reusable_on(venue, today))
-            })
-            .await;
-        let snapshot = Snapshot::build(outcomes, previous, manual, chrono::Utc::now());
+        let tickets = crate::export::tickets::collect(
+            &self.fetcher,
+            self.config.sites.values(),
+            previous.as_ref(),
+            today,
+        );
+        let venues = self.collect(|venue| {
+            previous
+                .as_ref()
+                .is_some_and(|old| old.reusable_on(venue, today))
+        });
+        let (outcomes, batch) = tokio::join!(venues, tickets);
+        let mut snapshot = Snapshot::build(outcomes, previous, manual, chrono::Utc::now());
+        batch.apply(&mut snapshot);
         snapshot.write(&output).map_err(export_error)?;
         info!(path = %output.display(), "Exported schedule");
         Ok(())
@@ -193,7 +199,10 @@ impl Worker {
                     || crate::calendar::matches(venue))
                 && reuse_today(venue);
             async move {
-                let outcome = if reuse {
+                let outcome = if crate::fany::dedicated(venue) {
+                    // These rooms share one export-wide FANY search.
+                    Outcome::Disabled
+                } else if reuse {
                     Outcome::Reuse
                 } else if (calendar || crate::calendar::matches(venue)) && venue.allows_fetch() {
                     let result = if calendar {
@@ -456,6 +465,10 @@ mod tests {
         let mut plain_sites = Vec::new();
         let mut calendar_sites = Vec::new();
         for venue in config.sites.values_mut().filter(|v| v.allows_fetch()) {
+            if crate::fany::dedicated(venue) {
+                venue.fetch_enabled = false;
+                continue;
+            }
             if yoshimoto::matches(venue) {
                 continue; // The non-loopback Scout below must fail before any HTTP request.
             }
@@ -516,7 +529,7 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
         let venues = json["venues"].as_array().unwrap();
-        assert_eq!(venues.len(), 40);
+        assert_eq!(venues.len(), 74);
         let find = |id: &str| venues.iter().find(|v| v["id"] == id).unwrap();
         for id in [
             "ngk",

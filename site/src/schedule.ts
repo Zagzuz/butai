@@ -1,4 +1,4 @@
-import { ja } from "./ja";
+import { ja, ticketLabels } from "./ja";
 export const categories = {
   yose: ja.yose,
   comedy: ja.comedy,
@@ -11,6 +11,7 @@ export type Category = keyof typeof categories;
 
 export interface Venue {
   closingDate?: string;
+  fetch_enabled?: boolean;
   id: string;
   name_ja: string;
   name_en?: string;
@@ -37,11 +38,14 @@ export interface Show {
   performers: string[];
   program: string[];
   source_url: string;
-  origin: "scraped" | "manual";
+  origin: "scraped" | "manual" | "fany";
+  fanyStale?: string | null;
+  ticket?: { label: typeof ticketLabels[number], url: string };
 }
 
 export interface Schedule {
   generated_at: string;
+  fany?: { state: "fresh" | "blocked" | "stale", last_success_at: string | null };
   venues: Venue[];
   events: Show[];
 }
@@ -164,7 +168,7 @@ const collected = new Set(["ngk", "manzai-gekijyo", "morinomiya-manzai", "morino
 
 export function unsupported(v: Venue) {
   return v.coverage === "link_only" || v.status === "disabled" ||
-    (v.status === "blocked" && !collected.has(v.id));
+    (v.status === "blocked" && !collected.has(v.id) && !(v.fetch_enabled && v.id.startsWith("fany-")));
 }
 
 export function filterSchedule(data: Schedule, state: State, now: Date) {

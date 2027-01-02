@@ -58,6 +58,12 @@ function start(data: Schedule) {
   const notice = disclosure();
   get(".summary").append(notice);
   const failed = data.venues.filter(v => v.status === "stale");
+  // Shared rooms can have a fresh venue calendar and stale FANY additions.
+  if (data.fany?.state === "stale") {
+    for (const show of data.events) {
+      if (show.origin === "fany") show.fanyStale = data.fany.last_success_at;
+    }
+  }
   if (failed.length) tools.append(staleBanner(failed));
   let saved: string | null = null;
   try { saved = localStorage.getItem("butai-view"); } catch { /* Storage is optional. */ }
@@ -168,6 +174,7 @@ function start(data: Schedule) {
     if (!one && desktop.matches) map?.fit(group);
   }
 
+  const nextShows = new Map<string, Show>();
   function displayMap(pins: Venue[], selected?: Venue, refit = false) {
     // A pin opens in the desktop rail. On a phone its details take the
     // map's place until Back, including when the viewport changes size.
@@ -177,7 +184,7 @@ function start(data: Schedule) {
     if (atlas.hidden || mapFailed) return;
     try {
       const first = !map;
-      if (!map && data.venues.length) map = createMap(data.venues, choose, () => {
+      if (!map && data.venues.length) map = createMap(data.venues, nextShows, choose, () => {
         highlight = undefined;
         if (panel.directory || panel.venue) navigate("map");
       });
@@ -231,6 +238,10 @@ function start(data: Schedule) {
     notice.hidden = !!panel.directory || !!selected || isTimeline;
     notice.open = false;
     tools.querySelector(".dates")?.remove();
+    nextShows.clear();
+    for (const show of events) {
+      if (show.time && !nextShows.has(show.venue_id)) nextShows.set(show.venue_id, show);
+    }
     displayMap(pins, selected);
     content.replaceChildren();
     if (panel.directory || selected) {
@@ -255,7 +266,7 @@ function start(data: Schedule) {
       if (panel.nearby) content.append(button(ja.allVenues, browse, "back"));
       const unlisted = nearby.filter(unsupported);
       for (const v of nearby) {
-        if (!unsupported(v)) content.append(place(v, () => select(v)));
+        if (!unsupported(v)) content.append(place(v, () => select(v), nextShows.get(v.id)));
       }
       if (unlisted.length) {
         const section = element("section", "", "unsupported-section");

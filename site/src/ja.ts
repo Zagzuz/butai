@@ -1,9 +1,15 @@
+export const ticketLabels = ["先着発売中", "抽選受付中", "先着発売前", "抽選受付前", "先着発売終了", "抽選受付終了"] as const;
+
 export const ja = {
   title: "butai | 関西の公演・上映情報",
   subtitle: "関西の公演・上映情報",
   skip: "予定へ移動",
   unofficial: "非公式",
   venues: "会場一覧",
+  fany: "FANYチケット",
+  ticketInfo: "FANYチケットの販売状況あり",
+  ticketPin: "券",
+  saleEnd: "終了",
   info: "情報",
   switchView: "表示切り替え",
   filters: "検索・絞り込み",

@@ -15,6 +15,15 @@ export const monograms = new Map([
   ["zepp-namba", "N"], ["zepp-osaka-bayside", "B"], ["bigcat", "C"], ["janus", "J"],
   ["takutaku", "磔"], ["kyoto-muse", "U"], ["chicken-george", "チ"],
   ["cinema-kobe", "神"], ["palcinema", "パ"],
+  ["fany-ustone", "S"], ["fany-moriyama", "守"], ["fany-rohm", "ロ"], ["fany-kokusai", "国"],
+  ["fany-ebisu", "亭"], ["fany-amity", "西"], ["fany-akashi", "明"], ["fany-akatombo", "赤"],
+  ["fany-takemaru", "た"], ["fany-sazanka", "高"], ["fany-nara-park", "奈"], ["fany-wakayama", "城"],
+  ["fany-ww", "W"], ["fany-yes", "Y"], ["fany-pollux", "本"], ["fany-ups", "橋"],
+  ["fany-zaza", "新"], ["fany-nishinari", "成"], ["fany-parco", "心"], ["fany-namikiri", "浪"],
+  ["fany-chuo", "央"], ["fany-ytv", "y"], ["fany-purple", "藤"], ["fany-lpag", "L"],
+  ["fany-abc", "A"], ["fany-independent", "イ"], ["fany-cube", "グ"], ["fany-lovely", "ラ"],
+  ["fany-may", "吹"], ["fany-gakuya", "楽"], ["fany-tsurumi", "鶴"], ["fany-muse", "O"],
+  ["fany-sky", "k"], ["fany-gabu", "G"],
 ]);
 
 export function badgePeriod({ time, opening_date_only }: Pick<Show, "time" | "opening_date_only">) {

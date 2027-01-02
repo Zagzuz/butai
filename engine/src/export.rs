@@ -15,6 +15,7 @@ use url::Url;
 use crate::engine::Outcome;
 
 mod manual;
+pub(crate) mod tickets;
 pub(crate) use manual::ManualEvents;
 
 const MAX_SNAPSHOT: u64 = 16 * 1024 * 1024;
@@ -24,6 +25,8 @@ pub(crate) struct Snapshot {
     generated_at: DateTime<Utc>,
     venues: Vec<VenueState>,
     events: Vec<Event>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fany: Option<tickets::Run>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -45,18 +48,21 @@ enum Status {
     Manual,
 }
 
-#[derive(Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Origin {
     #[default]
     Scraped,
     Manual,
+    Fany,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 struct Event {
     #[serde(default)]
     origin: Origin,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ticket: Option<tickets::Ticket>,
     venue_id: String,
     title: String,
     // Only the separate poster step may publish this, including on stale rows.
@@ -122,12 +128,13 @@ impl Snapshot {
                         && state.last_success_at.is_some()
                         && scraped_source(state, event)
                 }
+                Origin::Fany => tickets::valid_listing(state, event, snapshot.fany.as_ref()),
                 Origin::Manual => {
                     matches!(state.status, Status::Fresh | Status::Stale | Status::Manual)
                         && venue_source(&state.venue, &event.source_url)
                 }
             };
-            if !allowed {
+            if !allowed || !tickets::valid_ticket(state, event, snapshot.fany.as_ref()) {
                 return Err(invalid("invalid event source or venue status"));
             }
             if event.title.trim().is_empty() || !valid_time(event.time.as_deref()) {
@@ -236,6 +243,7 @@ impl Snapshot {
                         for show in day.events {
                             events.push(Event {
                                 origin: Origin::Scraped,
+                                ticket: None,
                                 venue_id: venue.id.clone(),
                                 title: show.title.unwrap_or(show.name),
                                 poster_url: None,
@@ -277,6 +285,7 @@ impl Snapshot {
         events.dedup_by(|a, b| a.key() == b.key());
         Self {
             generated_at,
+            fany: None,
             venues,
             events,
         }
