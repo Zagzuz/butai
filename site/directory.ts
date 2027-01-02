@@ -51,7 +51,6 @@ const theaters: Entry[] = [
   ["宝塚大劇場", "宝塚市", 34.8078, 135.3436, "https://kageki.hankyu.co.jp/"],
   ["ロームシアター京都", "京都市", 35.0136, 135.7817, "https://rohmtheatrekyoto.jp/"],
   ["AiiA 2.5 Theater Kobe", "神戸市", 34.7062, 135.1954, "https://aiia-theater.com/", "2027年4月30日"],
-  ["心斎橋角座", "大阪市", 34.6744, 135.5025, "https://www.shochikugeino.co.jp/kadoza_category/shinsaibashi/"],
   ["よしもと道頓堀シアター", "大阪市", 34.6684, 135.4999, "https://dotonbori.yoshimoto.co.jp/"],
 ];
 

@@ -186,6 +186,52 @@ fn previous(site: &Venue) -> Snapshot {
 }
 
 #[test]
+fn kadoza_validates_month_links_and_keeps_them_across_year_end() {
+    let mut site = venue("https://www.shochikugeino.co.jp/kadoza_category/shinsaibashi/");
+    site.id = "kadoza".into();
+    let Outcome::Updated { schedule, .. } = shows(&site, "初席") else {
+        unreachable!()
+    };
+    let fresh = Snapshot::build(
+        vec![(
+            &site,
+            Outcome::Updated {
+                schedule,
+                source_url: site.schedule_url.clone(),
+            },
+        )],
+        None,
+        ManualEvents::default(),
+        midnight() - TimeDelta::seconds(1),
+    );
+    assert_eq!(fresh.events[0].source_url.query(), Some("yearId=2031&monthId=12"));
+    assert!(fresh.attempted_on(&site, "2031-12-31".parse().unwrap()));
+    assert!(!fresh.attempted_on(&site, "2032-01-01".parse().unwrap()));
+    let mut next = Snapshot::build(
+        vec![(&site, Outcome::Failed)],
+        Some(fresh),
+        ManualEvents::default(),
+        midnight(),
+    );
+    assert_eq!(next.events.len(), 6);
+    assert_eq!(next.venues[0].status, Status::Stale);
+    assert!(
+        next.events
+            .iter()
+            .all(|e| e.source_url.query() == Some("yearId=2032&monthId=1"))
+    );
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("schedule.json");
+    next.write(&path).unwrap();
+    Snapshot::check(&path).unwrap();
+    next.events[0]
+        .source_url
+        .set_query(Some("yearId=2032&monthId=2"));
+    next.write(&path).unwrap();
+    assert!(Snapshot::check(&path).is_err());
+}
+
+#[test]
 fn stale_survives_repeated_failures_while_other_venues_refresh() {
     let a = venue("https://a.invalid/");
     let mut b = venue("https://b.invalid/");

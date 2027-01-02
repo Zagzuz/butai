@@ -56,6 +56,12 @@ impl<'de> Deserialize<'de> for Config {
         let mut ids = HashSet::new();
         for site in raw.sites {
             site.venue.validate().map_err(serde::de::Error::custom)?;
+            if let Some(url) = crate::yose::calendar(&site.venue)
+                && site.venue.allows_fetch()
+                && site.venue.schedule_url.as_str() != url
+            {
+                return Err(serde::de::Error::custom("unexpected yose calendar URL"));
+            }
             if !ids.insert(site.venue.id.clone()) {
                 return Err(serde::de::Error::custom("duplicate venue id"));
             }

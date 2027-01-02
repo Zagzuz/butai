@@ -64,7 +64,22 @@ mod tests {
             .map(|venue| (venue.id.as_str(), venue))
             .collect();
         let groups: &[(Category, &[&str])] = &[
-            (Category::Yose, &["hanjotei", "dorakutei", "kirakukan", "waratei"]),
+            (
+                Category::Yose,
+                &[
+                    "hanjotei",
+                    "dorakutei",
+                    "kirakukan",
+                    "waratei",
+                    "kadoza",
+                    "mondo-yose",
+                    "shichifukuza",
+                    "yonenaritei",
+                    "namikiza",
+                    "rakugo-museum",
+                    "kyozome",
+                ],
+            ),
             (
                 Category::Comedy,
                 &[
@@ -106,6 +121,14 @@ mod tests {
                     matches!(
                         id,
                         "hanjotei"
+                            | "dorakutei"
+                            | "kadoza"
+                            | "mondo-yose"
+                            | "shichifukuza"
+                            | "yonenaritei"
+                            | "namikiza"
+                            | "rakugo-museum"
+                            | "kyozome"
                             | "kirakukan"
                             | "demachiza"
                             | "nanagei"
@@ -118,6 +141,15 @@ mod tests {
             }
         }
         assert_eq!(venues["waratei"].schedule_url.as_str(), "https://x.com/yu_luo80998");
+        for (id, name, city) in scraper::script::yose::ASSOCIATION {
+            assert_eq!(venues[id].name_ja, name);
+            assert_eq!(venues[id].city, city);
+        }
+        let own_calendar = CONFIG.replace(
+            "https://kamigatarakugo.jp/rakugokai/",
+            "https://www.beicho.co.jp/dourakutei/",
+        );
+        assert!(toml::from_str::<Config>(&own_calendar).is_err());
     }
 
     #[test]

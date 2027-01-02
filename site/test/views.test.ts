@@ -36,6 +36,9 @@ test("only the collected and manual venues can supply results", () => {
   ];
   const ids = new Set(venues.map(v => v.id));
   expect(ids.size).toBe(venues.length);
+  expect(new Set(venues.map(v => v.name_ja)).size).toBe(venues.length);
+  for (const v of venues.filter(v => v.status === "fresh"))
+    expect(unsupported({ ...v, status: "blocked" })).toBe(false);
   const supported = sites.filter(v => v.fetch_enabled || v.id === "waratei").map(v => v.id);
   expect(venues.filter(v => !unsupported(v)).map(v => v.id)).toEqual(supported);
   for (const v of directory) {
@@ -45,13 +48,14 @@ test("only the collected and manual venues can supply results", () => {
     expect(new URL(v.official_url).protocol).toBe("https:");
   }
   const events = venues.map(v => show("18:00", { venue_id: v.id, title: "公演" }));
-  for (const view of ["list", "timeline"]) {
-    for (const filter of ["", "&q=公演", "&tod=night", "&date=today", "&cat=cinema"]) {
+  for (const view of ["list", "timeline", "map"]) {
+    for (const filter of ["", "&q=公演", "&tod=night", "&date=today", "&cat=cinema", "&cat=yose"]) {
       const state = parseState("?view=" + view + filter);
       const result = filterSchedule({ ...fixture, venues, events }, state, now);
       const expected = venues.filter(v => supported.includes(v.id) && (!state.cat || v.category === state.cat));
       expect(result.events.map(e => e.venue_id)).toEqual(expected.map(v => v.id));
       expect(result.scheduled).toEqual(expected);
+      if (view === "map") expect(result.pins.filter(v => !unsupported(v))).toEqual(expected);
     }
   }
 });

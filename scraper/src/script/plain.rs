@@ -29,6 +29,7 @@ macro_rules! css {
 mod cinema;
 mod hanjotei;
 mod juso;
+pub mod yose;
 
 type Days = BTreeMap<NaiveDate, Vec<ScrapedEvent>>;
 type Times = BTreeSet<NaiveTime>;

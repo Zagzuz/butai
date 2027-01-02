@@ -180,12 +180,29 @@ impl Worker {
     }
 
     async fn collect(&self, attempted_today: impl Fn(&Venue) -> bool) -> Vec<(&Venue, Outcome)> {
+        let shared = crate::yose::Calendar::default();
+        let today = crate::export::tokyo_date(chrono::Utc::now());
         // Keep config order regardless of which host answers first.
         join_all(self.config.sites.iter().map(|(key, venue)| {
-            let reuse = venue.allows_fetch() && yoshimoto::matches(venue) && attempted_today(venue);
+            let shared = &shared;
+            let calendar = crate::yose::calendar(venue).is_some();
+            let reuse = venue.allows_fetch()
+                && (yoshimoto::matches(venue) || calendar)
+                && attempted_today(venue);
             async move {
                 let outcome = if reuse {
                     Outcome::Reuse
+                } else if calendar && venue.allows_fetch() {
+                    match shared.collect(&self.fetcher, venue, today).await {
+                        Ok(schedule) => Outcome::Updated {
+                            schedule,
+                            source_url: venue.schedule_url.clone(),
+                        },
+                        Err(reason) => {
+                            warn!(venue = %venue.id, ?reason, "Skipping yose calendar");
+                            Outcome::stopped(reason)
+                        }
+                    }
                 } else {
                     self.run(key).await
                 };
@@ -399,12 +416,36 @@ mod tests {
             .date_naive()
             .succ_opt()
             .unwrap();
+        let association_page =
+            include_str!("../../scraper/tests/fixtures/association-synthetic.html")
+                .replace("2031年12月25日", &tomorrow.format("%Y年%m月%d日").to_string());
+        let (association, association_requests) =
+            server(vec![response(404, ""), response(200, &association_page)]).await;
+        let today = tomorrow.pred_opt().unwrap();
+        let next = today.checked_add_months(chrono::Months::new(1)).unwrap();
+        let page = |day: chrono::NaiveDate| {
+            response(
+                200,
+                &format!(
+                    r#"<div class="month-nav"><p class="year">{}</p><div class="this-month">{}</div></div>
+            <ul class="event-list"><li><p class="event-data">{}</p>
+            <h3 class="event-title">見本</h3></li></ul>"#,
+                    day.format("%Y"),
+                    day.format("%m"),
+                    day.format("%m.%d")
+                ),
+            )
+        };
+        let (kadoza, kadoza_requests) =
+            server(vec![response(404, ""), page(today), page(next)]).await;
         let mut cinemas = Vec::new();
         for venue in config.sites.values_mut().filter(|v| v.allows_fetch()) {
             let local = match venue.id.as_str() {
                 "hanjotei" => &site,
                 "kirakukan" => &kirakukan,
                 "demachiza" => &demachiza,
+                "kadoza" => &kadoza,
+                _ if crate::yose::calendar(venue).is_some() => &association,
                 id => {
                     let html = cinema_fixture(id, tomorrow);
                     let (local, requests) =
@@ -441,10 +482,14 @@ mod tests {
         check_with_slots(requests, GETS, SLOTS);
         check_requests(hidden_requests, &["/robots.txt", "/shows"]);
         check_requests(blocked_requests, &["/robots.txt"]);
+        check_requests(association_requests, GETS);
+        let path = |day: chrono::NaiveDate| day.format("/shows?yearId=%Y&monthId=%-m").to_string();
+        check_requests(kadoza_requests, &["/robots.txt", &path(today), &path(next)]);
+        Snapshot::check(&output).unwrap();
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
         let venues = json["venues"].as_array().unwrap();
-        assert_eq!(venues.len(), 18);
+        assert_eq!(venues.len(), 25);
         let find = |id: &str| venues.iter().find(|v| v["id"] == id).unwrap();
         assert_eq!(find("demachiza")["status"], "blocked");
         assert_eq!(find("kirakukan")["status"], "stale");
@@ -456,7 +501,22 @@ mod tests {
         assert_eq!(active["status"], "fresh");
         assert_eq!(active["last_success_at"], json["generated_at"]);
         let events = json["events"].as_array().unwrap();
-        assert_eq!(events.len(), 8 + cinemas.len());
+        assert_eq!(events.len(), 8 + cinemas.len() + 7 + 2);
+        for (id, _, _) in scraper::script::yose::ASSOCIATION {
+            assert_eq!(find(id)["status"], "fresh");
+            let event = events.iter().find(|e| e["venue_id"] == id).unwrap();
+            assert_eq!(event["source_url"], association.schedule_url.as_str());
+        }
+        for day in [today, next] {
+            let event = events
+                .iter()
+                .find(|e| e["venue_id"] == "kadoza" && e["date"] == day.to_string())
+                .unwrap();
+            assert_eq!(
+                event["source_url"],
+                kadoza.schedule_url.join(&path(day)).unwrap().as_str()
+            );
+        }
         let shows = events
             .iter()
             .filter(|e| e["venue_id"] == "hanjotei")

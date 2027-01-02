@@ -155,6 +155,7 @@ export function normalize(text: string) {
 
 // A temporary refusal at a collected venue still needs its existing warning.
 const collected = new Set(["hanjotei", "kirakukan", "demachiza", "nanagei",
+  "dorakutei", "kadoza", "mondo-yose", "shichifukuza", "yonenaritei", "namikiza", "rakugo-museum", "kyozome",
   "theater-seven", "kyoto-cinema", "uplink-kyoto", "waratei"]);
 
 export function unsupported(v: Venue) {

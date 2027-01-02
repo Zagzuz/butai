@@ -4,6 +4,8 @@ import { element, svg } from "./ui";
 import { posterSource } from "./poster";
 
 export const monograms = new Map([
+  ["kadoza", "角"], ["mondo-yose", "門"], ["shichifukuza", "福"], ["yonenaritei", "よ"],
+  ["namikiza", "並"], ["rakugo-museum", "落"], ["kyozome", "染"],
   ["hanjotei", "繁"], ["dorakutei", "動"], ["kirakukan", "喜"], ["waratei", "笑"],
   ["ngk", "花"], ["manzai-gekijyo", "漫"], ["morinomiya-manzai", "森"], ["morinomiya-owarai", "宮"],
   ["cine-nouveau", "ヴ"], ["nanagei", "七"], ["theater-seven", "セ"], ["planet-plus-one", "プ"],

@@ -166,7 +166,7 @@ impl Fetcher {
             let response = host.send(self.client.get(url.clone())).await?;
             match response.status().as_u16() {
                 301 | 302 | 303 | 307 | 308 => {
-                    if venue.id == "hanjotei" {
+                    if venue.id == "hanjotei" || crate::yose::calendar(venue).is_some() {
                         return Err(Stop::Redirect);
                     }
                     let next = response
@@ -261,7 +261,9 @@ impl Host {
         if !self.limiter.admit().await {
             return Err(Stop::Deferred);
         }
-        request.send().await.map_err(|_| Stop::Transport)
+        let response = request.send().await.map_err(|_| Stop::Transport)?;
+        tracing::debug!(host = hostname(response.url()), status = %response.status(), "HTTP response");
+        Ok(response)
     }
 
     async fn authorize(&mut self, client: &Client, url: &Url) -> Result<(), Stop> {

@@ -1,21 +1,21 @@
 # butai project state
 
-Current as of 2027-01-02. The narrow desktop list went live with
-`50985e9` on both `dev` and `main`. CI and the Pages deployment passed
-last night. The scheduled Daily Pages run also succeeded this morning.
+Current as of 2027-01-02. Task 39 is local on dev. Main remains at
+`50985e9` with the narrow desktop list. Daily Pages succeeded this morning.
 
 ## Dev
 
-- Task 38 adds 45 verified link-only venues to the site bundle. The map and
-  会場一覧 now include 55 unsupported venues alongside the eight collected
-  or manual venues. The default-on map toggle hides grey pins. Mixed clusters
-  carry a grey dot. The unsupported cards show the venue type, city and
-  official link. AiiA 2.5 Theater Kobe has a closing notice for April 30, 2027.
-- The daily export still contains the 18 catalog venues. The site filters
-  unsupported IDs before matching events and building the timeline. The
-  supported schedule views matched the previous build at 1440 and 390 px
-  in both themes. The local review used synthetic showtimes and offline map
-  backgrounds. Screenshots and URL checks are under `target/grokbot/`.
+- The daily export now covers 心斎橋角座 (current and next JST month)
+  and seven Kansai halls from one 上方落語協会 calendar (current month
+  plus two). 動楽亭 uses only that calendar. 島之内寄席 is at 角座.
+  繁昌亭, 喜楽館 and 角座 keep their own sources. Rechecked both hosts'
+  robots and policy links on January 2. No applicable prohibition found.
+- The January 2 local export added 60 events. The site now has 16 supported
+  venues and 53 link-only venues including 44 from the static directory.
+  Real-data checks covered all six widths in both themes. See
+  `target/grokbot/task39-shots/` for the light screenshots.
+- The map retains the grey pin toggle and mixed-cluster dot. AiiA 2.5
+  Theater Kobe has a closing notice for April 30, 2027.
 - The 14 イオンシネマ sites remain unverified after the robots refusal.
   和歌山県民文化会館 also returned a robots refusal. MOVIX堺 redirected
   to a missing page. The Alex Cinemas directory omitted 大津 and its venue
@@ -57,7 +57,7 @@ last night. The scheduled Daily Pages run also succeeded this morning.
 
 - The pre-push hook is enabled on Ruslan’s PC. It runs
   `sh scripts/check-ci.sh` for Rust, Scout, Site and the design detector.
-- `butai.toml` has 18 venues and seven active parsers. Four Yoshimoto halls
+- `butai.toml` has 25 venues and nine active schedule sources. Four Yoshimoto halls
   remain official-link pins after a robots refusal. Review permission and
   robots policy before enabling collection. 元町映画館 remains excluded
   pending linking permission. Respect terms, robots, per-host delays and

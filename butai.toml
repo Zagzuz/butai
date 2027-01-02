@@ -23,9 +23,107 @@ address = "大阪市西成区山王1-17-6"
 lat = 34.6487
 lon = 135.50579
 official_url = "https://www.beicho.co.jp/dourakutei/"
-schedule_url = "https://www.beicho.co.jp/dourakutei/"
+schedule_url = "https://kamigatarakugo.jp/rakugokai/"
 coverage = "partial"
-fetch_enabled = false
+fetch_enabled = true
+
+[[sites]]
+id = "kadoza"
+name_ja = "心斎橋角座"
+name_en = "Shinsaibashi Kadoza"
+category = "yose"
+city = "大阪市"
+address = "大阪市中央区東心斎橋1-19-11 鰻谷スクエアB1"
+lat = 34.67436
+lon = 135.50261
+official_url = "https://www.shochikugeino.co.jp/kadoza/"
+schedule_url = "https://www.shochikugeino.co.jp/kadoza_category/shinsaibashi/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "mondo-yose"
+name_ja = "門戸寄席"
+name_en = "Mondo Yose"
+category = "yose"
+city = "西宮市"
+address = "西宮市下大市東町13-1"
+lat = 34.75843
+lon = 135.35889
+official_url = "https://mondoyose.net/"
+schedule_url = "https://kamigatarakugo.jp/rakugokai/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "shichifukuza"
+name_ja = "七福座"
+name_en = "Shichifukuza"
+category = "yose"
+city = "姫路市"
+address = "姫路市西二階町37"
+lat = 34.83217
+lon = 134.68955
+official_url = "https://www.nishinikaimachi.com/"
+schedule_url = "https://kamigatarakugo.jp/rakugokai/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "yonenaritei"
+name_ja = "よねなり亭"
+name_en = "Yonenaritei"
+category = "yose"
+city = "大阪市"
+address = "大阪市西淀川区出来島3-2-67 山電ビル2F"
+lat = 34.70615
+lon = 135.43443
+official_url = "https://kamigatarakugo.jp/rakugokai/"
+schedule_url = "https://kamigatarakugo.jp/rakugokai/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "namikiza"
+name_ja = "道頓堀ミュージアム並木座"
+name_en = "Dotonbori Museum Namikiza"
+category = "yose"
+city = "大阪市"
+address = "大阪市中央区道頓堀1-1-6"
+lat = 34.66883
+lon = 135.50552
+official_url = "https://kamigatarakugo.jp/rakugokai/"
+schedule_url = "https://kamigatarakugo.jp/rakugokai/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "rakugo-museum"
+name_ja = "落語みゅーじあむ"
+name_en = "Rakugo Museum"
+category = "yose"
+city = "池田市"
+address = "池田市栄本町7-3"
+lat = 34.82575
+lon = 135.42503
+official_url = "https://www.city.ikeda.osaka.jp/kanko_bunka/bunka/13221.html"
+schedule_url = "https://kamigatarakugo.jp/rakugokai/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "kyozome"
+name_ja = "京染会館"
+name_en = "Kyozome Kaikan"
+category = "yose"
+city = "京都市"
+address = "京都市中京区蟷螂山町481 6F"
+lat = 35.00441
+lon = 135.75473
+official_url = "https://www.kyozomekai.or.jp/kyozome/"
+schedule_url = "https://kamigatarakugo.jp/rakugokai/"
+coverage = "partial"
+fetch_enabled = true
 
 [[sites]]
 id = "kirakukan"

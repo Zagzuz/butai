@@ -99,7 +99,11 @@ impl Snapshot {
             if venues.insert(&venue.id, state).is_some() {
                 return Err(invalid("duplicate venue id"));
             }
-            if !venue_source(venue, &state.source_url) {
+            if !venue_source(venue, &state.source_url)
+                || (venue.allows_fetch()
+                    && crate::yose::calendar(venue).is_some()
+                    && state.source_url != venue.schedule_url)
+            {
                 return Err(invalid("invalid venue source"));
             }
             if matches!(state.status, Status::Fresh | Status::Manual)
@@ -116,7 +120,8 @@ impl Snapshot {
                 Origin::Scraped => {
                     matches!(state.status, Status::Fresh | Status::Stale)
                         && state.last_success_at.is_some()
-                        && event.source_url == state.source_url
+                        && event.source_url
+                            == crate::yose::source(&state.venue, &state.source_url, event.date)
                 }
                 Origin::Manual => {
                     matches!(state.status, Status::Fresh | Status::Stale | Status::Manual)
@@ -209,10 +214,10 @@ impl Snapshot {
                         state.last_success_at = old.last_success_at;
                         state.source_url = old.source_url;
                         if let Some(rows) = retained.remove(&venue.id) {
-                            events.extend(
-                                rows.into_iter()
-                                    .filter(|e| e.source_url == state.source_url),
-                            );
+                            events.extend(rows.into_iter().filter(|e| {
+                                e.source_url
+                                    == crate::yose::source(venue, &state.source_url, e.date)
+                            }));
                         }
                     }
                 }
@@ -235,7 +240,7 @@ impl Snapshot {
                                 opening_date_only: show.opening_date_only,
                                 performers: show.performers,
                                 program: show.program,
-                                source_url: state.source_url.clone(),
+                                source_url: crate::yose::source(venue, &state.source_url, day.date),
                             });
                         }
                     }
