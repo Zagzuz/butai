@@ -1,0 +1,2 @@
+.githooks/pre-push text eol=lf
+scripts/check-ci.sh text eol=lf

@@ -90,6 +90,13 @@ does not establish permission. butai sticks to facts.
   the repository. Avoid extra runs. See the
   [hosting notes](docs/state-archive.md#github-pages-private-test).
 
+## Before pushing
+
+Run `sh scripts/check-ci.sh` from the repository root in Git Bash.
+Enable the pre-push hook once per clone with
+`git config --local core.hooksPath .githooks`. It runs the same script
+on every push and stops the push if a check fails.
+
 ## Before every commit
 
 Run the same checks as [CI](.github/workflows/ci.yml). Use stable Rust
@@ -125,6 +132,9 @@ bun run build --fixture
 bun run smoke
 ```
 
+From the repository root, run the design detector with
+`IMPECCABLE_OFFLINE=1 DO_NOT_TRACK=1 npx --yes impeccable@4.13.22 detect --github site --report-unused-ignores`.
+
 The site smoke test uses Node.js and installed Google Chrome (both available
 on the Ubuntu runner). It intercepts browser requests and reads the synthetic
 build in `site/dist-test/`. These checks leave the daily export and the real
@@ -139,7 +149,7 @@ Keep lints enabled and preserve test coverage. No check needs a live venue.
 - UI work follows [docs/deslop-ui.md](docs/deslop-ui.md). The rules in this file and the approved design brief win over it. Skip its step of sketching about 3 options.
 - These trust elements must stay: the 非公式 label, the last-updated time, stale-data warnings, incomplete-data marks, the correction/removal link, and source links.
 - Impeccable is installed for Codex under `.agents/` without the design hook. Product facts are in [PRODUCT.md](PRODUCT.md). Run it with `IMPECCABLE_OFFLINE=1` and `DO_NOT_TRACK=1`. Priority order: project rules and trust labels, then deslop-ui, then Impeccable.
-- CI runs `npx impeccable detect --github site --report-unused-ignores`. Exit code 2 means findings. Waive a deliberate choice with `npx impeccable ignores add-value <rule> <value> --reason "..."`, or with an inline ignore comment when a single value cannot be waived in the config. Check a finding against the rendered page before changing anything.
+- Exit code 2 from the design detector means findings. Waive a deliberate choice with `npx impeccable ignores add-value <rule> <value> --reason "..."`, or with an inline ignore comment when a single value cannot be waived in the config. Check a finding against the rendered page before changing anything.
 
 ## Versions
 
