@@ -90,6 +90,16 @@ mod tests {
                     "dotonbori",
                 ],
             ),
+            (
+                Category::Theater,
+                &[
+                    "minamiza",
+                    "umegei",
+                    "hyogo-pac",
+                    "festival-hall",
+                    "nara100",
+                ],
+            ),
             (Category::Music, &["meta-valley", "holy-mountain"]),
             (
                 Category::Cinema,
@@ -144,6 +154,11 @@ mod tests {
                             | "dotonbori"
                             | "meta-valley"
                             | "holy-mountain"
+                            | "minamiza"
+                            | "umegei"
+                            | "hyogo-pac"
+                            | "festival-hall"
+                            | "nara100"
                     ),
                     "{id}"
                 );

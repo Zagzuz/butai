@@ -62,6 +62,12 @@ impl<'de> Deserialize<'de> for Config {
             {
                 return Err(serde::de::Error::custom("unexpected yose calendar URL"));
             }
+            if let Some(url) = scraper::script::stage::index(&site.venue.id)
+                && site.venue.allows_fetch()
+                && site.venue.schedule_url.as_str() != url
+            {
+                return Err(serde::de::Error::custom("unexpected stage calendar URL"));
+            }
             if !ids.insert(site.venue.id.clone()) {
                 return Err(serde::de::Error::custom("duplicate venue id"));
             }

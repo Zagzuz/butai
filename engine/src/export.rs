@@ -101,7 +101,7 @@ impl Snapshot {
             }
             if !venue_source(venue, &state.source_url)
                 || (venue.allows_fetch()
-                    && crate::yose::calendar(venue).is_some()
+                    && (crate::yose::calendar(venue).is_some() || crate::stage::matches(venue))
                     && state.source_url != venue.schedule_url)
             {
                 return Err(invalid("invalid venue source"));
@@ -152,7 +152,9 @@ impl Snapshot {
                         Status::Fresh | Status::Blocked => true,
                         // A failed hall is eligible on a later export, even if it
                         // retained older shows. Keep the shared calendars' daily cap.
-                        Status::Stale => !crate::yoshimoto::matches(venue),
+                        Status::Stale => {
+                            !crate::yoshimoto::matches(venue) && !crate::stage::matches(venue)
+                        }
                         Status::Disabled | Status::Manual => false,
                     }
             })
@@ -246,7 +248,10 @@ impl Snapshot {
                                     .details_url
                                     .as_deref()
                                     .and_then(|href| state.source_url.join(href).ok())
-                                    .filter(|url| selebro_event(venue, url))
+                                    .filter(|url| {
+                                        selebro_event(venue, url)
+                                            || scraper::script::stage::source(venue, url, day.date)
+                                    })
                                     .unwrap_or_else(|| {
                                         crate::yose::source(venue, &state.source_url, day.date)
                                     }),
@@ -350,6 +355,7 @@ fn selebro_event(venue: &Venue, url: &Url) -> bool {
 fn scraped_source(state: &VenueState, event: &Event) -> bool {
     event.source_url == crate::yose::source(&state.venue, &state.source_url, event.date)
         || selebro_event(&state.venue, &event.source_url)
+        || scraper::script::stage::source(&state.venue, &event.source_url, event.date)
 }
 
 fn venue_source(venue: &Venue, url: &Url) -> bool {

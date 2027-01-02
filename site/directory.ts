@@ -40,11 +40,6 @@ const cinemas: Entry[] = [
 ];
 
 const theaters: Entry[] = [
-  ["南座", "京都市", 35.0035, 135.7723, "https://www.shochiku.co.jp/play/theater/minamiza/"],
-  ["梅田芸術劇場 メインホール・シアター・ドラマシティ", "大阪市", 34.7084, 135.4990, "https://www.umegei.com/"],
-  ["フェスティバルホール", "大阪市", 34.6936, 135.4970, "https://www.festivalhall.jp/"],
-  ["兵庫県立芸術文化センター", "西宮市", 34.7436, 135.3558, "https://www1.gcenter-hyogo.jp/"],
-  ["なら100年会館", "奈良市", 34.6807, 135.8168, "https://www.nara100.com/"],
   ["国立文楽劇場", "大阪市", 34.6661, 135.5084, "https://www.ntj.jac.go.jp/bunraku/"],
   ["新歌舞伎座", "大阪市", 34.6650, 135.5194, "https://www.shinkabukiza.co.jp/"],
   ["京都劇場", "京都市", 34.9861, 135.7606, "https://www.kyoto-gekijo.com/"],

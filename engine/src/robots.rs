@@ -12,6 +12,21 @@ pub struct Policy {
 }
 
 impl Policy {
+    // Umeda pads ASCII directives with Shift JIS full-width spaces before
+    // Japanese comments. Reject any other non-UTF-8 bytes in a directive.
+    pub fn umegei(body: &[u8]) -> Option<Self> {
+        let mut core = Vec::new();
+        for line in body.split(|b| matches!(b, b'\n' | b'\r')) {
+            let mut directive = line.split(|b| *b == b'#').next()?.trim_ascii_end();
+            while let Some(prefix) = directive.strip_suffix(b"\x81@") {
+                directive = prefix.trim_ascii_end();
+            }
+            core.extend_from_slice(directive);
+            core.push(b'\n');
+        }
+        Self::parse(&core)
+    }
+
     pub fn allows(&self, url: &Url) -> bool {
         let path = &url[Position::BeforePath..Position::AfterQuery];
         self.rules.applied(AGENT).allows(&normalize(path))
@@ -141,6 +156,25 @@ mod tests {
                 "{path}"
             );
         }
+    }
+
+    #[test]
+    fn legacy_padding_preserves_umegei_exclusions() {
+        let p = Policy::umegei(
+            b"User-agent: *\r\nDisallow: /dantai/\x81@ \x81@ # \x82\xcd\nDisallow: /mailmaga/\x81@",
+        )
+        .unwrap();
+        for (path, allowed) in [
+            ("dantai/a", false),
+            ("mailmaga/", false),
+            ("system/schedules/", true),
+        ] {
+            assert_eq!(
+                p.allows(&Url::parse(&format!("https://www.umegei.com/{path}")).unwrap()),
+                allowed
+            );
+        }
+        assert!(Policy::umegei(b"User-agent: *\nDisallow: /\xff").is_none());
     }
 
     #[test]

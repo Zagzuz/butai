@@ -185,7 +185,10 @@ impl Fetcher {
             let response = host.send(self.client.get(url.clone())).await?;
             match response.status().as_u16() {
                 301 | 302 | 303 | 307 | 308 => {
-                    if venue.id == "hanjotei" || crate::yose::calendar(venue).is_some() {
+                    if venue.id == "hanjotei"
+                        || crate::yose::calendar(venue).is_some()
+                        || crate::stage::matches(venue)
+                    {
                         return Err(Stop::Redirect);
                     }
                     let next = response
@@ -362,7 +365,11 @@ async fn read_policy(response: reqwest::Response) -> Result<Policy, Stop> {
             if !expected_type(&response, &["text/plain"]) {
                 return Err(Stop::UnexpectedContentType);
             }
+            let umegei = hostname(response.url()) == "www.umegei.com";
             let bytes = read_limited(response, ROBOTS_LIMIT).await?;
+            if umegei && std::str::from_utf8(&bytes).is_err() {
+                return Policy::umegei(&bytes).ok_or(Stop::InvalidBody);
+            }
             Policy::parse(&bytes).ok_or(Stop::InvalidBody)
         }
         // Never follow an unchecked redirect to obtain policy.

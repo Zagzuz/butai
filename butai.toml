@@ -395,3 +395,73 @@ official_url = "https://x.com/yu_luo80998"
 schedule_url = "https://x.com/yu_luo80998"
 coverage = "partial"
 fetch_enabled = false
+
+[[sites]]
+id = "minamiza"
+name_ja = "南座"
+name_en = "Minamiza"
+category = "theater"
+city = "京都市"
+address = "〒605-0075 京都市東山区四条大橋東詰"
+lat = 35.0035
+lon = 135.7723
+official_url = "https://www.shochiku.co.jp/play/theater/minamiza/"
+schedule_url = "https://www.shochiku.co.jp/play/theater/minamiza/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "umegei"
+name_ja = "梅田芸術劇場 メインホール・シアター・ドラマシティ"
+name_en = "Umeda Arts Theater"
+category = "theater"
+city = "大阪市"
+address = "〒530-0013 大阪市北区茶屋町19-1"
+lat = 34.7084
+lon = 135.499
+official_url = "https://www.umegei.com/"
+schedule_url = "https://www.umegei.com/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "festival-hall"
+name_ja = "フェスティバルホール"
+name_en = "Festival Hall"
+category = "theater"
+city = "大阪市"
+address = "〒530-0005 大阪市北区中之島2-3-18"
+lat = 34.6936
+lon = 135.497
+official_url = "https://www.festivalhall.jp/"
+schedule_url = "https://www.festivalhall.jp/events/list/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "hyogo-pac"
+name_ja = "兵庫県立芸術文化センター"
+name_en = "Hyogo Performing Arts Center"
+category = "theater"
+city = "西宮市"
+address = "〒663-8204 西宮市高松町2-22"
+lat = 34.7436
+lon = 135.3558
+official_url = "https://www1.gcenter-hyogo.jp/"
+schedule_url = "https://www1.gcenter-hyogo.jp/contents_parts/ConcertCalendar.aspx"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "nara100"
+name_ja = "なら100年会館"
+name_en = "Nara Centennial Hall"
+category = "theater"
+city = "奈良市"
+address = "〒630-8121 奈良市三条宮前町7-1"
+lat = 34.6807
+lon = 135.8168
+official_url = "https://www.nara100.com/"
+schedule_url = "https://www.nara100.com/calendar/l_event1.html"
+coverage = "partial"
+fetch_enabled = true

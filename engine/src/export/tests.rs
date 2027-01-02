@@ -606,3 +606,76 @@ fn selebro_keeps_only_its_own_event_links_on_reuse_and_failure() {
         }
     }
 }
+
+#[test]
+fn stage_reuses_only_success_or_refusal_and_limits_detail_links() {
+    let config: crate::config::Config =
+        toml::from_str(include_str!("../../../butai.toml")).unwrap();
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("stage.json");
+    let today = tokyo_date(midnight());
+    for (id, detail) in [
+        ("minamiza", "/play/schedules/detail/snow/"),
+        ("umegei", "/"),
+        ("hyogo-pac", "/contents_parts/ConcertDetail.aspx?kid=23&sid=003"),
+        ("festival-hall", "/events/123/"),
+        ("nara100", "/calendar/s_event3.html"),
+    ] {
+        let site = config.sites.values().find(|v| v.id == id).unwrap();
+        let Outcome::Updated { mut schedule, .. } = shows(site, "冬の会") else {
+            unreachable!()
+        };
+        let url = site.schedule_url.join(detail).unwrap();
+        for day in &mut schedule.events_by_date {
+            day.events[0].details_url = Some(detail.into());
+        }
+        let updated = Outcome::Updated {
+            schedule,
+            source_url: site.schedule_url.clone(),
+        };
+        let mut snapshot =
+            Snapshot::build(vec![(site, updated)], None, ManualEvents::default(), midnight());
+        for outcome in [Outcome::Reuse, Outcome::Failed, Outcome::Blocked] {
+            snapshot.write(&path).unwrap();
+            Snapshot::check(&path).unwrap();
+            assert_eq!(snapshot.events.len(), 6);
+            assert_eq!(
+                snapshot.reusable_on(site, today),
+                snapshot.venues[0].status == Status::Fresh
+            );
+            assert!(!snapshot.reusable_on(site, today.succ_opt().unwrap()));
+            for event in &snapshot.events {
+                assert_eq!(
+                    &event.source_url,
+                    if event.time.is_none() {
+                        &url
+                    } else {
+                        &site.schedule_url
+                    }
+                );
+            }
+            snapshot = Snapshot::build(
+                vec![(site, outcome)],
+                Some(snapshot),
+                ManualEvents::default(),
+                midnight(),
+            );
+        }
+        assert!(snapshot.reusable_on(site, today));
+        assert!(snapshot.events.is_empty());
+        for bad in [
+            "/ticket/",
+            "https://tickets.invalid/",
+            "/calendar/s_event4.html",
+            "/events/123/?sale",
+            "/play/schedules/detail/a%2Fb/",
+            "/contents_parts/ConcertDetail.aspx?kid=1&sid=2&extra=3",
+        ] {
+            assert!(!scraper::script::stage::source(
+                site,
+                &site.schedule_url.join(bad).unwrap(),
+                today
+            ));
+        }
+    }
+}

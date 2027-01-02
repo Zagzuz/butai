@@ -30,6 +30,7 @@ mod cinema;
 mod hanjotei;
 mod juso;
 mod selebro;
+pub mod stage;
 pub mod yose;
 
 type Days = BTreeMap<NaiveDate, Vec<ScrapedEvent>>;

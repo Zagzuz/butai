@@ -16,6 +16,7 @@ mod opts;
 mod robots;
 mod scraper;
 mod site;
+mod stage;
 #[cfg(test)]
 mod test_http;
 mod utils;
