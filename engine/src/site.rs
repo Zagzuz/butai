@@ -100,7 +100,20 @@ mod tests {
                     "nara100",
                 ],
             ),
-            (Category::Music, &["meta-valley", "holy-mountain"]),
+            (
+                Category::Music,
+                &[
+                    "meta-valley",
+                    "holy-mountain",
+                    "zepp-namba",
+                    "zepp-osaka-bayside",
+                    "bigcat",
+                    "janus",
+                    "takutaku",
+                    "kyoto-muse",
+                    "chicken-george",
+                ],
+            ),
             (
                 Category::Cinema,
                 &[
@@ -154,6 +167,13 @@ mod tests {
                             | "dotonbori"
                             | "meta-valley"
                             | "holy-mountain"
+                            | "zepp-namba"
+                            | "zepp-osaka-bayside"
+                            | "bigcat"
+                            | "janus"
+                            | "takutaku"
+                            | "kyoto-muse"
+                            | "chicken-george"
                             | "minamiza"
                             | "umegei"
                             | "hyogo-pac"

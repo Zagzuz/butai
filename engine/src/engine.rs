@@ -190,16 +190,16 @@ impl Worker {
                 && (yoshimoto::matches(venue)
                     || calendar
                     || crate::export::selebro(venue)
-                    || crate::stage::matches(venue))
+                    || crate::calendar::matches(venue))
                 && reuse_today(venue);
             async move {
                 let outcome = if reuse {
                     Outcome::Reuse
-                } else if (calendar || crate::stage::matches(venue)) && venue.allows_fetch() {
+                } else if (calendar || crate::calendar::matches(venue)) && venue.allows_fetch() {
                     let result = if calendar {
                         shared.collect(&self.fetcher, venue, today).await
                     } else {
-                        crate::stage::collect(&self.fetcher, venue, today).await
+                        crate::calendar::collect(&self.fetcher, venue, today).await
                     };
                     match result {
                         Ok(schedule) => Outcome::Updated {
@@ -454,7 +454,7 @@ mod tests {
         let (kadoza, kadoza_requests) =
             server(vec![response(404, ""), page(today), page(next)]).await;
         let mut plain_sites = Vec::new();
-        let mut stage_sites = Vec::new();
+        let mut calendar_sites = Vec::new();
         for venue in config.sites.values_mut().filter(|v| v.allows_fetch()) {
             if yoshimoto::matches(venue) {
                 continue; // The non-loopback Scout below must fail before any HTTP request.
@@ -465,11 +465,11 @@ mod tests {
                 "demachiza" => &demachiza,
                 "kadoza" => &kadoza,
                 _ if crate::yose::calendar(venue).is_some() => &association,
-                id if crate::stage::matches(venue) => {
+                id if crate::calendar::matches(venue) => {
                     let (local, requests) =
                         server(vec![response(200, "User-agent: *\nDisallow: /")]).await;
-                    stage_sites.push((id.to_owned(), local, requests));
-                    &stage_sites.last().unwrap().1
+                    calendar_sites.push((id.to_owned(), local, requests));
+                    &calendar_sites.last().unwrap().1
                 }
                 id => {
                     let html = plain_fixture(id, tomorrow);
@@ -516,7 +516,7 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_slice(&std::fs::read(output).unwrap()).unwrap();
         let venues = json["venues"].as_array().unwrap();
-        assert_eq!(venues.len(), 33);
+        assert_eq!(venues.len(), 40);
         let find = |id: &str| venues.iter().find(|v| v["id"] == id).unwrap();
         for id in [
             "ngk",
@@ -573,8 +573,8 @@ mod tests {
             assert_eq!(show["performers"], serde_json::json!(["桂見本", "月亭例子"]));
             assert_eq!(show["program"], serde_json::json!(["星空"]));
         }
-        assert_eq!(stage_sites.len(), 5);
-        for (id, _, requests) in stage_sites {
+        assert_eq!(calendar_sites.len(), 12);
+        for (id, _, requests) in calendar_sites {
             check_requests(requests, &["/robots.txt"]);
             assert_eq!(find(&id)["status"], "blocked");
         }

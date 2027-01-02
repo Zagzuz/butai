@@ -20,7 +20,7 @@ use url::Url;
 use crate::site::OrixTheater;
 
 mod plain;
-pub use plain::{stage, yose};
+pub use plain::{music, stage, yose};
 
 static EVENT: LazyLock<Selector> = LazyLock::new(|| selector(".event-content"));
 static ARTIST_PC: LazyLock<Selector> = LazyLock::new(|| selector(".artist.pc"));

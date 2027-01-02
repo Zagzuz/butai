@@ -159,6 +159,7 @@ const collected = new Set(["ngk", "manzai-gekijyo", "morinomiya-manzai", "morino
   "hanjotei", "kirakukan", "demachiza", "nanagei",
   "dorakutei", "kadoza", "mondo-yose", "shichifukuza", "yonenaritei", "namikiza", "rakugo-museum", "kyozome",
   "theater-seven", "kyoto-cinema", "uplink-kyoto", "waratei", "meta-valley", "holy-mountain",
+  "zepp-namba", "zepp-osaka-bayside", "bigcat", "janus", "takutaku", "kyoto-muse", "chicken-george",
   "minamiza", "umegei", "hyogo-pac", "festival-hall", "nara100"]);
 
 export function unsupported(v: Venue) {

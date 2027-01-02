@@ -29,6 +29,7 @@ macro_rules! css {
 mod cinema;
 mod hanjotei;
 mod juso;
+pub mod music;
 mod selebro;
 pub mod stage;
 pub mod yose;

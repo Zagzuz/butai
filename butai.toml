@@ -352,6 +352,105 @@ schedule_url = "https://selebro.co.jp/holymountain/schedule/"
 coverage = "partial"
 fetch_enabled = true
 
+# Monthly live music calendars.
+[[sites]]
+id = "zepp-namba"
+name_ja = "Zepp Namba"
+name_en = "Zepp Namba"
+category = "music"
+city = "大阪市"
+address = "〒556-0012 大阪府大阪市浪速区敷津東2-1-39"
+lat = 34.657406
+lon = 135.501283
+official_url = "https://www.zepp.co.jp/hall/namba/"
+schedule_url = "https://www.zepp.co.jp/hall/namba/schedule/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "zepp-osaka-bayside"
+name_ja = "Zepp Osaka Bayside"
+name_en = "Zepp Osaka Bayside"
+category = "music"
+city = "大阪市"
+address = "〒554-0031 大阪府大阪市此花区桜島1-1-61"
+lat = 34.662012
+lon = 135.434864
+official_url = "https://www.zepp.co.jp/hall/osakabayside/"
+schedule_url = "https://www.zepp.co.jp/hall/osakabayside/schedule/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "bigcat"
+name_ja = "BIGCAT"
+name_en = "BIGCAT"
+category = "music"
+city = "大阪市"
+address = "大阪市中央区西心斎橋1-6-14 BIGSTEP 4F"
+lat = 34.672511
+lon = 135.498746
+official_url = "https://bigcat-live.com/"
+schedule_url = "https://bigcat-live.com/schedule"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "janus"
+name_ja = "心斎橋JANUS"
+name_en = "Music Club JANUS"
+category = "music"
+city = "大阪市"
+address = "〒542-0083 大阪市中央区東心斎橋2-4-30 5F"
+lat = 34.671729
+lon = 135.50509
+official_url = "https://janusosaka.com/"
+schedule_url = "https://janusosaka.com/schedule/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "takutaku"
+name_ja = "京都磔磔"
+name_en = "Takutaku"
+category = "music"
+city = "京都市"
+address = "〒600-8061 京都市下京区富小路仏光寺下ル筋屋町136-9"
+lat = 35.000993
+lon = 135.764409
+official_url = "https://takutaku.jp/"
+schedule_url = "https://takutaku.jp/schedule/"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "kyoto-muse"
+name_ja = "京都MUSE"
+name_en = "KYOTO MUSE"
+category = "music"
+city = "京都市"
+address = "〒600-8006 京都市下京区四条通柳馬場西入 ミューズ389京都"
+lat = 35.003795
+lon = 135.7636
+official_url = "http://www.muse-live.com/kyoto/"
+schedule_url = "http://www.muse-live.com/kyoto/liveschedule.html"
+coverage = "partial"
+fetch_enabled = true
+
+[[sites]]
+id = "chicken-george"
+name_ja = "神戸チキンジョージ"
+name_en = "Chicken George"
+category = "music"
+city = "神戸市"
+address = "〒650-0011 兵庫県神戸市中央区下山手通2-17-2 B1F"
+lat = 34.694156
+lon = 135.19013
+official_url = "https://www.chicken-george.co.jp/"
+schedule_url = "https://www.chicken-george.co.jp/schedule/"
+coverage = "partial"
+fetch_enabled = true
+
 # Image schedules. Cinema Kobe also requests a five-second crawl delay.
 [[sites]]
 id = "cinema-kobe"

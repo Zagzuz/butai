@@ -187,7 +187,7 @@ impl Fetcher {
                 301 | 302 | 303 | 307 | 308 => {
                     if venue.id == "hanjotei"
                         || crate::yose::calendar(venue).is_some()
-                        || crate::stage::matches(venue)
+                        || crate::calendar::matches(venue)
                     {
                         return Err(Stop::Redirect);
                     }
@@ -218,7 +218,11 @@ impl Fetcher {
                     if !expected_type(&response, &["text/html", "application/xhtml+xml"]) {
                         return Err(Stop::InvalidBody);
                     }
-                    let html = read_page(response).await?;
+                    let html = if venue.id == "kyoto-muse" {
+                        shift_jis(read_limited(response, PAGE_LIMIT).await?).await?
+                    } else {
+                        read_page(response).await?
+                    };
                     return Ok(Document {
                         user_agent: USER_AGENT,
                         url,
@@ -377,6 +381,20 @@ async fn read_policy(response: reqwest::Response) -> Result<Policy, Stop> {
     }
 }
 
+// Use reqwest's charset decoder on already bounded bytes. The venue's
+// HTTP headers need not declare its encoding. Never publish decoding loss.
+async fn shift_jis(bytes: Vec<u8>) -> Result<String, Stop> {
+    let response = reqwest::Response::from(tonic::codegen::http::Response::new(bytes));
+    let html = response
+        .text_with_charset("shift_jis")
+        .await
+        .map_err(Stop::transport)?;
+    if html.trim().is_empty() || html.contains('\u{fffd}') {
+        return Err(Stop::InvalidBody);
+    }
+    Ok(html)
+}
+
 async fn read_page(response: reqwest::Response) -> Result<String, Stop> {
     let body = String::from_utf8(read_limited(response, PAGE_LIMIT).await?)
         .map_err(|_| Stop::InvalidBody)?;
@@ -426,6 +444,19 @@ mod tests {
 
     use super::*;
     use crate::test_http::{check_requests, redirect, response, server, venue};
+
+    #[tokio::test]
+    async fn muse_decodes_shift_jis_without_replacing_invalid_sequences() {
+        assert_eq!(
+            shift_jis(b"<h3>\x8b\x9e\x93\x73</h3>".to_vec())
+                .await
+                .unwrap(),
+            "<h3>京都</h3>"
+        );
+        for bad in [vec![0x82], b"  ".to_vec()] {
+            assert_eq!(shift_jis(bad).await, Err(Stop::InvalidBody));
+        }
+    }
 
     #[tokio::test]
     async fn hanjotei_tabs_share_the_document_policy_and_crawl_delay() {

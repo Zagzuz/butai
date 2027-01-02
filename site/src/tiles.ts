@@ -12,6 +12,8 @@ export const monograms = new Map([
   ["demachiza", "出"], ["kyoto-cinema", "京"], ["uplink-kyoto", "ア"], ["cine-libre-kobe", "リ"],
   ["minamiza", "南"], ["umegei", "梅"], ["hyogo-pac", "兵"], ["festival-hall", "フ"], ["nara100", "な"],
   ["meta-valley", "M"], ["holy-mountain", "H"],
+  ["zepp-namba", "N"], ["zepp-osaka-bayside", "B"], ["bigcat", "C"], ["janus", "J"],
+  ["takutaku", "磔"], ["kyoto-muse", "U"], ["chicken-george", "チ"],
   ["cinema-kobe", "神"], ["palcinema", "パ"],
 ]);
 

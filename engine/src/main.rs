@@ -3,6 +3,7 @@ use clap::Parser;
 use crate::{engine::Engine, opts::Opts};
 
 mod browser;
+mod calendar;
 mod config;
 mod consts;
 mod engine;
@@ -16,7 +17,6 @@ mod opts;
 mod robots;
 mod scraper;
 mod site;
-mod stage;
 #[cfg(test)]
 mod test_http;
 mod utils;

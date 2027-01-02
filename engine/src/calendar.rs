@@ -1,12 +1,21 @@
 //! Bounded requests through the same robots cache and limiter as every HTML venue.
 use chrono::{Datelike, Months, NaiveDate};
 use common::{scraper::ScrapedSchedule, venue::Venue};
-use scraper::script::stage;
+use scraper::script::{music, stage};
+use url::Url;
 
 use crate::fetch::{Fetcher, Stop};
 
+pub fn index(id: &str) -> Option<&'static str> {
+    stage::index(id).or_else(|| music::index(id))
+}
+
+pub fn source(venue: &Venue, url: &Url, date: NaiveDate) -> bool {
+    stage::source(venue, url, date) || music::source(venue, url, date)
+}
+
 pub fn matches(venue: &Venue) -> bool {
-    stage::index(&venue.id).is_some()
+    index(&venue.id).is_some()
 }
 
 pub async fn collect(
@@ -50,14 +59,26 @@ pub async fn collect(
                 append(production.schedule(&venue.id))?;
             }
         }
-        "hyogo-pac" | "festival-hall" => {
-            for offset in 0..5 {
+        id if matches!(id, "hyogo-pac" | "festival-hall") || music::index(id).is_some() => {
+            let music = music::index(id).is_some();
+            let count = if music { 2 } else { 5 };
+            let month_url = if music {
+                music::month_url
+            } else {
+                stage::month_url
+            };
+            let monthly = if music {
+                music::monthly
+            } else {
+                stage::monthly
+            };
+            for offset in 0..count {
                 let month = first
                     .checked_add_months(Months::new(offset))
                     .ok_or(Stop::InvalidBody)?;
-                let url = stage::month_url(venue, month);
+                let url = month_url(venue, month);
                 let doc = fetcher.schedule(venue, url).await?;
-                append(stage::monthly(venue, &doc, month))?;
+                append(monthly(venue, &doc, month))?;
             }
         }
         "nara100" => {

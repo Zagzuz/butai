@@ -608,7 +608,7 @@ fn selebro_keeps_only_its_own_event_links_on_reuse_and_failure() {
 }
 
 #[test]
-fn stage_reuses_only_success_or_refusal_and_limits_detail_links() {
+fn calendars_reuse_only_success_or_refusal_and_limit_detail_links() {
     let config: crate::config::Config =
         toml::from_str(include_str!("../../../butai.toml")).unwrap();
     let dir = tempdir().unwrap();
@@ -620,6 +620,13 @@ fn stage_reuses_only_success_or_refusal_and_limits_detail_links() {
         ("hyogo-pac", "/contents_parts/ConcertDetail.aspx?kid=23&sid=003"),
         ("festival-hall", "/events/123/"),
         ("nara100", "/calendar/s_event3.html"),
+        ("zepp-namba", "single/?rid=123"),
+        ("zepp-osaka-bayside", "single/?rid=42"),
+        ("bigcat", "/2032/1"),
+        ("janus", "/schedule/2032-01/"),
+        ("takutaku", "?date=2032-01-01"),
+        ("kyoto-muse", "?year=2032&month=01"),
+        ("chicken-george", "/schedule/2032-01/"),
     ] {
         let site = config.sites.values().find(|v| v.id == id).unwrap();
         let Outcome::Updated { mut schedule, .. } = shows(site, "冬の会") else {
@@ -665,13 +672,17 @@ fn stage_reuses_only_success_or_refusal_and_limits_detail_links() {
         assert!(snapshot.events.is_empty());
         for bad in [
             "/ticket/",
+            "/hall/other/schedule/single/?rid=5",
+            "single/?rid=3&other=1",
+            "/schedule/2032/01/02/1500",
+            "/schedule/2032-02/",
             "https://tickets.invalid/",
             "/calendar/s_event4.html",
             "/events/123/?sale",
             "/play/schedules/detail/a%2Fb/",
             "/contents_parts/ConcertDetail.aspx?kid=1&sid=2&extra=3",
         ] {
-            assert!(!scraper::script::stage::source(
+            assert!(!crate::calendar::source(
                 site,
                 &site.schedule_url.join(bad).unwrap(),
                 today
