@@ -1,7 +1,7 @@
 import { ja } from "./ja";
 import { weekday } from "./dates";
 import {
-  safeUrl, shiftDate, slot, slots, timeLabel, type Show, type Venue,
+  safeUrl, shiftDate, slot, slots, timeLabel, unsupported, type Show, type Venue,
 } from "./schedule";
 import { eventTile } from "./tiles";
 import {
@@ -74,6 +74,24 @@ function coverage() {
 
 export function place(v: Venue, select?: () => void) {
   const row = element("div", "", "place " + v.category);
+  if (unsupported(v)) {
+    row.classList.add("unsupported");
+    const type = v.category === "cinema" ? ja.cinemaVenue : v.category === "yose" ? ja.yose : ja.theaterVenue;
+    row.append(element("p", type + "　" + v.city));
+    if (select) {
+      const name = button(v.name_ja, select, "name");
+      name.append(icon("next"));
+      row.append(name);
+    } else {
+      const heading = element("h2", v.name_ja);
+      heading.tabIndex = -1;
+      row.append(heading, element("p", ja.unsupportedShows));
+      if (v.closingDate) row.append(element("p", v.closingDate + " " + ja.closing));
+    }
+    if (v.status === "blocked") row.append(element("span", ja.blocked, "badge"));
+    row.append(source(ja.official, v.name_ja, v.official_url, v.schedule_url));
+    return row;
+  }
   row.append(tag(v.category));
   if (!select) {
     const heading = element("h2", v.name_ja);

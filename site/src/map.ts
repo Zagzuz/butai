@@ -1,6 +1,6 @@
 import { ja } from "./ja";
 import { basemap } from "./basemap";
-import { categories, type Venue } from "./schedule";
+import { categories, unsupported, type Venue } from "./schedule";
 import { element, icon } from "./ui";
 
 declare const maplibregl: typeof import("maplibre-gl");
@@ -45,11 +45,11 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
   };
   function padding() {
     const side = container.clientWidth >= 680 ? 90 : 58;
-    return { top: 88, bottom: 88, left: side, right: side };
+    return { top: 88, bottom: 128, left: side, right: side };
   }
   const map = new Map({
     container, bounds: bounds(all), fitBoundsOptions: { padding: padding(), maxZoom: 15 },
-    minZoom: 8, maxZoom: 17, maxPitch: 0, dragRotate: false, touchPitch: false,
+    minZoom: 6.5, maxZoom: 17, maxPitch: 0, dragRotate: false, touchPitch: false,
     renderWorldCopies: false,
     locale: {
       "Map.Title": ja.mapTitle, "NavigationControl.ZoomIn": ja.zoomIn, "NavigationControl.ZoomOut": ja.zoomOut,
@@ -69,7 +69,7 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
   let labelled = false;
 
   function draw(zooming = false) {
-    const labels = map.getZoom() < 10;
+    const labels = map.getZoom() < 10 && container.clientWidth >= 680;
     const pins = groups(map, visible, labels);
     // MapLibre moves existing markers. Only rebuild during zoom when a group changes.
     if (zooming && labels === labelled && pins.length === previous.length &&
@@ -84,6 +84,9 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
       const node = document.createElement("button");
       const names = pin.venues.map(v => v.name_ja).join("、");
       node.className = "pin";
+      const grey = pin.venues.filter(unsupported).length;
+      if (grey === pin.venues.length) node.classList.add("unsupported");
+      else if (grey) node.classList.add("mixed");
       const face = element("span", "", "face");
       node.append(face);
       if (pin.venues.length > 1) {
@@ -100,6 +103,7 @@ export function createMap(all: Venue[], choose: (venues: Venue[]) => void, reset
         face.append(icon(first.category));
         node.ariaLabel = categories[first.category] + "、" + names;
       }
+      if (grey) node.ariaLabel += "、" + ja.unsupportedVenues + " " + grey;
       node.ariaPressed = String(!!selected && pin.venues.includes(selected));
       node.title = names;
       node.onclick = () => choose(visible.filter(v => pin.venues.includes(v)));

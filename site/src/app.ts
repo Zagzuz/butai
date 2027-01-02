@@ -5,12 +5,15 @@ import { timelineDate } from "./layout";
 import { createMap } from "./map";
 import { about, disclosure, empty, footer, place, programme, staleBanner } from "./programme";
 import {
-  filterSchedule, isDate, parseState, range, stateUrl, timestamp,
+  filterSchedule, isDate, parseState, range, stateUrl, timestamp, unsupported,
   type Schedule, type Show, type State, type Venue, type View,
 } from "./schedule";
 import { timeline, type Landing } from "./timeline";
 import { themeControls } from "./theme";
-import { button, element, linkOnly, official } from "./ui";
+import { button, element, official } from "./ui";
+
+// The build supplies the link-only directory separately from the daily snapshot.
+declare const DIRECTORY: Venue[];
 
 const results = get("#results");
 const tools = get("#tools");
@@ -46,7 +49,6 @@ function position() {
 }
 
 function start(data: Schedule) {
-  const byId = new Map(data.venues.map(v => [v.id, v]));
   const stamp = timestamp(new Date(data.generated_at));
   updated = ja.updated + stamp + ja.jst;
   get("#updated").textContent = updated;
@@ -67,11 +69,27 @@ function start(data: Schedule) {
   let mapFailed = false;
   let mapCategory: State["cat"];
   let highlight: Venue | undefined;
+  const includeUnsupported = element("input");
+  includeUnsupported.type = "checkbox";
+  includeUnsupported.checked = true;
+  if (data.venues.some(unsupported)) {
+    const label = element("label", ja.showUnsupported, "tag unsupported");
+    label.prepend(includeUnsupported);
+    get("#legend").append(label);
+    includeUnsupported.onchange = () => {
+      highlight = undefined;
+      if (panel.directory || panel.venue) navigate("map");
+      displayMap(filterSchedule(data, state, new Date()).pins, undefined, true);
+    };
+  }
   let board: ReturnType<typeof timeline> | undefined;
   let removeListDates: (() => void) | undefined;
   let rendered = "";
   let previous: Show[] = [];
   const ui = controls(data, change, view => navigate(view), clear, desktop);
+  // The schedule's genres also drive the shared search and filter controls.
+  data.venues.push(...DIRECTORY);
+  const byId = new Map(data.venues.map(v => [v.id, v]));
   const search = get<HTMLInputElement>("input[type=search]");
   tools.hidden = false;
   results.ariaBusy = "false";
@@ -149,7 +167,7 @@ function start(data: Schedule) {
     if (!one && desktop.matches) map?.fit(group);
   }
 
-  function displayMap(pins: Venue[], selected?: Venue) {
+  function displayMap(pins: Venue[], selected?: Venue, refit = false) {
     // A pin opens in the desktop rail. On a phone its details take the
     // map's place until Back, including when the viewport changes size.
     const mapView = state.view === "map";
@@ -164,9 +182,11 @@ function start(data: Schedule) {
       });
       map?.resize();
       const active = selected ?? highlight;
+      if (active && unsupported(active)) includeUnsupported.checked = true;
+      if (!includeUnsupported.checked) pins = pins.filter(v => !unsupported(v));
       // An explicit 地図で見る still works for a hall with no matching starts.
       const shown = active && !pins.includes(active) ? [...pins, active] : pins;
-      map?.update(shown, active, first || mapCategory !== state.cat);
+      map?.update(shown, active, refit || first || mapCategory !== state.cat);
       mapCategory = state.cat;
     } catch {
       mapFailed = true;
@@ -179,7 +199,7 @@ function start(data: Schedule) {
     const local = timestamp(now);
     const today = local.slice(0, 10);
     const clock = local.slice(11);
-    const { venues, pins, events, dates, matches } = filterSchedule(data, state, now);
+    const { venues, scheduled, pins, events, dates, matches } = filterSchedule(data, state, now);
     const selected = panel.venue ? byId.get(panel.venue) : undefined;
     const group = panel.nearby;
     const nearby = group ? venues.filter(v => group.includes(v.id)) : venues;
@@ -229,11 +249,22 @@ function start(data: Schedule) {
       heading.tabIndex = -1;
       content.append(heading);
       if (panel.nearby) content.append(button(ja.allVenues, browse, "back"));
-      for (const v of nearby) content.append(place(v, () => select(v)));
+      const unlisted = nearby.filter(unsupported);
+      for (const v of nearby) {
+        if (!unsupported(v)) content.append(place(v, () => select(v)));
+      }
+      if (unlisted.length) {
+        const section = element("section", "", "unsupported-section");
+        section.append(element("h3", ja.unsupported, "directory-heading"));
+        for (const v of unlisted) section.append(place(v, () => select(v)));
+        content.append(section);
+      }
+    } else if (selected && unsupported(selected)) {
+      content.append(place(selected));
     } else {
       if (selected) content.append(place(selected));
       if (isTimeline) {
-        board = timeline(venues, visible, select, {
+        board = timeline(scheduled, visible, select, {
           dates, day, today, clock, matches, desktop,
           change(date, edge) {
             if (!isDate(date)) return;
@@ -244,9 +275,7 @@ function start(data: Schedule) {
         if (board.strip) tools.append(board.strip);
       }
       if (!visible.length) {
-        if (selected && linkOnly(selected)) {
-          content.append(empty(ja.checkOfficial, "", official(selected)));
-        } else if (selected && !data.events.some(e => e.venue_id === selected.id)) {
+        if (selected && !data.events.some(e => e.venue_id === selected.id)) {
           content.append(empty(ja.noListings,
             ja.checkAgain, official(selected)));
         } else {

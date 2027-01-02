@@ -9,6 +9,7 @@ export type Category = keyof typeof categories;
 
 
 export interface Venue {
+  closingDate?: string;
   id: string;
   name_ja: string;
   name_en?: string;
@@ -152,9 +153,19 @@ export function normalize(text: string) {
   return text.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
 }
 
+// A temporary refusal at a collected venue still needs its existing warning.
+const collected = new Set(["hanjotei", "kirakukan", "demachiza", "nanagei",
+  "theater-seven", "kyoto-cinema", "uplink-kyoto", "waratei"]);
+
+export function unsupported(v: Venue) {
+  return v.coverage === "link_only" || v.status === "disabled" ||
+    (v.status === "blocked" && !collected.has(v.id));
+}
+
 export function filterSchedule(data: Schedule, state: State, now: Date) {
   const venues = data.venues.filter(v => !state.cat || state.cat === v.category);
-  const ids = new Set(venues.map(v => v.id));
+  const scheduled = venues.filter(v => !unsupported(v));
+  const ids = new Set(scheduled.map(v => v.id));
   const query = normalize(state.q);
   const timeline = state.view === "timeline";
   const upcoming = timeFilter("all", now, timeline);
@@ -168,7 +179,7 @@ export function filterSchedule(data: Schedule, state: State, now: Date) {
   // The unfiltered map and directory must include halls without a collected schedule.
   const pins = query || state.tod.length || state.date !== "all"
     ? venues.filter(v => sites.has(v.id)) : venues;
-  return { venues, pins, events, dates, matches };
+  return { venues, scheduled, pins, events, dates, matches };
 }
 
 export function isDate(value: string): value is Exclude<Period, keyof typeof periods> {
